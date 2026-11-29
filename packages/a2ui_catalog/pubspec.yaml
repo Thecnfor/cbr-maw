@@ -14,7 +14,7 @@ dependencies:
   a2ui_core: ^0.1.0
   genui: ^0.10.4
   json_schema_builder: ^0.1.7
-  material_ui: ^1.11.1
+  shadcn_flutter: ^0.0.55
   cbr_maw_contracts: ^0.1.0
   cbr_maw_design_system: ^0.1.0
 

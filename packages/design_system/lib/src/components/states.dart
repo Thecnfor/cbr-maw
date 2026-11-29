@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../tokens/colors.dart';
 import '../tokens/tokens.dart';
@@ -37,12 +38,12 @@ class CbrEmptyState extends StatelessWidget {
       description: description,
       actions: <Widget>[
         if (primaryActionLabel != null)
-          FilledButton(
+          shad.PrimaryButton(
             onPressed: onPrimaryAction,
             child: Text(primaryActionLabel!),
           ),
         if (secondaryActionLabel != null)
-          TextButton(
+          shad.GhostButton(
             onPressed: onSecondaryAction,
             child: Text(secondaryActionLabel!),
           ),
@@ -80,10 +81,10 @@ class CbrErrorState extends StatelessWidget {
       description: '$reason $nextStep',
       compact: compact,
       actions: <Widget>[
-        OutlinedButton.icon(
+        shad.OutlineButton(
           onPressed: onRetry,
-          icon: const Icon(CbrIcons.retry, size: CbrIconSize.md),
-          label: Text(retryLabel),
+          leading: const Icon(CbrIcons.retry, size: CbrIconSize.md),
+          child: Text(retryLabel),
         ),
       ],
     );
@@ -143,7 +144,7 @@ class CbrAccessRequiredState extends StatelessWidget {
             const SizedBox(height: CbrSpace.s3),
             Text(reason, style: CbrType.body.copyWith(color: colors.ink)),
             const SizedBox(height: CbrSpace.s4),
-            FilledButton(onPressed: onAction, child: Text(actionLabel)),
+            shad.PrimaryButton(onPressed: onAction, child: Text(actionLabel)),
           ],
         ),
       ),
@@ -293,7 +294,11 @@ class CbrInlineBanner extends StatelessWidget {
             ),
           ),
           if (actionLabel != null)
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+            shad.GhostButton(
+              density: shad.ButtonDensity.compact,
+              onPressed: onAction,
+              child: Text(actionLabel!),
+            ),
           if (onDismiss != null)
             CbrIconButton(
               icon: CbrIcons.close,

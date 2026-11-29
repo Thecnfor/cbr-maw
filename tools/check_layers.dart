@@ -66,6 +66,12 @@ void main() {
         }
       }
 
+      // 去 Material 硬门禁（ADR-012）。
+      if (import.startsWith('package:material_ui/') ||
+          import.startsWith('package:flutter/material.dart')) {
+        errors.add('$rel: 禁止引入 Material 依赖（$import）');
+      }
+
       final target = _resolve(libRel, import);
       if (target == null) {
         continue;

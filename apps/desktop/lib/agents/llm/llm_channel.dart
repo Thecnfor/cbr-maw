@@ -10,6 +10,8 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 
+import '../../core/llm_presets.dart';
+
 /// 密钥来源（由 core 的密钥管理注入；本层不读 .env 明文）。
 abstract interface class SecretProvider {
   /// 取密钥；未配置返回 null。
@@ -117,6 +119,21 @@ final class LlmResponse {
   final int attempts;
 }
 
+/// 流式思考/正文片段。
+final class LlmStreamChunk {
+  const LlmStreamChunk({
+    required this.purpose,
+    required this.role,
+    required this.delta,
+    required this.isReasoning,
+  });
+
+  final String purpose;
+  final String role;
+  final String delta;
+  final bool isReasoning;
+}
+
 /// 生成器接口（角色分析与合成共用）。
 abstract interface class TextGenerator {
   /// 按 system/user 提示生成一个 JSON 对象。
@@ -141,6 +158,8 @@ final class DeepSeekGenerator implements TextGenerator {
     this.maxRetries = 2,
     this.secretKey = 'DEEPSEEK_API_KEY',
     this.extraBody = const {},
+    this.configResolver,
+    this.onStreamChunk,
   }) : _secrets = secrets, // ignore: prefer_initializing_formals
        _dio =
            dio ??
@@ -182,6 +201,18 @@ final class DeepSeekGenerator implements TextGenerator {
   /// 映射而不是硬编码（docs/09 §3：不猜厂商行为）。
   final Map<String, Object?> extraBody;
 
+  /// 运行时动态读取最新模型配置（支持热更新与按角色分配模型）。
+  final LlmRuntimeConfig Function()? configResolver;
+
+  /// 流式思维链与正文回调。
+  final void Function(LlmStreamChunk chunk)? onStreamChunk;
+
+  String _extractRole(String purpose) {
+    if (purpose.startsWith('role:')) return purpose.substring(5);
+    if (purpose.startsWith('cross_validation:')) return 'cross_validator';
+    return 'coordinator';
+  }
+
   @override
   Future<LlmResponse> generateJson({
     required String system,
@@ -192,39 +223,49 @@ final class DeepSeekGenerator implements TextGenerator {
     if (key == null || key.isEmpty) {
       throw const LlmFailure(
         code: LlmFailureCode.missingKey,
-        message: '未配置 DeepSeek API 密钥。请到「设置 → 连接」填写密钥后重试。',
+        message: '未配置模型 API 密钥。请到「系统 → 设置与密钥」填写密钥后重试。',
       );
     }
+
+    final cfg = configResolver?.call();
+    final role = _extractRole(purpose);
+    final effectiveProtocol = cfg?.protocol ?? LlmProtocol.openai;
+    final effectiveBaseUrl = (cfg?.baseUrl ?? baseUrl).trim().replaceAll(
+      RegExp(r'/+$'),
+      '',
+    );
+    final effectiveModel = cfg?.modelForRole(role) ?? model;
+    final effectiveTimeout = cfg != null
+        ? Duration(seconds: cfg.timeoutSeconds)
+        : timeout;
 
     final started = DateTime.now();
     LlmFailure? last;
     for (var attempt = 1; attempt <= maxRetries + 1; attempt++) {
       try {
-        final response = await _dio
-            .post<Map<String, Object?>>(
-              '$baseUrl/chat/completions',
-              options: Options(
-                headers: {
-                  'Authorization': 'Bearer $key',
-                  'Content-Type': 'application/json',
-                },
-              ),
-              data: {
-                'model': model,
-                'temperature': temperature,
-                'max_tokens': maxTokens,
-                'response_format': {'type': 'json_object'},
-                ...extraBody,
-                'messages': [
-                  {'role': 'system', 'content': system},
-                  {'role': 'user', 'content': user},
-                ],
-              },
-            )
-            .timeout(timeout);
-        return _parse(
-          response.data,
+        if (effectiveProtocol == LlmProtocol.anthropic) {
+          return await _callAnthropicStream(
+            key: key,
+            baseUrl: effectiveBaseUrl,
+            model: effectiveModel,
+            timeout: effectiveTimeout,
+            system: system,
+            user: user,
+            purpose: purpose,
+            role: role,
+            started: started,
+            attempt: attempt,
+          );
+        }
+        return await _callOpenAiStream(
+          key: key,
+          baseUrl: effectiveBaseUrl,
+          model: effectiveModel,
+          timeout: effectiveTimeout,
+          system: system,
+          user: user,
           purpose: purpose,
+          role: role,
           started: started,
           attempt: attempt,
         );
@@ -284,6 +325,284 @@ final class DeepSeekGenerator implements TextGenerator {
       code: last?.code ?? LlmFailureCode.unavailable,
       message: last?.message ?? '模型调用失败。',
       attempt: maxRetries + 1,
+    );
+  }
+
+  Future<LlmResponse> _callOpenAiStream({
+    required String key,
+    required String baseUrl,
+    required String model,
+    required Duration timeout,
+    required String system,
+    required String user,
+    required String purpose,
+    required String role,
+    required DateTime started,
+    required int attempt,
+  }) async {
+    final response = await _dio
+        .post<ResponseBody>(
+          '$baseUrl/chat/completions',
+          options: Options(
+            receiveTimeout: timeout,
+            responseType: ResponseType.stream,
+            headers: {
+              'Authorization': 'Bearer $key',
+              'Content-Type': 'application/json',
+              'Accept': 'text/event-stream, application/json',
+            },
+          ),
+          data: {
+            'model': model,
+            'temperature': temperature,
+            'max_tokens': maxTokens,
+            'stream': true,
+            'response_format': {'type': 'json_object'},
+            ...extraBody,
+            'messages': [
+              {'role': 'system', 'content': system},
+              {'role': 'user', 'content': user},
+            ],
+          },
+        )
+        .timeout(timeout);
+
+    final body = response.data;
+    if (body == null) {
+      throw const LlmFailure(
+        code: LlmFailureCode.invalidOutput,
+        message: '模型返回空响应体。',
+      );
+    }
+
+    final contentBuf = StringBuffer();
+    final nonSseBuf = StringBuffer();
+    var sawSse = false;
+    int promptTokens = 0;
+    int completionTokens = 0;
+    String? finishReason;
+
+    await for (final line in body.stream
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .timeout(timeout)) {
+      final trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) {
+        if (!sawSse && trimmed.isNotEmpty) {
+          nonSseBuf.writeln(trimmed);
+        }
+        continue;
+      }
+      sawSse = true;
+      final payload = trimmed.substring(5).trim();
+      if (payload == '[DONE]' || payload.isEmpty) continue;
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(payload);
+      } catch (_) {
+        continue;
+      }
+      if (decoded is! Map<String, Object?>) continue;
+      final usage = decoded['usage'];
+      if (usage is Map<String, Object?>) {
+        promptTokens = (usage['prompt_tokens'] as num?)?.toInt() ?? promptTokens;
+        completionTokens =
+            (usage['completion_tokens'] as num?)?.toInt() ?? completionTokens;
+      }
+      final choices = decoded['choices'];
+      if (choices is! List || choices.isEmpty) continue;
+      final choice = choices.first;
+      if (choice is! Map<String, Object?>) continue;
+      finishReason = choice['finish_reason'] as String? ?? finishReason;
+      final delta = choice['delta'];
+      if (delta is! Map<String, Object?>) continue;
+      final reasoning =
+          (delta['reasoning_content'] as String?) ??
+          (delta['reasoning'] as String?);
+      if (reasoning != null && reasoning.isNotEmpty) {
+        onStreamChunk?.call(
+          LlmStreamChunk(
+            purpose: purpose,
+            role: role,
+            delta: reasoning,
+            isReasoning: true,
+          ),
+        );
+      }
+      final content = delta['content'] as String?;
+      if (content != null && content.isNotEmpty) {
+        contentBuf.write(content);
+        onStreamChunk?.call(
+          LlmStreamChunk(
+            purpose: purpose,
+            role: role,
+            delta: content,
+            isReasoning: false,
+          ),
+        );
+      }
+    }
+
+    if (!sawSse && nonSseBuf.isNotEmpty) {
+      final decoded = jsonDecode(nonSseBuf.toString().trim()) as Map<String, Object?>;
+      return _parse(decoded, purpose: purpose, started: started, attempt: attempt);
+    }
+
+    final fullContent = contentBuf.toString();
+    if (finishReason == 'length' && fullContent.trim().isEmpty) {
+      throw LlmFailure(
+        code: LlmFailureCode.truncated,
+        message: '模型在输出结论前耗尽 $completionTokens token 预算，请在系统设置提高生成上限。',
+      );
+    }
+    return LlmResponse(
+      json: _extractJsonObject(fullContent, purpose: purpose),
+      usage: LlmUsage(prompt: promptTokens, completion: completionTokens),
+      latencyMs: DateTime.now().difference(started).inMilliseconds,
+      attempts: attempt,
+    );
+  }
+
+  Future<LlmResponse> _callAnthropicStream({
+    required String key,
+    required String baseUrl,
+    required String model,
+    required Duration timeout,
+    required String system,
+    required String user,
+    required String purpose,
+    required String role,
+    required DateTime started,
+    required int attempt,
+  }) async {
+    final response = await _dio
+        .post<ResponseBody>(
+          '$baseUrl/messages',
+          options: Options(
+            receiveTimeout: timeout,
+            responseType: ResponseType.stream,
+            headers: {
+              'x-api-key': key,
+              'anthropic-version': '2023-06-01',
+              'Content-Type': 'application/json',
+            },
+          ),
+          data: {
+            'model': model,
+            'max_tokens': maxTokens,
+            'temperature': temperature,
+            'stream': true,
+            'system': system,
+            'messages': [
+              {'role': 'user', 'content': user},
+            ],
+          },
+        )
+        .timeout(timeout);
+
+    final body = response.data;
+    if (body == null) {
+      throw const LlmFailure(
+        code: LlmFailureCode.invalidOutput,
+        message: 'Anthropic 接口返回空响应体。',
+      );
+    }
+
+    final contentBuf = StringBuffer();
+    int inputTokens = 0;
+    int outputTokens = 0;
+
+    await for (final line in body.stream
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .timeout(timeout)) {
+      final trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      final payload = trimmed.substring(5).trim();
+      if (payload.isEmpty || payload == '[DONE]') continue;
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(payload);
+      } catch (_) {
+        continue;
+      }
+      if (decoded is! Map<String, Object?>) continue;
+      final type = decoded['type'] as String?;
+      if (type == 'message_start') {
+        final msg = decoded['message'] as Map<String, Object?>?;
+        final usage = msg?['usage'] as Map<String, Object?>?;
+        inputTokens = (usage?['input_tokens'] as num?)?.toInt() ?? inputTokens;
+      } else if (type == 'message_delta') {
+        final usage = decoded['usage'] as Map<String, Object?>?;
+        outputTokens =
+            (usage?['output_tokens'] as num?)?.toInt() ?? outputTokens;
+      } else if (type == 'content_block_delta') {
+        final delta = decoded['delta'] as Map<String, Object?>?;
+        final deltaType = delta?['type'] as String?;
+        if (deltaType == 'thinking_delta') {
+          final thinking = delta?['thinking'] as String?;
+          if (thinking != null && thinking.isNotEmpty) {
+            onStreamChunk?.call(
+              LlmStreamChunk(
+                purpose: purpose,
+                role: role,
+                delta: thinking,
+                isReasoning: true,
+              ),
+            );
+          }
+        } else if (deltaType == 'text_delta') {
+          final text = delta?['text'] as String?;
+          if (text != null && text.isNotEmpty) {
+            contentBuf.write(text);
+            onStreamChunk?.call(
+              LlmStreamChunk(
+                purpose: purpose,
+                role: role,
+                delta: text,
+                isReasoning: false,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    return LlmResponse(
+      json: _extractJsonObject(contentBuf.toString(), purpose: purpose),
+      usage: LlmUsage(prompt: inputTokens, completion: outputTokens),
+      latencyMs: DateTime.now().difference(started).inMilliseconds,
+      attempts: attempt,
+    );
+  }
+
+  Map<String, Object?> _extractJsonObject(
+    String raw, {
+    required String purpose,
+  }) {
+    var cleaned = raw.trim();
+    if (cleaned.startsWith('```')) {
+      cleaned = cleaned
+          .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
+          .replaceFirst(RegExp(r'\s*```$'), '')
+          .trim();
+    }
+    final start = cleaned.indexOf('{');
+    final end = cleaned.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      cleaned = cleaned.substring(start, end + 1);
+    }
+    try {
+      final decoded = jsonDecode(cleaned);
+      if (decoded is Map<String, Object?>) {
+        return decoded;
+      }
+    } catch (_) {}
+    throw LlmFailure(
+      code: LlmFailureCode.invalidOutput,
+      message: '$purpose 未返回合法 JSON 对象。',
     );
   }
 

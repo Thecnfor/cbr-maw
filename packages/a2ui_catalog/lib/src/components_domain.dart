@@ -1,7 +1,7 @@
 import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
 import 'package:genui/genui.dart';
 import 'package:json_schema_builder/json_schema_builder.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 

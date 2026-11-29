@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../tokens/colors.dart';
 import '../tokens/tokens.dart';
@@ -121,7 +122,11 @@ class _ToastView extends StatelessWidget {
                 ),
                 if (actionLabel != null) ...<Widget>[
                   const SizedBox(width: CbrSpace.s3),
-                  TextButton(onPressed: onAction, child: Text(actionLabel!)),
+                  shad.GhostButton(
+                    density: shad.ButtonDensity.compact,
+                    onPressed: onAction,
+                    child: Text(actionLabel!),
+                  ),
                 ],
                 CbrIconButton(
                   icon: CbrIcons.close,

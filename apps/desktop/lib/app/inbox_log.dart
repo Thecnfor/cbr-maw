@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../core/clock.dart';
 import '../core/errors.dart';
-import 'app_state.dart';
+import 'bootstrap.dart';
 
 /// 单个文件的投递结果状态（docs/22 屏 3）。
 enum IngestStatus {
@@ -119,11 +119,11 @@ final class InboxUploader {
     required this.log,
   });
 
-  /// 从应用状态装配（生产路径）。
-  factory InboxUploader.of(AppState state) => InboxUploader(
-    inboxDir: state.paths.inboxDir,
-    ingestInbox: state.repository.ingestInbox,
-    log: state.inboxLog,
+  /// 从基础设施容器装配（生产路径）。
+  factory InboxUploader.of(DesktopServices services) => InboxUploader(
+    inboxDir: services.paths.inboxDir,
+    ingestInbox: services.repository.ingestInbox,
+    log: services.inboxLog,
   );
 
   /// 可写根下的投递箱目录。

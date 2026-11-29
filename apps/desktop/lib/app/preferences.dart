@@ -1,9 +1,19 @@
+import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'ui.dart';
-
+import '../agents/gate/permission_gate.dart';
 import 'data_mode.dart';
-import 'layout/breakpoints.dart';
+
+enum ThemeMode { system, light, dark }
+
+final class NavPreferences {
+  const NavPreferences({this.collapsed = false});
+  static const storageKey = 'ui.nav_collapsed';
+  final bool collapsed;
+  NavPreferences copyWith({bool? collapsed}) =>
+      NavPreferences(collapsed: collapsed ?? this.collapsed);
+}
 
 /// 用户界面偏好（持久化到 shared_preferences）。
 final class UiPreferences extends ChangeNotifier {
@@ -15,6 +25,10 @@ final class UiPreferences extends ChangeNotifier {
   static const _dataModeKey = 'ui.data_mode';
   static const _onboardingKey = 'ui.onboarding_complete';
   static const _readOnlyKey = 'ui.read_only';
+  static const _marketConventionKey = 'ui.market_color_convention';
+  static const _permissionModeKey = 'ui.permission_mode';
+  static const _customPermGroupsKey = 'ui.custom_permission_groups';
+  static const _watchedDomainsKey = 'ui.watched_domains';
 
   final SharedPreferences _prefs;
   NavPreferences _nav;
@@ -68,6 +82,45 @@ final class UiPreferences extends ChangeNotifier {
   /// 退出只读模式（配好密钥后）。
   Future<void> exitReadOnly() async {
     await _prefs.setBool(_readOnlyKey, false);
+    notifyListeners();
+  }
+
+  PermissionMode get permissionMode =>
+      PermissionMode.parse(_prefs.getString(_permissionModeKey));
+
+  Future<void> setPermissionMode(PermissionMode mode) async {
+    await _prefs.setString(_permissionModeKey, mode.wire);
+    notifyListeners();
+  }
+
+  Set<ToolPermissionGroup> get customPermissionGroups {
+    final raw = _prefs.getStringList(_customPermGroupsKey);
+    if (raw == null) {
+      return ToolPermissionGroup.values.toSet();
+    }
+    return ToolPermissionGroup.values
+        .where((g) => raw.contains(g.wire))
+        .toSet();
+  }
+
+  Future<void> setCustomPermissionGroups(Set<ToolPermissionGroup> groups) async {
+    await _prefs.setStringList(
+      _customPermGroupsKey,
+      groups.map((g) => g.wire).toList(),
+    );
+    notifyListeners();
+  }
+
+  Set<String> get watchedDomains {
+    final raw = _prefs.getStringList(_watchedDomainsKey);
+    if (raw == null) {
+      return const {'rates', 'fx', 'equity', 'capital', 'news'};
+    }
+    return raw.toSet();
+  }
+
+  Future<void> setWatchedDomains(Set<String> domains) async {
+    await _prefs.setStringList(_watchedDomainsKey, domains.toList());
     notifyListeners();
   }
 
@@ -139,6 +192,20 @@ final class UiPreferences extends ChangeNotifier {
       ThemeMode.dark => 'dark',
       ThemeMode.system => 'system',
     });
+    notifyListeners();
+  }
+
+  /// 涨跌配色约定（cn / intl / mono，默认 cn）。
+  CbrMarketConvention get marketColorConvention =>
+      switch (_prefs.getString(_marketConventionKey)) {
+        'intl' => CbrMarketConvention.intl,
+        'mono' => CbrMarketConvention.mono,
+        _ => CbrMarketConvention.cn,
+      };
+
+  /// 设置涨跌配色约定并持久化。
+  Future<void> setMarketColorConvention(CbrMarketConvention conv) async {
+    await _prefs.setString(_marketConventionKey, conv.name);
     notifyListeners();
   }
 }

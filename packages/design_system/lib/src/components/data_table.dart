@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../layout/breakpoints.dart';
 import '../tokens/colors.dart';
@@ -106,26 +107,35 @@ class CbrDataTable<T> extends StatelessWidget {
                 '${column.title}${sortKey == column.key ? (sortDescending ? '，已按降序排列' : '，已按升序排列') : ''}',
             minTapTarget: 0,
             borderRadius: CbrRadius.noneAll,
-            child: Row(
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    column.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: CbrType.labelStrong.copyWith(
-                      color: palette.textSecondary,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: CbrSpace.s4),
+              child: Row(
+                mainAxisAlignment: column.align == Alignment.centerRight
+                    ? MainAxisAlignment.end
+                    : MainAxisAlignment.start,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      column.title,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: column.align == Alignment.centerRight
+                          ? TextAlign.end
+                          : TextAlign.start,
+                      style: CbrType.labelStrong.copyWith(
+                        color: palette.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-                if (sortKey == column.key)
-                  Icon(
-                    sortDescending
-                        ? Icons.arrow_drop_down
-                        : Icons.arrow_drop_up,
-                    size: CbrIconSize.md,
-                    color: palette.textSecondary,
-                  ),
-              ],
+                  if (sortKey == column.key)
+                    Icon(
+                      sortDescending
+                          ? LucideIcons.chevronDown
+                          : LucideIcons.chevronUp,
+                      size: CbrIconSize.md,
+                      color: palette.textSecondary,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -136,7 +146,13 @@ class CbrDataTable<T> extends StatelessWidget {
       flex: column.width == null ? 1 : 0,
       child: SizedBox(
         width: column.width,
-        child: Align(alignment: column.align, child: column.cell(context, row)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: CbrSpace.s4),
+          child: Align(
+            alignment: column.align,
+            child: column.cell(context, row),
+          ),
+        ),
       ),
     );
 
@@ -154,10 +170,18 @@ class CbrDataTable<T> extends StatelessWidget {
           Container(
             height: rowHeight,
             color: palette.surfaceInset,
-            padding: const EdgeInsets.symmetric(horizontal: CbrSpace.s3),
             child: Row(
               children: <Widget>[
-                for (final column in visible) headerCell(column),
+                if (freezeFirst && visible.isNotEmpty) ...<Widget>[
+                  headerCell(visible.first),
+                  Container(
+                    width: CbrBorder.hairline,
+                    height: rowHeight,
+                    color: palette.borderSubtle,
+                  ),
+                  for (final column in visible.skip(1)) headerCell(column),
+                ] else
+                  for (final column in visible) headerCell(column),
               ],
             ),
           ),
@@ -171,9 +195,6 @@ class CbrDataTable<T> extends StatelessWidget {
                   label: '第 ${index + 1} 行，共 ${rows.length} 行',
                   child: Container(
                     height: rowHeight,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: CbrSpace.s3,
-                    ),
                     decoration: BoxDecoration(
                       border: Border(
                         top: BorderSide(

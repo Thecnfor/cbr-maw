@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import '../tokens/colors.dart';
 import '../tokens/tokens.dart';
@@ -436,14 +436,22 @@ class CbrCostMeter extends StatelessWidget {
             const SizedBox(height: CbrSpace.s3),
             ClipRRect(
               borderRadius: CbrRadius.pillAll,
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 4,
-                backgroundColor: palette.surfaceHover,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  ratio > 0.9
-                      ? palette.statusOf(CbrStatusTone.danger).solid
-                      : palette.statusOf(CbrStatusTone.info).solid,
+              child: SizedBox(
+                height: 4,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: palette.surfaceHover),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: ratio.clamp(0.0, 1.0),
+                      child: ColoredBox(
+                        color: ratio > 0.9
+                            ? palette.statusOf(CbrStatusTone.danger).solid
+                            : palette.statusOf(CbrStatusTone.info).solid,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -721,7 +729,7 @@ class CbrClaimTable extends StatelessWidget {
                     border: Border(
                       top: BorderSide(
                         color: i == 0
-                            ? Colors.transparent
+                            ? const Color(0x00000000)
                             : palette.borderSubtle,
                         width: CbrBorder.hairline,
                       ),

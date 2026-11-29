@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+### feat · 设计系统：字体本地打包 + 按压反馈
+
+- **字体不再运行时下载**：Inter 400/500/600/700 与 JetBrains Mono 400/500 随
+  `packages/design_system` 打包（SIL OFL，许可证随附），`google_fonts` 依赖从该包移除。
+  此前离线桌面端拉取失败会静默降级为系统无衬线，负字距、字重阶梯、tabular figures 全部失效。
+- `CbrType` 全量样式补 `package` + `cjkFallback`（YaHei UI / PingFang SC / Noto Sans CJK SC），
+  中英混排不再依赖平台默认回退。
+- `CbrMotionScope` 在应用根挂载（读 `MediaQuery.disableAnimations`），`CbrPressable` 的过渡时长
+  改由它解析——此前「减少动画」在生产路径上是死代码。
+- `CbrPressable.pressedScale`：按下时缩放（图标按钮 0.94），配合既有 hover 底色，
+  让点击有即时反馈；整行/整卡默认不缩放。
+- **读数排版**：KPI 卡改「标题 + 涨跌」同处首行、数值独占一行；`CbrNumericText` 单位随
+  数值等比缩到 55% 并基线对齐（固定 12sp 在大数值旁读成上标）。
+- **数据表**：表头对齐跟随列定义（数值列右对齐）、冻结首列的表头补 1dp 分隔线、
+  单元格统一 `space.4` 水平内边距；修复数值与相邻列文字贴死、表头与数据错位。
+
 ### docs · 论文定稿版式
 
 - `docs/25-paper/paper.pdf`：21 页，三张 TikZ 图（三进程拓扑、记忆检索流水线、评估窗口），

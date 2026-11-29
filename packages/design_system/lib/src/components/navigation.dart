@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../layout/breakpoints.dart';
 import '../tokens/colors.dart';
@@ -172,8 +173,10 @@ class _NavEntry extends StatelessWidget {
       enabled: item.enabled,
       label: semanticsLabel,
       excludeSemantics: true,
-      child: Tooltip(
-        message: iconsOnly ? item.label : '',
+      child: shad.Tooltip(
+        tooltip: (_) => iconsOnly
+            ? shad.TooltipContainer(child: Text(item.label))
+            : const SizedBox.shrink(),
         waitDuration: const Duration(milliseconds: 400),
         child: CbrPressable(
           onPressed: item.enabled ? () => onSelect(item.id) : null,
@@ -448,7 +451,11 @@ class CbrBreadcrumbs extends StatelessWidget {
               ),
             ),
           if (onTap != null && i < items.length - 1)
-            TextButton(onPressed: () => onTap!(i), child: Text(items[i]))
+            shad.GhostButton(
+              density: shad.ButtonDensity.compact,
+              onPressed: () => onTap!(i),
+              child: Text(items[i]),
+            )
           else
             Text(
               items[i],

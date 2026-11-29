@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'errors.dart';
+import 'llm_presets.dart';
 
 /// 运行配置：`<resource>/configs/app.json` 为基线，`<data-home>/configs/app.json` 覆盖。
 ///
@@ -12,8 +13,10 @@ final class AppConfig {
   const AppConfig({
     required this.appName,
     required this.timezone,
+    this.llmProtocol = 'openai',
     required this.llmBaseUrl,
     required this.llmModel,
+    this.llmRoleModels = const {},
     required this.llmTimeoutSeconds,
     required this.staleThresholdDays,
     required this.monthlyStaleThresholdDays,
@@ -24,9 +27,11 @@ final class AppConfig {
   static const AppConfig defaults = AppConfig(
     appName: 'CBR-MAW',
     timezone: 'Asia/Shanghai',
-    llmBaseUrl: 'https://api.deepseek.com',
+    llmProtocol: 'openai',
+    llmBaseUrl: 'https://api.deepseek.com/v1',
     llmModel: 'deepseek-chat',
-    llmTimeoutSeconds: 60,
+    llmRoleModels: {},
+    llmTimeoutSeconds: 120,
     staleThresholdDays: 3,
     monthlyStaleThresholdDays: 40,
     syntheticDefault: true,
@@ -38,11 +43,17 @@ final class AppConfig {
   /// 时区。
   final String timezone;
 
+  /// 模型协议（openai | anthropic）。
+  final String llmProtocol;
+
   /// 模型接口地址。
   final String llmBaseUrl;
 
   /// 主模型。
   final String llmModel;
+
+  /// 按角色分配的模型。
+  final Map<String, String> llmRoleModels;
 
   /// 模型调用超时（秒）。
   final int llmTimeoutSeconds;
@@ -90,11 +101,19 @@ final class AppConfig {
     final llm = _map(json['llm']);
     final ingest = _map(json['ingest']);
     final data = _map(json['data']);
+    final roleModelsRaw = _map(llm['role_models']);
+    final roleModels = <String, String>{
+      for (final e in roleModelsRaw.entries)
+        if (e.value is String && (e.value as String).trim().isNotEmpty)
+          e.key: (e.value as String).trim(),
+    };
     return AppConfig(
       appName: _str(json['app_name']) ?? defaults.appName,
       timezone: _str(json['timezone']) ?? defaults.timezone,
+      llmProtocol: _str(llm['protocol']) ?? defaults.llmProtocol,
       llmBaseUrl: _str(llm['base_url']) ?? defaults.llmBaseUrl,
       llmModel: _str(llm['model']) ?? defaults.llmModel,
+      llmRoleModels: roleModels,
       llmTimeoutSeconds:
           _int(llm['timeout_seconds']) ?? defaults.llmTimeoutSeconds,
       staleThresholdDays:
@@ -104,6 +123,43 @@ final class AppConfig {
           defaults.monthlyStaleThresholdDays,
       syntheticDefault: _bool(data['synthetic']) ?? defaults.syntheticDefault,
     );
+  }
+
+  LlmRuntimeConfig toLlmRuntimeConfig() => LlmRuntimeConfig(
+    protocol: llmProtocol == 'anthropic'
+        ? LlmProtocol.anthropic
+        : LlmProtocol.openai,
+    baseUrl: llmBaseUrl,
+    model: llmModel,
+    roleModels: llmRoleModels,
+    timeoutSeconds: llmTimeoutSeconds,
+  );
+
+  static Future<void> saveUserLlmConfig(
+    String userConfigDir,
+    LlmRuntimeConfig cfg,
+  ) async {
+    final dir = Directory(userConfigDir);
+    await dir.create(recursive: true);
+    final file = File(p.join(dir.path, 'app.json'));
+    var root = <String, Object?>{};
+    if (await file.exists()) {
+      try {
+        final decoded = jsonDecode(await file.readAsString());
+        if (decoded is Map<String, Object?>) {
+          root = Map<String, Object?>.from(decoded);
+        }
+      } catch (_) {}
+    }
+    final existingLlm = root['llm'] is Map<String, Object?>
+        ? Map<String, Object?>.from(root['llm'] as Map<String, Object?>)
+        : <String, Object?>{};
+    existingLlm['protocol'] = cfg.protocol.name;
+    existingLlm['base_url'] = cfg.baseUrl.trim();
+    existingLlm['model'] = cfg.model.trim();
+    existingLlm['role_models'] = cfg.roleModels;
+    root['llm'] = existingLlm;
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(root));
   }
 
   static Map<String, Object?> _map(Object? value) =>

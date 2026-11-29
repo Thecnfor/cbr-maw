@@ -90,88 +90,148 @@ abstract final class CbrIconSize {
 
 /// 字号阶梯（docs/06 §3.2）。数值样式统一 tabular figures。
 abstract final class CbrType {
+  /// 拉丁/数字字体族：随本包打包（`assets/fonts`），不再依赖运行时下载
+  /// （docs/06 §3.1）。`package` 让 Flutter 解析为
+  /// `packages/cbr_maw_design_system/Inter`。
   static const String latinFamily = 'Inter';
-  static const String monoFamily = 'JetBrains Mono';
+
+  /// 等宽字体族：同样随包打包。
+  static const String monoFamily = 'JetBrainsMono';
+
+  static const String _package = 'cbr_maw_design_system';
+
+  /// 中文回退链（docs/06 §3.1）：不打包中文字体，按平台系统字体逐字回退。
+  static const List<String> cjkFallback = <String>[
+    'Microsoft YaHei UI',
+    'PingFang SC',
+    'Noto Sans CJK SC',
+    'Noto Sans SC',
+    'Source Han Sans SC',
+  ];
 
   static const TextStyle display1 = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 32,
     height: 1.15,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.32,
   );
   static const TextStyle display2 = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 26,
     height: 1.2,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.26,
   );
   static const TextStyle headline1 = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 22,
     height: 1.25,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.22,
   );
   static const TextStyle headline2 = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 18,
     height: 1.3,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.09,
   );
   static const TextStyle title = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 16,
     height: 1.35,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.08,
   );
   static const TextStyle body = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 14,
     height: 1.5,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle bodyStrong = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 14,
     height: 1.5,
     fontWeight: FontWeight.w600,
   );
   static const TextStyle label = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 13,
     height: 1.4,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle labelStrong = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 13,
     height: 1.4,
     fontWeight: FontWeight.w600,
   );
   static const TextStyle caption = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 12,
     height: 1.35,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle micro = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 11,
     height: 1.3,
     fontWeight: FontWeight.w500,
   );
   static const TextStyle code = TextStyle(
     fontFamily: monoFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 13,
     height: 1.5,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle numericLarge = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 28,
     height: 1.1,
     fontWeight: FontWeight.w700,
     fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
   );
   static const TextStyle numeric = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 16,
     height: 1.25,
     fontWeight: FontWeight.w600,
     fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
   );
   static const TextStyle numericSmall = TextStyle(
+    fontFamily: latinFamily,
+    package: _package,
+    fontFamilyFallback: cjkFallback,
     fontSize: 13,
     height: 1.3,
     fontWeight: FontWeight.w400,

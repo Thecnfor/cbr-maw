@@ -1,8 +1,9 @@
 import 'package:cbr_maw_a2ui_catalog/cbr_maw_a2ui_catalog.dart';
 import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui/genui.dart' hide text, divider;
-import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 /// 用真实 `CatalogItem.widgetBuilder` 渲染一个组件（同 genui 官方测试写法）。
 Widget render(
@@ -10,10 +11,11 @@ Widget render(
   Map<String, Object?> data, {
   void Function(UiEvent event)? onEvent,
 }) {
-  return MaterialApp(
+  return shad.ShadcnApp(
     theme: CbrTheme.light(),
-    home: Scaffold(
-      body: Builder(
+    home: CbrPaletteScope(
+      palette: CbrPalette.light,
+      child: Builder(
         builder: (context) => item.widgetBuilder(
           CatalogItemContext(
             type: item.name,
@@ -200,10 +202,10 @@ void main() {
           ],
         }),
       );
-      expect(find.byTooltip('切换到数据表'), findsOneWidget);
-      await tester.tap(find.byTooltip('切换到数据表'));
+      expect(find.byType(shad.IconButton), findsOneWidget);
+      await tester.tap(find.byType(shad.IconButton).first);
       await tester.pumpAndSettle();
-      expect(find.byType(DataTable), findsOneWidget);
+      expect(find.byType(shad.Table), findsOneWidget);
       expect(find.text('主序列'), findsOneWidget);
     });
 

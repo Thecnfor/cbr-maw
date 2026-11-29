@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../layout/breakpoints.dart';
 import '../tokens/colors.dart';
@@ -114,20 +115,24 @@ class _CbrAppShellState extends State<CbrAppShell> {
         );
 
         if (bottomNav) {
-          return Scaffold(
-            backgroundColor: palette.surfaceSunken,
-            body: contentColumn,
-            bottomNavigationBar: CbrMobileNavBar(
-              items: widget.navItems,
-              selectedId: widget.selectedNavId,
-              onSelect: widget.onSelectNav,
+          return ColoredBox(
+            color: palette.surfaceSunken,
+            child: Column(
+              children: <Widget>[
+                Expanded(child: contentColumn),
+                CbrMobileNavBar(
+                  items: widget.navItems,
+                  selectedId: widget.selectedNavId,
+                  onSelect: widget.onSelectNav,
+                ),
+              ],
             ),
           );
         }
 
-        return Scaffold(
-          backgroundColor: palette.surfaceSunken,
-          body: Row(
+        return ColoredBox(
+          color: palette.surfaceSunken,
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               CbrSideNav(
@@ -182,6 +187,7 @@ class _SkipToContent extends StatelessWidget {
     semanticLabel: '跳到主内容',
     onPressed: () {},
     minTapTarget: 32,
+    pressedScale: 0.96,
     child: Text(
       '跳到主内容',
       style: CbrType.label.copyWith(color: palette.textSecondary),
@@ -253,14 +259,11 @@ class CbrCommandPalette extends StatelessWidget {
                           ),
                           const SizedBox(width: CbrSpace.s3),
                           Expanded(
-                            child: TextField(
+                            child: shad.TextField(
                               autofocus: true,
-                              decoration: InputDecoration(
-                                hintText: hintText,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                filled: false,
+                              placeholder: Text(hintText),
+                              border: const Border.fromBorderSide(
+                                BorderSide.none,
                               ),
                               style: CbrType.body.copyWith(
                                 color: palette.textPrimary,
@@ -270,9 +273,9 @@ class CbrCommandPalette extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Divider(
-                      color: palette.borderSubtle,
+                    Container(
                       height: CbrBorder.hairline,
+                      color: palette.borderSubtle,
                     ),
                     Flexible(child: child),
                   ],
@@ -369,9 +372,12 @@ class CbrApprovalCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: <Widget>[
-              TextButton(onPressed: onCancel, child: Text(cancelLabel)),
+              shad.GhostButton(onPressed: onCancel, child: Text(cancelLabel)),
               const SizedBox(width: CbrSpace.s3),
-              FilledButton(onPressed: onConfirm, child: Text(confirmLabel)),
+              shad.PrimaryButton(
+                onPressed: onConfirm,
+                child: Text(confirmLabel),
+              ),
             ],
           ),
         ],

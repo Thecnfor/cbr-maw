@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
+import '../layout/motion_scope.dart';
 import '../tokens/colors.dart';
 import '../tokens/tokens.dart';
 
@@ -22,6 +24,7 @@ class CbrPressable extends StatefulWidget {
     this.background,
     this.padding = EdgeInsets.zero,
     this.mouseCursor,
+    this.pressedScale = 1,
   });
 
   final Widget child;
@@ -38,6 +41,10 @@ class CbrPressable extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final MouseCursor? mouseCursor;
 
+  /// 按下时的缩放终值。0.95–0.98 给小型控件以触觉反馈；
+  /// 整行/整卡可点击面保持 1（缩放会让布局读起来"发飘"）。
+  final double pressedScale;
+
   @override
   State<CbrPressable> createState() => _CbrPressableState();
 }
@@ -52,6 +59,7 @@ class _CbrPressableState extends State<CbrPressable> {
   @override
   Widget build(BuildContext context) {
     final palette = CbrPalette.of(context);
+    final Duration duration = CbrMotionScope.duration(context, CbrMotion.fast);
     final Color? bg = _pressed
         ? palette.surfaceHover
         : _hovered
@@ -59,7 +67,7 @@ class _CbrPressableState extends State<CbrPressable> {
         : widget.background;
 
     Widget content = AnimatedContainer(
-      duration: CbrMotion.fast,
+      duration: duration,
       curve: CbrMotion.easeStandard,
       constraints: BoxConstraints(
         minWidth: widget.minTapTarget,
@@ -70,12 +78,21 @@ class _CbrPressableState extends State<CbrPressable> {
         color: bg,
         borderRadius: widget.borderRadius,
         border: Border.all(
-          color: _focused ? palette.focusRing : Colors.transparent,
+          color: _focused ? palette.focusRing : const Color(0x00000000),
           width: CbrBorder.focus,
         ),
       ),
       child: Opacity(opacity: _enabled ? 1 : 0.5, child: widget.child),
     );
+
+    if (widget.pressedScale != 1) {
+      content = AnimatedScale(
+        scale: _pressed && _enabled ? widget.pressedScale : 1,
+        duration: duration,
+        curve: CbrMotion.easeStandard,
+        child: content,
+      );
+    }
 
     content = Semantics(
       button: true,
@@ -88,7 +105,10 @@ class _CbrPressableState extends State<CbrPressable> {
     );
 
     if (widget.tooltip != null) {
-      content = Tooltip(message: widget.tooltip!, child: content);
+      content = shad.Tooltip(
+        tooltip: (_) => shad.TooltipContainer(child: Text(widget.tooltip!)),
+        child: content,
+      );
     }
 
     // 环与内容之间留 2dp：用外层 padding 承载，避免焦点出现时布局跳动。
@@ -163,6 +183,7 @@ class CbrIconButton extends StatelessWidget {
       tooltip: label,
       minTapTarget: minTapTarget,
       borderRadius: CbrRadius.smAll,
+      pressedScale: 0.94,
       background: selected ? palette.surfaceHover : null,
       child: Icon(
         icon,

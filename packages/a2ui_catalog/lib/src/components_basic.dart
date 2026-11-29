@@ -1,7 +1,7 @@
 import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
 import 'package:genui/genui.dart';
 import 'package:json_schema_builder/json_schema_builder.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
@@ -60,7 +60,12 @@ final divider = CatalogItem(
         horizontal: inset ? CbrSpace.s4 : 0,
         vertical: CbrSpace.s2,
       ),
-      child: const Divider(height: CbrBorder.hairline),
+      child: Builder(
+        builder: (context) => Container(
+          height: CbrBorder.hairline,
+          color: CbrPalette.of(context).borderSubtle,
+        ),
+      ),
     );
   },
 );
@@ -245,12 +250,20 @@ final progressBar = CatalogItem(
             ),
           ClipRRect(
             borderRadius: CbrRadius.pillAll,
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 6,
-              backgroundColor: palette.surfaceHover,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                palette.statusOf(CbrStatusTone.info).solid,
+            child: SizedBox(
+              height: 6,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: palette.surfaceHover),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: ratio.clamp(0.0, 1.0),
+                    child: ColoredBox(
+                      color: palette.statusOf(CbrStatusTone.info).solid,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

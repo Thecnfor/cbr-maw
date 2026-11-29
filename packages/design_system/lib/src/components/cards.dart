@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../tokens/colors.dart';
 import '../tokens/tokens.dart';
@@ -39,7 +40,14 @@ class CbrNumericText extends StatelessWidget {
             if (unit != null)
               TextSpan(
                 text: ' $unit',
-                style: CbrType.caption.copyWith(color: palette.textSecondary),
+                style: base.copyWith(
+                  // 单位随数值等比缩到 55%，基线对齐；固定 12sp 在大数值旁会
+                  // 读成上标，在密集表格里又显得过大。
+                  fontSize: (base.fontSize ?? 14) * 0.55,
+                  height: 1,
+                  fontWeight: FontWeight.w500,
+                  color: palette.textSecondary,
+                ),
               ),
           ],
         ),
@@ -123,6 +131,7 @@ class CbrKpiCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
                 child: Text(
@@ -131,6 +140,14 @@ class CbrKpiCard extends StatelessWidget {
                   style: CbrType.label.copyWith(color: palette.textSecondary),
                 ),
               ),
+              if (changeText != null) ...<Widget>[
+                _ChangeLabel(
+                  text: changeText!,
+                  direction: changeDirection ?? 0,
+                  convention: marketConvention,
+                ),
+                if (level != null) const SizedBox(width: CbrSpace.s2),
+              ],
               if (level != null) CbrRiskBadge(level: level!, compact: true),
             ],
           ),
@@ -143,26 +160,11 @@ class CbrKpiCard extends StatelessWidget {
               sourceName: _unavailable.$2,
             )
           else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: <Widget>[
-                Flexible(
-                  child: CbrNumericText(
-                    value: value!,
-                    unit: unit,
-                    style: CbrType.numericLarge,
-                  ),
-                ),
-                if (changeText != null) ...<Widget>[
-                  const SizedBox(width: CbrSpace.s3),
-                  _ChangeLabel(
-                    text: changeText!,
-                    direction: changeDirection ?? 0,
-                    convention: marketConvention,
-                  ),
-                ],
-              ],
+            // 数值独占一行：涨跌移到标题行，读数时不必在大字号旁找小字。
+            CbrNumericText(
+              value: value!,
+              unit: unit,
+              style: CbrType.numericLarge,
             ),
           if (caption != null) ...<Widget>[
             const SizedBox(height: CbrSpace.s2),
@@ -366,7 +368,8 @@ class CbrEvidenceCard extends StatelessWidget {
                   expanded: expanded,
                   button: true,
                   label: expanded ? '收起证据原文' : '展开证据原文',
-                  child: TextButton(
+                  child: shad.GhostButton(
+                    density: shad.ButtonDensity.compact,
                     onPressed: onToggleExpand,
                     child: Text(expanded ? '收起' : '展开原文'),
                   ),

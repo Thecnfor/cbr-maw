@@ -1,10 +1,10 @@
 import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart';
 
-Widget host(Widget child) => MaterialApp(
+Widget host(Widget child) => ShadcnApp(
   theme: CbrTheme.light(),
-  home: Scaffold(body: child),
+  home: CbrPaletteScope(palette: CbrPalette.light, child: child),
 );
 
 void main() {
@@ -78,7 +78,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byTooltip('导出研判结果'), findsOneWidget);
+      expect(find.byType(Tooltip), findsOneWidget);
       expect(find.bySemanticsLabel('导出研判结果'), findsOneWidget);
       handle.dispose();
     });
@@ -115,7 +115,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadcnApp(
           theme: CbrTheme.light(),
           home: CbrAppShell(
             navItems: items,
@@ -150,7 +150,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadcnApp(
           theme: CbrTheme.light(),
           home: CbrAppShell(
             navItems: items,
@@ -177,7 +177,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadcnApp(
           theme: CbrTheme.light(),
           home: CbrAppShell(
             navItems: items,
@@ -193,25 +193,23 @@ void main() {
         tester.getSize(find.byType(CbrSideNav)).width,
         CbrLayout.sidebarCollapsed,
       );
-      expect(find.byTooltip('风险视图'), findsOneWidget);
+      expect(find.byType(Tooltip), findsWidgets);
     });
   });
 
   group('主题', () {
-    test('浅深两套都装配出 Material 3 色板', () {
+    test('浅深两套都装配出纯 Shadcn 色板（零 Material）', () {
       final light = CbrTheme.light();
       final dark = CbrTheme.dark();
-      expect(light.useMaterial3, isTrue);
-      expect(dark.useMaterial3, isTrue);
       expect(light.colorScheme.brightness, Brightness.light);
       expect(dark.colorScheme.brightness, Brightness.dark);
       // 深色不是反色：页面底不是纯黑。
-      expect(dark.scaffoldBackgroundColor, isNot(const Color(0xFF000000)));
+      expect(dark.colorScheme.background, isNot(const Color(0xFF000000)));
     });
 
-    test('焦点样式走独立 token，不依赖 hover', () {
-      final theme = CbrTheme.light();
-      expect(theme.focusColor, Colors.transparent);
+    test('焦点环走独立 focusRing token', () {
+      final light = CbrTheme.light();
+      expect(light.colorScheme.ring, CbrPalette.light.focusRing);
     });
   });
 

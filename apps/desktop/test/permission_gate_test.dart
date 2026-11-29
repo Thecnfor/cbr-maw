@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:cbr_maw/data/gate/permission_gate.dart';
-import 'package:cbr_maw/data/gate/tool_invoker.dart';
+import 'package:cbr_maw/agents/gate/permission_gate.dart';
+import 'package:cbr_maw/agents/gate/tool_invoker.dart';
 import 'package:cbr_maw/data/sidecar/sidecar_supervisor.dart';
 import 'package:cbr_maw_contracts/contracts_dart.dart';
 import 'package:flutter_test/flutter_test.dart';

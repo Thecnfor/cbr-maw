@@ -1,7 +1,9 @@
+import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 import 'package:cbr_maw/genui/adapter/surface_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui/genui.dart' show Surface;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 /// 全部夹具均为显式 synthetic，不含任何真实业务数据。
 void main() {
@@ -21,9 +23,13 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Surface(surfaceContext: bridge.contextFor('synthetic-surface')),
+      shad.ShadcnApp(
+        theme: CbrTheme.light(),
+        home: CbrPaletteScope(
+          palette: CbrPalette.light,
+          child: Surface(
+            surfaceContext: bridge.contextFor('synthetic-surface'),
+          ),
         ),
       ),
     );
@@ -44,9 +50,13 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Surface(surfaceContext: bridge.contextFor('synthetic-surface')),
+      shad.ShadcnApp(
+        theme: CbrTheme.light(),
+        home: CbrPaletteScope(
+          palette: CbrPalette.light,
+          child: Surface(
+            surfaceContext: bridge.contextFor('synthetic-surface'),
+          ),
         ),
       ),
     );

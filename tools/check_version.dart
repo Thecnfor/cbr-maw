@@ -24,24 +24,12 @@ void main() {
 
   section('[1] 单一真源');
   final rootVersion = File(p.join(root.path, 'VERSION'));
-  final pubspec = File(p.join(root.path, 'apps', 'desktop', 'pubspec.yaml'));
-  String? expected;
-  if (rootVersion.existsSync()) {
-    expected = rootVersion.readAsStringSync().trim();
-    print('真源：VERSION = $expected');
-  } else if (pubspec.existsSync()) {
-    expected = RegExp(
-      r'^version:\s*(\S+)',
-      multiLine: true,
-    ).firstMatch(pubspec.readAsStringSync())?.group(1)?.trim();
-    print('WARN 根 VERSION 缺失（docs/11 §7.3 要求它是单一真源）。');
-    print('WARN 降级为 apps/desktop/pubspec.yaml 的 version = $expected 作比对基准。');
-    print('WARN 注意：packaging/build.sh 目前读取 contracts/VERSION（契约版本，另一概念）。');
+  if (!rootVersion.existsSync()) {
+    stderr.writeln('缺少根 VERSION 文件（docs/09 §4 要求它是应用版本唯一真源）。');
+    exit(1);
   }
-  if (expected == null) {
-    stderr.writeln('没有任何可用的版本真源（根 VERSION 与 apps/desktop/pubspec.yaml 都不存在）。');
-    exit(2);
-  }
+  final expected = rootVersion.readAsStringSync().trim();
+  print('真源：VERSION = $expected');
   checked++;
   if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(expected)) {
     errors.add('版本真源不是语义化版本（X.Y.Z）：$expected');

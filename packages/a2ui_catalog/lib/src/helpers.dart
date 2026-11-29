@@ -1,7 +1,7 @@
 import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
 import 'package:genui/genui.dart';
 import 'package:json_schema_builder/json_schema_builder.dart';
-import 'package:material_ui/material_ui.dart';
 
 /// 组件状态集合（docs/06 §9 VC-3）：Agent 不得跳过任何状态。
 enum CbrComponentState { ready, loading, empty, error, disabled }

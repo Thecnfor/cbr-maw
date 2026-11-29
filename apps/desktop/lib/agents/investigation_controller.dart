@@ -689,9 +689,14 @@ final class AgentRuntime {
           for (final card in updatedCards)
             {
               'role': card.role.wire,
-              'level': card.riskLevel.wire,
+              // 键名必须与 `RunSurfaceProjector` 读取的一致：此前写的是
+              // `level`/`evidence`，投影层读 `risk_level`/`evidence_ids`/
+              // `horizon_days` → 三张主体卡全部退化成「判定窗口 10 天、
+              // 引用证据 0 条」，风险等级还回落到总等级。
+              'risk_level': card.riskLevel.wire,
+              'horizon_days': specs[card.role]?.horizonDays ?? 10,
               'headline': card.headline,
-              'evidence': card.evidenceIds.length,
+              'evidence_ids': card.evidenceIds,
               'degraded': degraded.contains(card.role),
               'action': card.action?.wire,
               'action_label': card.action?.label,

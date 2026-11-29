@@ -81,7 +81,7 @@ final class SidecarSupervisor implements SidecarClient {
   int _nextId = 1;
   int _restarts = 0;
   int _generation = 0;
-  bool _starting = false;
+  Completer<void>? _startCompleter;
   bool _shuttingDown = false;
   SidecarState _state = SidecarState.idle;
   InitializeResult? _handshake;
@@ -111,26 +111,21 @@ final class SidecarSupervisor implements SidecarClient {
     if (_state == SidecarState.ready) {
       return;
     }
-    if (_starting) {
-      // 等启动完成：轮询到 ready / 抛错。
-      while (_starting) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        if (_state == SidecarState.unavailable) {
-          throw AppError.unavailable(
-            code: 'E_KERNEL_UNAVAILABLE',
-            what: '本地内核不可用',
-            why: '启动过程中失败',
-            next: '可退出应用后重新启动',
-          );
-        }
-      }
-      return;
+    final inFlight = _startCompleter;
+    if (inFlight != null) {
+      return inFlight.future;
     }
-    _starting = true;
+    final completer = Completer<void>();
+    _startCompleter = completer;
     try {
       await _startFresh();
+      completer.complete();
+    } catch (e, st) {
+      completer.future.ignore();
+      completer.completeError(e, st);
+      rethrow;
     } finally {
-      _starting = false;
+      _startCompleter = null;
     }
   }
 
@@ -156,7 +151,12 @@ final class SidecarSupervisor implements SidecarClient {
       // stderr 是开发日志；不进入协议处理。
     });
     unawaited(transport.exitCode.then((code) => _onExit(generation, code)));
-    await _handshakeNow();
+    try {
+      await _handshakeNow();
+    } catch (_) {
+      await _disposeTransport();
+      rethrow;
+    }
     _startHeartbeat();
   }
 
@@ -189,7 +189,7 @@ final class SidecarSupervisor implements SidecarClient {
   void _startHeartbeat() {
     _heartbeat?.cancel();
     _heartbeat = Timer.periodic(heartbeatInterval, (_) {
-      if (_state != SidecarState.ready) {
+      if (_state != SidecarState.ready || _pending.isNotEmpty) {
         return;
       }
       unawaited(
@@ -258,8 +258,23 @@ final class SidecarSupervisor implements SidecarClient {
     RpcErrorKind.permissionDenied => '角色越权',
   };
 
+  RpcErrorKind _mapErrorKind(String code) {
+    for (final kind in RpcErrorKind.values) {
+      if (kind.kind == code) {
+        return kind;
+      }
+    }
+    return switch (code) {
+      'E_TIMEOUT' => RpcErrorKind.timeout,
+      'E_CONTRACT_MISMATCH' => RpcErrorKind.contractMismatch,
+      _ => RpcErrorKind.internal,
+    };
+  }
+
   void _onExit(int generation, int code) {
-    if (generation != _generation || _shuttingDown) {
+    if (generation != _generation ||
+        _shuttingDown ||
+        _state == SidecarState.unavailable) {
       return;
     }
     _failPending(
@@ -384,14 +399,15 @@ final class SidecarSupervisor implements SidecarClient {
         final payload = await _callRaw(method, params);
         controller.add(Success<T>(parse(payload)));
       } on AppError catch (e) {
+        final kind = _mapErrorKind(e.code);
         controller.add(
           Failure<T>(
             RpcError(
-              code: RpcErrorKind.internal.code,
+              code: kind.code,
               message: e.message,
-              kind: RpcErrorKind.internal,
+              kind: kind,
               retryable: e.layer == ErrorLayer.external,
-              detail: {'reason': e.why, ...e.detail},
+              detail: {'reason': e.why, 'app_code': e.code, ...e.detail},
             ),
           ),
         );

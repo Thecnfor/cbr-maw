@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+
+import '../theme/theme.dart';
 
 /// 状态语义（docs/06 §2.4）。颜色只是冗余通道，组件必须同时给图标或文字。
 enum CbrStatusTone { ok, warn, danger, info, idle }
@@ -120,8 +122,7 @@ class CbrPalette {
       isDark ? const Color(0xFFA9B2C0) : const Color(0xFF6B7280),
   };
 
-  static CbrPalette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  static CbrPalette of(BuildContext context) => CbrPaletteScope.of(context);
 
   static const CbrPalette light = CbrPalette(
     brightness: Brightness.light,
@@ -138,19 +139,19 @@ class CbrPalette {
       Color(0xFF1F2937),
       Color(0xFF111827),
     ],
-    surfaceSunken: Color(0xFFF4F5F7),
+    surfaceSunken: Color(0xFFFAFAFA),
     surfaceBase: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFFFFF),
-    surfaceInset: Color(0xFFF9FAFB),
-    surfaceHover: Color(0xFFEDEEF1),
-    surfaceOverlay: Color(0x730B1220),
-    borderSubtle: Color(0xFFE5E7EB),
-    borderDefault: Color(0xFFD1D5DB),
-    borderStrong: Color(0xFF9CA3AF),
+    surfaceInset: Color(0xFFF4F4F5),
+    surfaceHover: Color(0xFFF4F4F5),
+    surfaceOverlay: Color(0x7309090B),
+    borderSubtle: Color(0xFFEFEFF2),
+    borderDefault: Color(0xFFE4E4E7),
+    borderStrong: Color(0xFFD4D4D8),
     focusRing: Color(0xFF2563EB),
-    textPrimary: Color(0xFF111827),
-    textSecondary: Color(0xFF4B5563),
-    textTertiary: Color(0xFF656E7B),
+    textPrimary: Color(0xFF09090B),
+    textSecondary: Color(0xFF52525B),
+    textTertiary: Color(0xFF666670),
     textInverse: Color(0xFFFFFFFF),
     textDisabled: Color(0xFFB6BCC6),
     textOnStatus: Color(0xFFFFFFFF),
@@ -214,34 +215,34 @@ class CbrPalette {
   static const CbrPalette dark = CbrPalette(
     brightness: Brightness.dark,
     neutral: <Color>[
-      Color(0xFF0B0F17),
-      Color(0xFF0E141D),
-      Color(0xFF131A24),
-      Color(0xFF182031),
-      Color(0xFF1E2634),
-      Color(0xFF232C39),
-      Color(0xFF2E3947),
-      Color(0xFF475364),
-      Color(0xFF8B95A5),
-      Color(0xFFA9B2C0),
-      Color(0xFFE8ECF2),
+      Color(0xFF09090B),
+      Color(0xFF0E0E11),
+      Color(0xFF111113),
+      Color(0xFF18181B),
+      Color(0xFF1F1F23),
+      Color(0xFF27272A),
+      Color(0xFF3F3F46),
+      Color(0xFF52525B),
+      Color(0xFF8A8A94),
+      Color(0xFFF4F4F5),
+      Color(0xFFFAFAFA),
     ],
-    surfaceSunken: Color(0xFF0B0F17),
-    surfaceBase: Color(0xFF131A24),
-    surfaceRaised: Color(0xFF1A2230),
-    surfaceInset: Color(0xFF0E141D),
-    surfaceHover: Color(0xFF1E2634),
-    surfaceOverlay: Color(0x9E000000),
-    borderSubtle: Color(0xFF232C39),
-    borderDefault: Color(0xFF2E3947),
-    borderStrong: Color(0xFF475364),
-    focusRing: Color(0xFF60A5FA),
-    textPrimary: Color(0xFFE8ECF2),
-    textSecondary: Color(0xFFA9B2C0),
-    textTertiary: Color(0xFF8B95A5),
-    textInverse: Color(0xFF0B0F17),
-    textDisabled: Color(0xFF5C6675),
-    textOnStatus: Color(0xFF0B0F17),
+    surfaceSunken: Color(0xFF09090B),
+    surfaceBase: Color(0xFF111113),
+    surfaceRaised: Color(0xFF18181B),
+    surfaceInset: Color(0xFF0D0D10),
+    surfaceHover: Color(0xFF1F1F23),
+    surfaceOverlay: Color(0xA6000000),
+    borderSubtle: Color(0xFF1F1F23),
+    borderDefault: Color(0xFF2A2A30),
+    borderStrong: Color(0xFF3F3F46),
+    focusRing: Color(0xFF71717A),
+    textPrimary: Color(0xFFF4F4F5),
+    textSecondary: Color(0xFFA1A1AA),
+    textTertiary: Color(0xFF8A8A94),
+    textInverse: Color(0xFF09090B),
+    textDisabled: Color(0xFF52525B),
+    textOnStatus: Color(0xFF09090B),
     status: <CbrStatusTone, CbrStatusColors>{
       CbrStatusTone.ok: CbrStatusColors(
         solid: Color(0xFF22C55E),

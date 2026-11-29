@@ -77,6 +77,13 @@
       "sourceType": "github",
       "skillPath": "skills/rust-best-practices/SKILL.md",
       "computedHash": "7e12e68aa50152eb7ba9ea1f88ca5380c846ea0175f8ab6788bb79b7faf12ca0"
+    },
+    "unslop": {
+      "source": "theclaymethod/unslop",
+      "commit": "0f4a07f5ca8bb400b4d4450b00d67c6e4a30b85a",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "f1d4ca019fae9b2ff9ebe53a7a5c576525bf1810ae829d3d8b22146359b76aef"
     }
   }
 }

@@ -1,205 +1,111 @@
-/// 路由表（go_router）。
-///
-/// 路径一律英文 kebab-case；顶层四条分支的顺序即底部导航顺序。
-/// 侧栏承载其余页面（分组进入，非底部导航项）。
-library;
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../app/ui.dart';
-
-/// 工作台路由常量（唯一真源，测试与命令面板共用）。
+/// 五空间工作台路由表（ADR-012，唯一真源）。
 abstract final class Routes {
-  /// 概览。
-  static const overview = '/overview';
-
-  /// 对话式研判。
+  /// 1. 研判（默认首屏）。
   static const investigation = '/investigation';
 
-  /// 风险卡。
-  static const riskCards = '/risk-cards';
+  /// 2. 态势（全局态势 · 情景推演 · 时空分析）。
+  static const overview = '/overview';
 
-  /// 时间线。
-  static const timeline = '/timeline';
+  /// 3. 证据与风险（风险卡 · 审计时间线 · 证据检索）。
+  static const risks = '/risks';
 
-  /// 来源台账。
-  static const sources = '/sources';
+  /// 4. 数据与记忆（来源台账 · 数据卡 · 投递箱 · 三库记忆）。
+  static const data = '/data';
 
-  /// 数据卡。
-  static const dataCards = '/data-cards';
+  /// 5. 系统（设置与密钥 · 系统诊断 · 新手引导）。
+  static const system = '/system';
 
-  /// 情景。
-  static const scenarios = '/scenarios';
-
-  /// 时空（v2 预留占位）。
-  static const spatial = '/spatial';
-
-  /// 设置。
-  static const settings = '/settings';
-
-  /// 首次运行向导（设置内嵌）。
-  static const settingsFirstRun = '/settings/first-run';
-
-  /// 首次上手（填密钥 → 选数据模式，docs/22 屏 1–2）。
+  /// 首次上手向导。
   static const welcome = '/welcome';
 
-  /// 诊断。
-  static const diagnostics = '/diagnostics';
+  /// 五大主分支顺序（= 侧栏顺序）。
+  static const List<String> branches = [
+    investigation,
+    overview,
+    risks,
+    data,
+    system,
+  ];
 
-  /// 记忆（三库 MI/LLR/HLR，ADR-010）。
-  static const memory = '/memory';
-
-  /// 新手引导。
-  static const onboarding = '/onboarding';
-
-  /// 投递箱。
+  // ── 旧路由兼容常量（redirect 到对应新空间） ───────────────────────────
+  static const riskCards = '/risk-cards';
+  static const timeline = '/timeline';
+  static const sources = '/sources';
+  static const dataCards = '/data-cards';
   static const inbox = '/inbox';
-
-  /// 风险卡详情。
-  static String riskCard(String claimId) => '/risk-cards/$claimId';
-
-  /// 证据详情。
-  static String evidence(String evidenceId) => '/evidence/$evidenceId';
-
-  /// 时间线详情。
-  static String timelineRun(String runId) => '/timeline/$runId';
-
-  /// 证据详情根（侧栏不进入，从结论跳转）。
+  static const scenarios = '/scenarios';
+  static const spatial = '/spatial';
+  static const memory = '/memory';
+  static const diagnostics = '/diagnostics';
+  static const settings = '/settings';
+  static const settingsFirstRun = '/settings/first-run';
+  static const onboarding = '/onboarding';
   static const evidenceRoot = '/evidence';
 
-  /// 分支顺序（= 底部导航 4 项）。
-  static const List<String> branches = [
-    overview,
-    investigation,
-    riskCards,
-    timeline,
-  ];
+  static String riskCard(String claimId) => '$risks?claim=$claimId';
+  static String evidence(String evidenceId) =>
+      '$risks?tab=evidence&id=$evidenceId';
+  static String timelineRun(String runId) => '$risks?tab=timeline&run=$runId';
 }
 
-/// 导航项定义（侧栏 / 底部导航 / 命令面板共用同一份）。
+/// 一级空间导航项。
 final class NavItem {
   const NavItem({
     required this.path,
     required this.label,
     required this.icon,
     required this.group,
-    this.branch = false,
+    this.branch = true,
   });
 
-  /// 目标路径。
   final String path;
-
-  /// 中文名。
   final String label;
-
-  /// 图标。
   final IconData icon;
-
-  /// 分组名（侧栏分组标题）。
   final String group;
-
-  /// 是否为底部导航项（顶层四分支之一）。
   final bool branch;
 }
 
-/// 侧栏与命令面板的完整导航清单（顺序固定）。
+/// 五个一级空间（顺序固定，Ctrl+1..5 对应）。
 const List<NavItem> navItems = [
   NavItem(
-    path: Routes.overview,
-    label: '概览',
-    icon: Icons.dashboard_outlined,
-    group: '工作台',
-    branch: true,
-  ),
-  NavItem(
     path: Routes.investigation,
-    label: '对话式研判',
-    icon: Icons.forum_outlined,
+    label: '研判',
+    icon: LucideIcons.sparkles,
     group: '工作台',
-    branch: true,
   ),
   NavItem(
-    path: Routes.riskCards,
-    label: '风险卡',
-    icon: Icons.shield_outlined,
+    path: Routes.overview,
+    label: '态势',
+    icon: LucideIcons.activity,
     group: '工作台',
-    branch: true,
   ),
   NavItem(
-    path: Routes.timeline,
-    label: '时间线',
-    icon: Icons.timeline_outlined,
+    path: Routes.risks,
+    label: '证据与风险',
+    icon: LucideIcons.shieldAlert,
     group: '工作台',
-    branch: true,
   ),
   NavItem(
-    path: Routes.sources,
-    label: '来源台账',
-    icon: Icons.hub_outlined,
+    path: Routes.data,
+    label: '数据与记忆',
+    icon: LucideIcons.database,
     group: '数据',
   ),
   NavItem(
-    path: Routes.dataCards,
-    label: '数据卡',
-    icon: Icons.dataset_outlined,
-    group: '数据',
-  ),
-  NavItem(
-    path: Routes.inbox,
-    label: '投递箱',
-    icon: Icons.move_to_inbox_outlined,
-    group: '数据',
-  ),
-  NavItem(
-    path: Routes.scenarios,
-    label: '情景',
-    icon: Icons.alt_route_outlined,
-    group: '分析',
-  ),
-  NavItem(
-    path: Routes.spatial,
-    label: '时空',
-    icon: Icons.public_outlined,
-    group: '分析',
-  ),
-  NavItem(
-    path: Routes.onboarding,
-    label: '新手引导',
-    icon: Icons.school_outlined,
-    group: '系统',
-  ),
-  NavItem(
-    path: Routes.memory,
-    label: '记忆',
-    icon: Icons.psychology_outlined,
-    group: '分析',
-  ),
-  NavItem(
-    path: Routes.diagnostics,
-    label: '诊断',
-    icon: Icons.monitor_heart_outlined,
-    group: '系统',
-  ),
-  NavItem(
-    path: Routes.settings,
-    label: '设置',
-    icon: Icons.settings_outlined,
+    path: Routes.system,
+    label: '系统',
+    icon: LucideIcons.slidersHorizontal,
     group: '系统',
   ),
 ];
 
-/// 侧栏分组（按首次出现顺序）。
-Map<String, List<NavItem>> groupedNavItems() {
-  final groups = <String, List<NavItem>>{};
-  for (final item in navItems) {
-    groups.putIfAbsent(item.group, () => []).add(item);
-  }
-  return groups;
-}
+/// 窄屏底部导航（前 4 项主空间）。
+List<NavItem> bottomNavItems() => navItems.take(4).toList(growable: false);
 
-/// 底部导航 4 项（顺序 = 分支索引）。
-List<NavItem> bottomNavItems() =>
-    navItems.where((item) => item.branch).toList(growable: false);
-
-/// 当前路径命中的导航项（用于高亮）。
+/// 当前路径命中的导航项。
 NavItem? navItemFor(String location) {
   for (final item in navItems) {
     if (location == item.path || location.startsWith('${item.path}/')) {
@@ -209,42 +115,27 @@ NavItem? navItemFor(String location) {
   return null;
 }
 
-/// 分支索引（用于 [StatefulNavigationShell.goBranch]）。
 int branchIndexFor(String location) {
   final item = navItemFor(location);
-  if (item == null || !item.branch) {
-    return 0;
-  }
-  return Routes.branches.indexOf(item.path);
+  if (item == null) return 0;
+  final idx = Routes.branches.indexOf(item.path);
+  return idx < 0 ? 0 : idx;
 }
 
-/// 深链规范化：`cbr-maw://risk-cards/ev_123` 与 `https://cbr.local/risk-cards/ev_123`
-/// 都落到 `/risk-cards/ev_123`。
-///
-/// 非法或空路径返回 null（调用方保持原路由）。
+/// 深链规范化：`cbr-maw://...` 与 `https://cbr.local/...`。
 String? normalizeDeepLink(String uri) {
   final parsed = Uri.tryParse(uri);
-  if (parsed == null) {
-    return null;
-  }
-  // 自定义 scheme：host 承载第一段路径。
+  if (parsed == null) return null;
   if (parsed.scheme == 'cbr-maw') {
     final segments = [
       if (parsed.host.isNotEmpty) parsed.host,
       ...parsed.pathSegments.where((s) => s.isNotEmpty),
     ];
-    if (segments.isEmpty) {
-      return null;
-    }
-    return '/${segments.join('/')}';
+    return segments.isEmpty ? null : '/${segments.join('/')}';
   }
-  // http(s)：路径即路由。
   if (parsed.scheme == 'http' || parsed.scheme == 'https') {
     final segments = parsed.pathSegments.where((s) => s.isNotEmpty).toList();
-    if (segments.isEmpty) {
-      return null;
-    }
-    return '/${segments.join('/')}';
+    return segments.isEmpty ? null : '/${segments.join('/')}';
   }
   return null;
 }

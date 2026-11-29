@@ -1,5 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../layout/breakpoints.dart';
 import '../tokens/colors.dart';
@@ -84,12 +86,14 @@ class _CbrChartCardState extends State<CbrChartCard> {
                   style: CbrType.title.copyWith(color: palette.textPrimary),
                 ),
               ),
-              Tooltip(
-                message: _tableView ? '切换到图表' : '切换到数据表',
-                child: IconButton(
+              shad.Tooltip(
+                tooltip: (_) => shad.TooltipContainer(
+                  child: Text(_tableView ? '切换到图表' : '切换到数据表'),
+                ),
+                child: shad.IconButton.ghost(
                   onPressed: () => setState(() => _tableView = !_tableView),
                   icon: Icon(
-                    _tableView ? Icons.show_chart : Icons.table_rows,
+                    _tableView ? LucideIcons.trendingUp : LucideIcons.table,
                     size: CbrIconSize.md,
                     color: palette.textSecondary,
                   ),
@@ -101,7 +105,7 @@ class _CbrChartCardState extends State<CbrChartCard> {
           if (widget.loading)
             SizedBox(
               height: breakpoint.chartHeight(320),
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(child: shad.CircularProgressIndicator()),
             )
           else if (widget.series.isEmpty || visible.isEmpty)
             widget.empty ?? const SizedBox(height: 160)
@@ -268,9 +272,9 @@ class _LegendItem extends StatelessWidget {
       label: '${series.name}，${hidden ? '已隐藏' : '已显示'}',
       // 用 InkWell 而不是 GestureDetector：图例是交互控件，必须能 Tab 到、
       // 能回车触发（docs/07 §5 键盘可达）。GestureDetector 只有指针事件。
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: CbrRadius.smAll,
+      child: shad.GhostButton(
+        density: shad.ButtonDensity.compact,
+        onPressed: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: CbrSpace.s1,
@@ -308,31 +312,61 @@ class _ChartDataTable extends StatelessWidget {
     final palette = CbrPalette.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
-        headingTextStyle: CbrType.labelStrong.copyWith(
-          color: palette.textSecondary,
-        ),
-        dataTextStyle: CbrType.numericSmall.copyWith(
-          color: palette.textPrimary,
-        ),
-        columns: <DataColumn>[
-          const DataColumn(label: Text('序号')),
-          for (final index in visible)
-            DataColumn(label: Text(series[index].name)),
-        ],
-        rows: <DataRow>[
+      child: shad.Table(
+        rows: <shad.TableRow>[
+          shad.TableHeader(
+            cells: <shad.TableCell>[
+              shad.TableCell(
+                child: Padding(
+                  padding: const EdgeInsets.all(CbrSpace.s2),
+                  child: Text(
+                    '序号',
+                    style: CbrType.labelStrong.copyWith(
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+              for (final index in visible)
+                shad.TableCell(
+                  child: Padding(
+                    padding: const EdgeInsets.all(CbrSpace.s2),
+                    child: Text(
+                      series[index].name,
+                      style: CbrType.labelStrong.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           for (var i = 0; i < series[visible.first].points.length; i++)
-            DataRow(
-              cells: <DataCell>[
-                DataCell(
-                  Text(series[visible.first].points[i].x.toStringAsFixed(0)),
+            shad.TableRow(
+              cells: <shad.TableCell>[
+                shad.TableCell(
+                  child: Padding(
+                    padding: const EdgeInsets.all(CbrSpace.s2),
+                    child: Text(
+                      series[visible.first].points[i].x.toStringAsFixed(0),
+                      style: CbrType.numericSmall.copyWith(
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                  ),
                 ),
                 for (final index in visible)
-                  DataCell(
-                    Text(
-                      i < series[index].points.length
-                          ? series[index].points[i].y.toStringAsFixed(2)
-                          : '—',
+                  shad.TableCell(
+                    child: Padding(
+                      padding: const EdgeInsets.all(CbrSpace.s2),
+                      child: Text(
+                        i < series[index].points.length
+                            ? series[index].points[i].y.toStringAsFixed(2)
+                            : '—',
+                        style: CbrType.numericSmall.copyWith(
+                          color: palette.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
               ],

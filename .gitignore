@@ -98,3 +98,5 @@ __pycache__/
 docs/25-paper/word/paper_raw.docx
 docs/25-paper/word/paper_docx.tex
 docs/25-paper/word/CBR-MAW-论文.docx
+# Widget Preview related
+.widget_preview/

@@ -1,120 +1,104 @@
-import 'package:cbr_maw/app/layout/breakpoints.dart';
+import 'package:cbr_maw/app/providers/core_providers.dart';
+import 'package:cbr_maw/app/providers/sidecar_providers.dart';
 import 'package:cbr_maw/app/routes.dart';
-import 'package:cbr_maw/app/shell/app_sidebar.dart';
-import 'package:cbr_maw/app/ui.dart';
+import 'package:cbr_maw/app/shell/workbench_shell.dart';
+import 'package:cbr_maw/core/app_config.dart';
+import 'package:cbr_maw/core/app_log.dart';
+import 'package:cbr_maw/core/paths.dart';
+import 'package:cbr_maw/core/secret_store.dart';
+import 'package:cbr_maw/app/bootstrap.dart';
+import 'package:cbr_maw/app/inbox_log.dart';
+import 'package:cbr_maw/app/preferences.dart';
+import 'package:cbr_maw/agents/gate/permission_gate.dart';
+import 'package:cbr_maw/data/sidecar/sidecar_supervisor.dart';
+import 'package:cbr_maw/data/workspace_repository.dart';
+import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// 只验证导航形态本身（不依赖 AppState / sidecar）。
 void main() {
-  Future<void> pumpAt(WidgetTester tester, double width) async {
-    tester.view.physicalSize = Size(width, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(splashFactory: NoSplash.splashFactory),
-        home: Scaffold(
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final layout = NavLayout.forBreakpoint(
-                Breakpoint.of(constraints.maxWidth),
-              );
-              return switch (layout) {
-                NavLayout.bottomBar => AppBottomNav(
-                  currentIndex: 0,
-                  onSelect: (_) {},
-                ),
-                NavLayout.rail => AppRail(
-                  currentLocation: Routes.overview,
-                  onSelect: (_) {},
-                ),
-                NavLayout.sidebar => AppSidebar(
-                  currentLocation: Routes.overview,
-                  collapsed: false,
-                  onSelect: (_) {},
-                  onToggleCollapsed: () {},
-                ),
-              };
-            },
-          ),
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets('WorkbenchShell 在宽屏与窄屏间自适应切换且零 Material', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPreferences.load();
+    final paths = AppPaths.resolve(const []);
+    final log = AppLog();
+    final sup = SidecarSupervisor(
+      transportFactory: () => throw UnimplementedError(),
+      clientVersion: '0.1.0',
+      contractVersion: '1.0.0',
+      workspace: paths.workspacePath,
+      dataHome: paths.dataHome,
+      resourceHome: paths.resourceHome,
+    );
+    final services = DesktopServices(
+      paths: paths,
+      config: AppConfig.defaults,
+      secrets: FileSecretStore("/tmp/cbr_test_secrets"),
+      log: log,
+      supervisor: sup,
+      collector: sup,
+      repository: WorkspaceRepository(supervisor: sup, log: log),
+      gate: PermissionGate(now: () => '2026-11-28T00:00:00Z'),
+      inboxLog: InboxLog(),
+    );
+
+    final router = GoRouter(
+      initialLocation: Routes.investigation,
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) =>
+              WorkbenchShell(navigationShell: shell, onOpenPalette: () {}),
+          branches: [
+            for (final path in Routes.branches)
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: path,
+                    builder: (context, state) => Center(child: Text(path)),
+                  ),
+                ],
+              ),
+          ],
         ),
-      ),
+      ],
     );
-  }
 
-  testWidgets('窄屏（<600）→ 底部导航，4 项', (tester) async {
-    await pumpAt(tester, 480);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.byType(AppSidebar), findsNothing);
-    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.destinations.length, 4);
-    expect(
-      bar.destinations.map((d) => (d as NavigationDestination).label).toList(),
-      ['概览', '对话式研判', '风险卡', '时间线'],
-    );
-  });
-
-  testWidgets('中档（600–1099）→ NavigationRail', (tester) async {
-    await pumpAt(tester, 900);
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byType(AppSidebar), findsNothing);
-  });
-
-  testWidgets('宽屏（≥1100）→ 侧栏 248dp', (tester) async {
-    await pumpAt(tester, 1400);
-    expect(find.byType(AppSidebar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.byType(NavigationBar), findsNothing);
-    final box = tester.getSize(find.byType(AppSidebar));
-    expect(box.width, NavMetrics.sidebarWidth);
-  });
-
-  testWidgets('侧栏折叠为 64dp 且 tooltip 保留完整名称', (tester) async {
-    tester.view.physicalSize = const Size(1400, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(splashFactory: NoSplash.splashFactory),
-        home: Scaffold(
-          body: AppSidebar(
-            currentLocation: Routes.overview,
-            collapsed: true,
-            onSelect: (_) {},
-            onToggleCollapsed: () {},
+      ProviderScope(
+        overrides: [
+          uiPreferencesProvider.overrideWithValue(prefs),
+          desktopServicesProvider.overrideWithValue(services),
+          kernelStateProvider.overrideWith(
+            (_) => Stream.value(SidecarState.ready),
+          ),
+        ],
+        child: shad.ShadcnApp.router(
+          theme: CbrTheme.light(),
+          routerConfig: router,
+          builder: (context, child) => CbrPaletteScope(
+            palette: CbrPalette.light,
+            child: child ?? const SizedBox.shrink(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester.getSize(find.byType(AppSidebar)).width,
-      NavMetrics.sidebarCollapsedWidth,
-    );
-    expect(find.byType(Tooltip), findsWidgets);
-  });
+    expect(find.text('CBR-MAW'), findsOneWidget);
+    expect(find.text('研判'), findsWidgets);
 
-  testWidgets('侧栏点击导航项回调正确路径', (tester) async {
-    tester.view.physicalSize = const Size(1400, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    String? tapped;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(splashFactory: NoSplash.splashFactory),
-        home: Scaffold(
-          body: AppSidebar(
-            currentLocation: Routes.overview,
-            collapsed: false,
-            onSelect: (path) => tapped = path,
-            onToggleCollapsed: () {},
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('来源台账'));
-    expect(tapped, Routes.sources);
+    await tester.binding.setSurfaceSize(const Size(480, 800));
+    await tester.pumpAndSettle();
+    expect(find.text('CBR-MAW'), findsNothing);
+    await tester.binding.setSurfaceSize(null);
   });
 }

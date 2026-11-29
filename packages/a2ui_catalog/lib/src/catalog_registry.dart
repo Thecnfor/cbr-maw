@@ -1,9 +1,9 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:genui/genui.dart';
-
-import 'package:material_ui/material_ui.dart';
 
 import 'components_basic.dart' as basic;
 import 'components_domain.dart' as domain;
+import 'components_layout.dart' as layout;
 
 /// CBR-MAW 自有 A2UI catalog 的版本号（docs/06 §9 VC-6）。
 ///
@@ -96,12 +96,12 @@ final List<CatalogItem> cbrCatalogItems = <CatalogItem>[
   basic.progressBar,
   basic.dataTable,
   basic.chartCard,
-  // A2UI 协议布局容器（genui 官方 basic catalog，schema 复用官方定义）
-  BasicCatalogItems.column,
-  BasicCatalogItems.row,
-  BasicCatalogItems.card,
-  BasicCatalogItems.list,
-  BasicCatalogItems.tabs,
+  // A2UI 协议布局容器（纯 Widget / Shadcn 实现，复用官方 schema）
+  layout.column,
+  layout.row,
+  layout.card,
+  layout.list,
+  layout.tabs,
 ];
 
 /// catalog 系统提示片段：告诉模型只能用什么、不能传什么。

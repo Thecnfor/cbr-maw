@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:cbr_maw_design_system/cbr_maw_design_system.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 /// WCAG 2.2 相对亮度与对比度（docs/06 §2.8 自测脚本口径）。
 double _channel(double value) => value <= 0.04045

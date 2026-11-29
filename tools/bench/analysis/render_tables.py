@@ -709,8 +709,18 @@ def build_outputs(data: dict[str, Any], summary: dict[str, Any], threshold: str)
     macros['concl@min_coverage'] = fmt(min_cov, 3)
     max_degraded = max((per_arm[a]['degraded_rate'] or 0) for a in ARMS)
     macros['concl@max_degraded'] = fmt(max_degraded, 3)
-    macros['concl@partial_any'] = (
-        '是' if any((per_arm[a]['partial_rate'] or 0) > 0 for a in ARMS) else '否')
+    # `partial` 是「本次运行标了部分结论」的布尔字段，`partial_any=是` 会让人误以为
+    # 整批都不可用。这里按**比例**给结论：0 = 无；部分 = 仅少数记录且能解释。
+    max_partial = max((per_arm[a]['partial_rate'] or 0) for a in ARMS)
+    if max_partial == 0:
+        partial_note = '无'
+    elif max_partial < 1:
+        partial_note = (f'仅 {max_partial:.3f} 的记录'
+                        f'（与角色降级一致，非预算截断）')
+    else:
+        partial_note = '全部记录带标记（需先排查预算或字段语义）'
+    macros['concl@partial_note'] = tex_escape(partial_note)
+    macros['concl@partial_any'] = '是' if max_partial > 0 else '否'
 
     for key in ('n', 'n_future', 'n_strict', 'n_hs1', 'n_hs0', 'n_agree'):
         macros[f'label@{key}'] = fmt_int(circ.get(key))

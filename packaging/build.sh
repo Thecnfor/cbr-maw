@@ -10,7 +10,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="$(tr -d '[:space:]' < contracts/VERSION)"
+VERSION="$(tr -d '[:space:]' < VERSION)"
 SIDECAR_OUT="$ROOT/packaging/sidecars"
 
 log() { printf '\033[1;36m[build]\033[0m %s\n' "$*"; }
@@ -18,18 +18,11 @@ log() { printf '\033[1;36m[build]\033[0m %s\n' "$*"; }
 build_sidecars() {
   log "collector (Go) → $SIDECAR_OUT/collector"
   mkdir -p "$SIDECAR_OUT"
-  (cd services/collector && go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$SIDECAR_OUT/collector" .)
+  (cd services/collector && go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$SIDECAR_OUT/collector" ./cmd/collector)
 
   log "kernel (Rust) → $SIDECAR_OUT/kernel"
   (cd services/kernel && cargo build --release)
   cp services/kernel/target/release/cbr-kernel "$SIDECAR_OUT/kernel"
-}
-
-cross_sidecars_windows() {
-  log "交叉编译 Windows sidecar（Go/Rust 可跨；Flutter 官方不支持从 Linux 交叉编译 Windows）"
-  (cd services/collector && GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$SIDECAR_OUT/collector.exe" .)
-  (cd services/kernel && cargo build --release --target x86_64-pc-windows-gnu)
-  cp services/kernel/target/x86_64-pc-windows-gnu/release/cbr-kernel.exe "$SIDECAR_OUT/kernel.exe"
 }
 
 build_flutter() {
@@ -41,7 +34,7 @@ build_flutter() {
 case "${1:-all}" in
   sidecars) build_sidecars ;;
   linux)    build_sidecars; build_flutter linux ;;
-  windows)  build_sidecars; cross_sidecars_windows; build_flutter windows ;;
+  windows)  echo "错误：Windows 发布包必须在 Windows 主机上运行 pwsh packaging/build.ps1 原生 MSVC 构建（禁止 Linux 交叉编译）" >&2; exit 2 ;;
   all)      build_sidecars; build_flutter linux ;;
   *) echo "用法: $0 {sidecars|linux|windows|all}" >&2; exit 2 ;;
 esac
