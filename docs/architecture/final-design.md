@@ -15,7 +15,7 @@
 
 ## 3. 前端设计与交互（GitHub Light 开放式面板 × Geist 外壳）
 - **技术栈**：React 19 + TypeScript + Vite + Tailwind CSS v4 + `@cbr-maw/design-system` & `apps/web/src/components/ui`（shadcn/ui + Radix）+ Apache ECharts + TanStack Router / Query / Table / Virtual + Zustand + `cmdk` + GSAP / `motion`。
-- **视觉与排版基线**：主分析空间（`态势`、`研判`、`研究`）采用纯白（`#ffffff`）画布、GitHub Primer Light 色彩令牌与开放式无卡片墙布局；字体统一遵循 `:root` `--ds-font-sans`（`Roboto` + 中文系统字体栈）、`--ds-font-display`（`Byte Sans`）及等宽 `Geist Mono Variable`。详见 [frontend-design-system.md](frontend-design-system.md)。
+- **视觉与排版基线**：主分析空间（`态势`、`研判`、`研究`）采用开放式无卡片墙布局与 GitHub Primer 明/暗双色令牌（浅色 `#ffffff` 纯白画布 / 暗色 `#0d1117` GitHub Dark，随全局 `data-theme` 切换），应用外壳采用 `@cbr-maw/design-system`（Geist / GitHub Light）；字体统一遵循 `:root` `--ds-font-sans`（`Roboto` + 中文系统字体栈）、`--ds-font-display`（`Byte Sans`）及等宽 `Geist Mono Variable`。详见 [frontend-design-system.md](frontend-design-system.md)。
 - **严格 A2UI + 确定性工作台**：共用白名单组件目录 `packages/a2ui-catalog`；`packages/a2ui-react` 严格校验 `createSurface / updateComponents / updateDataModel` 与 `userAction` 门卫路由，越权或未登记组件不渲染。
 - **七个工作空间 + 全局 AI 侧舱**：
   - 顶部固定入口：`AI 工作台`（会话、记忆沉淀与页面感知建议）。

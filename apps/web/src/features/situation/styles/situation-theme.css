@@ -11,10 +11,9 @@
 }
 
 /*
- * GitHub Primer Light inspired visual tokens for light-web spaces.
- * Pure white (#ffffff) page canvas, GitHub cool neutral surfaces (#f6f8fa / #eaeef2),
- * Primer green primary CTAs (#1f883d), Primer blue interactive accents (#0969da),
- * and accessible contrast without mutating dark :root tokens.
+ * GitHub Primer Light / Dark adaptive tokens for analytical open-panel spaces.
+ * Follows root <html data-theme="light" | "dark"> seamlessly while keeping
+ * accessible contrast and deterministic data colors across both themes.
  */
 .situation-theme,
 .light-web-theme {
@@ -22,6 +21,9 @@
 
   --ds-color-canvas: #f6f8fa;
   --ds-color-surface: #ffffff;
+  --ds-color-header-bg: rgb(255 255 255 / 94%);
+  --ds-color-drag-scrim: rgb(246 248 250 / 92%);
+  --ds-color-tooltip-bg: #1f2328;
   --ds-color-heading: #1f2328;
   --ds-color-text: #1f2328;
   --ds-color-text-secondary: #424a53;
@@ -31,9 +33,12 @@
 
   --ds-color-accent: #0969da;
   --ds-color-action: #0550ae;
+  --ds-color-accent-emphasis: #0969da;
   --ds-color-accent-subtle: #ddf4ff;
+  --ds-color-accent-border: rgb(9 105 218 / 24%);
   --ds-color-cta: #1f883d;
   --ds-color-cta-hover: #1a7f37;
+  --ds-color-cta-border: rgb(31 35 40 / 15%);
 
   --ds-color-border-subtle: #d8dee4;
   --ds-color-border-control: #d1d9e0;
@@ -49,6 +54,7 @@
   --ds-color-badge-orange-border: rgb(188 76 0 / 28%);
   --ds-color-badge-danger: #cf222e;
   --ds-color-badge-danger-bg: #ffebe9;
+  --ds-color-danger-emphasis: #cf222e;
 
   --ds-gradient-badge-purple: linear-gradient(83deg, #8250df 6.56%, #a475f9 91.89%);
   --ds-gradient-badge-orange: linear-gradient(83deg, #bc4c00 6.56%, #e16f24 92.78%);
@@ -87,7 +93,7 @@
   --ds-shadow-subtle: 0 1px 3px rgb(31 35 40 / 4%);
   --ds-focus-color-observed: #0969da;
 
-  /* Map shadcn semantic variables directly to GitHub Primer Light tokens */
+  /* Map shadcn semantic variables directly to adaptive Primer tokens */
   --background: var(--ds-color-surface);
   --foreground: var(--ds-color-text);
   --card: var(--ds-color-surface);
@@ -129,6 +135,63 @@
   --ds-focus-offset: 2px;
 }
 
+/* GitHub Primer Dark Default palette when root data-theme="dark" */
+:root[data-theme="dark"] .situation-theme,
+:root[data-theme="dark"] .light-web-theme {
+  color-scheme: dark;
+
+  --ds-color-surface: #0d1117;
+  --ds-color-canvas: #161b22;
+  --ds-color-selected-bg: #21262d;
+  --ds-color-header-bg: rgb(13 17 23 / 92%);
+  --ds-color-drag-scrim: rgb(22 27 34 / 92%);
+  --ds-color-tooltip-bg: #21262d;
+  --ds-color-heading: #f0f6fc;
+  --ds-color-text: #e6edf3;
+  --ds-color-text-secondary: #b1bac4;
+  --ds-color-text-muted: #8b949e;
+  --ds-color-text-inactive: #7d8590;
+  --ds-color-placeholder: #6e7681;
+
+  --ds-color-accent: #58a6ff;
+  --ds-color-action: #79c0ff;
+  --ds-color-accent-emphasis: #1f6feb;
+  --ds-color-accent-subtle: rgb(56 139 253 / 16%);
+  --ds-color-accent-border: rgb(88 166 255 / 32%);
+  --ds-color-cta: #238636;
+  --ds-color-cta-hover: #2ea043;
+  --ds-color-cta-border: rgb(240 246 252 / 12%);
+
+  --ds-color-border-subtle: #30363d;
+  --ds-color-border-control: #3d444d;
+
+  --ds-color-badge-green: #3fb950;
+  --ds-color-badge-green-bg: rgb(46 160 67 / 16%);
+  --ds-color-badge-purple: #a371f7;
+  --ds-color-badge-purple-bg: rgb(163 113 247 / 16%);
+  --ds-color-badge-purple-border: rgb(163 113 247 / 35%);
+  --ds-color-badge-orange: #f0883e;
+  --ds-color-badge-orange-bg: rgb(240 136 62 / 16%);
+  --ds-color-badge-orange-border: rgb(240 136 62 / 35%);
+  --ds-color-badge-danger: #f85149;
+  --ds-color-badge-danger-bg: rgb(248 81 73 / 16%);
+  --ds-color-danger-emphasis: #da3633;
+
+  --ds-shadow-subtle: 0 1px 3px rgb(1 4 9 / 45%);
+  --ds-focus-color-observed: #58a6ff;
+}
+
+:root[data-theme="dark"] .situation-theme[data-accessibility="enhanced"],
+:root[data-theme="dark"] .light-web-theme[data-accessibility="enhanced"] {
+  --ds-color-text-muted: #8b949e;
+  --ds-color-text-inactive: #8b949e;
+  --ds-color-placeholder: #7d8590;
+  --ds-color-badge-green: #3fb950;
+  --ds-focus-color: #58a6ff;
+  --ds-focus-width: 2px;
+  --ds-focus-offset: 2px;
+}
+
 .situation-theme
   :where(
     a,
@@ -153,6 +216,6 @@
     [role="tab"],
     [role="combobox"]
   ):focus-visible {
-  outline: var(--ds-focus-width, 2px) solid var(--ds-focus-color, #0969da);
+  outline: var(--ds-focus-width, 2px) solid var(--ds-focus-color, var(--ds-color-accent, #0969da));
   outline-offset: var(--ds-focus-offset, 2px);
 }

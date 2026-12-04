@@ -1,40 +1,47 @@
 import type React from 'react';
 import { useMemo } from 'react';
 import { type ChartOption, EChartBox } from '../../components/EChartBox';
+import { useUiStore } from '../../store/ui';
 import { DIM_LABEL, DIM_ORDER, DIM_SHORT_LABEL, type HistoryPoint, toScore } from './situationUtils';
 
 export const CfsiTrendChart: React.FC<{
   points: HistoryPoint[];
   tau: number | null;
 }> = ({ points, tau }) => {
+  const isDark = useUiStore((s) => s.theme === 'dark');
+
   const option = useMemo<ChartOption>(() => {
     const dates = points.map((p) => p.date);
     const values = points.map((p) => (typeof p.cfsi === 'number' ? Number(p.cfsi.toFixed(1)) : null));
+    const accent = isDark ? '#58a6ff' : '#0969da';
+    const danger = isDark ? '#f85149' : '#cf222e';
+    const axisLineColor = isDark ? '#30363d' : '#d8dee4';
+    const axisLabelColor = isDark ? '#8b949e' : '#59636e';
 
     return {
       backgroundColor: 'transparent',
       grid: { top: 14, right: 14, bottom: 22, left: 36 },
       tooltip: {
         trigger: 'axis',
-        backgroundColor: '#1f2328',
+        backgroundColor: isDark ? '#161b22' : '#1f2328',
         borderColor: '#30363d',
-        textStyle: { color: '#ffffff', fontSize: 12 },
+        textStyle: { color: '#f0f6fc', fontSize: 12 },
       },
       xAxis: {
         type: 'category',
         data: dates,
         boundaryGap: false,
-        axisLine: { lineStyle: { color: '#d8dee4' } },
+        axisLine: { lineStyle: { color: axisLineColor } },
         axisTick: { show: false },
-        axisLabel: { color: '#59636e', fontSize: 11, hideOverlap: true },
+        axisLabel: { color: axisLabelColor, fontSize: 11, hideOverlap: true },
       },
       yAxis: {
         type: 'value',
         min: 0,
         max: 100,
         splitNumber: 4,
-        axisLabel: { color: '#59636e', fontSize: 11 },
-        splitLine: { lineStyle: { color: '#d8dee4', type: 'dashed' } },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: axisLineColor, type: 'dashed' } },
       },
       series: [
         {
@@ -45,8 +52,8 @@ export const CfsiTrendChart: React.FC<{
           showSymbol: points.length <= 16,
           symbolSize: 5,
           connectNulls: false,
-          lineStyle: { width: 2, color: '#0969da' },
-          itemStyle: { color: '#0969da' },
+          lineStyle: { width: 2, color: accent },
+          itemStyle: { color: accent },
           areaStyle: {
             color: {
               type: 'linear',
@@ -55,8 +62,8 @@ export const CfsiTrendChart: React.FC<{
               x2: 0,
               y2: 1,
               colorStops: [
-                { offset: 0, color: 'rgba(9, 105, 218, 0.14)' },
-                { offset: 1, color: 'rgba(9, 105, 218, 0.01)' },
+                { offset: 0, color: isDark ? 'rgba(88, 166, 255, 0.22)' : 'rgba(9, 105, 218, 0.14)' },
+                { offset: 1, color: isDark ? 'rgba(88, 166, 255, 0.02)' : 'rgba(9, 105, 218, 0.01)' },
               ],
             },
           },
@@ -65,11 +72,11 @@ export const CfsiTrendChart: React.FC<{
               ? {
                   symbol: 'none',
                   silent: true,
-                  lineStyle: { color: '#cf222e', type: 'dashed', width: 1.2 },
+                  lineStyle: { color: danger, type: 'dashed', width: 1.2 },
                   label: {
                     formatter: `警戒线 ${tau.toFixed(1)}`,
                     position: 'insideEndTop',
-                    color: '#cf222e',
+                    color: danger,
                     fontSize: 11,
                   },
                   data: [{ yAxis: tau }],
@@ -78,7 +85,7 @@ export const CfsiTrendChart: React.FC<{
         },
       ],
     };
-  }, [points, tau]);
+  }, [points, tau, isDark]);
 
   return (
     <EChartBox
@@ -90,6 +97,8 @@ export const CfsiTrendChart: React.FC<{
 };
 
 export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points }) => {
+  const isDark = useUiStore((s) => s.theme === 'dark');
+
   const option = useMemo<ChartOption>(() => {
     const dates = points.map((p) => p.date);
     const data: Array<[number, number, number]> = [];
@@ -109,9 +118,9 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
       grid: { top: 2, right: 8, bottom: 2, left: 52 },
       tooltip: {
         position: 'top',
-        backgroundColor: '#1f2328',
+        backgroundColor: isDark ? '#161b22' : '#1f2328',
         borderColor: '#30363d',
-        textStyle: { color: '#ffffff', fontSize: 12 },
+        textStyle: { color: '#f0f6fc', fontSize: 12 },
         formatter: (params: unknown) => {
           const item = params as { value?: [number, number, number] };
           const val = item.value;
@@ -131,14 +140,16 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
         data: reversedDims.map((k) => DIM_SHORT_LABEL[k] ?? k),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#59636e', fontSize: 11, margin: 8 },
+        axisLabel: { color: isDark ? '#8b949e' : '#59636e', fontSize: 11, margin: 8 },
       },
       visualMap: {
         show: false,
         min: 0,
         max: 100,
         inRange: {
-          color: ['#eff2f5', '#b6e3ff', '#54aeff', '#0969da', '#cf222e'],
+          color: isDark
+            ? ['#161b22', '#0c2d6b', '#1f6feb', '#58a6ff', '#f85149']
+            : ['#eff2f5', '#b6e3ff', '#54aeff', '#0969da', '#cf222e'],
         },
       },
       series: [
@@ -147,14 +158,14 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
           type: 'heatmap',
           data,
           itemStyle: {
-            borderColor: '#ffffff',
+            borderColor: isDark ? '#0d1117' : '#ffffff',
             borderWidth: 1,
             borderRadius: 2,
           },
         },
       ],
     };
-  }, [points]);
+  }, [points, isDark]);
 
   return (
     <EChartBox
@@ -170,13 +181,17 @@ export const DimsStructureChart: React.FC<{
   dominantLabel: string;
   dominantValue: string;
 }> = ({ values, dominantLabel, dominantValue }) => {
+  const isDark = useUiStore((s) => s.theme === 'dark');
+
   const option = useMemo<ChartOption>(() => {
+    const accent = isDark ? '#58a6ff' : '#0969da';
     return {
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'item',
-        backgroundColor: '#1f2328',
-        textStyle: { color: '#ffffff', fontSize: 12 },
+        backgroundColor: isDark ? '#161b22' : '#1f2328',
+        borderColor: '#30363d',
+        textStyle: { color: '#f0f6fc', fontSize: 12 },
       },
       radar: {
         center: ['50%', '52%'],
@@ -185,10 +200,16 @@ export const DimsStructureChart: React.FC<{
           name: DIM_LABEL[key] ?? key,
           max: 100,
         })),
-        axisName: { color: '#424a53', fontSize: 12 },
-        axisLine: { lineStyle: { color: '#d1d9e0' } },
-        splitLine: { lineStyle: { color: '#d8dee4' } },
-        splitArea: { areaStyle: { color: ['rgba(246,248,250,0.65)', 'rgba(255,255,255,0.85)'] } },
+        axisName: { color: isDark ? '#b1bac4' : '#424a53', fontSize: 12 },
+        axisLine: { lineStyle: { color: isDark ? '#3d444d' : '#d1d9e0' } },
+        splitLine: { lineStyle: { color: isDark ? '#30363d' : '#d8dee4' } },
+        splitArea: {
+          areaStyle: {
+            color: isDark
+              ? ['rgba(22,27,34,0.65)', 'rgba(13,17,23,0.85)']
+              : ['rgba(246,248,250,0.65)', 'rgba(255,255,255,0.85)'],
+          },
+        },
       },
       series: [
         {
@@ -198,15 +219,15 @@ export const DimsStructureChart: React.FC<{
             {
               value: values,
               name: '当前压力',
-              lineStyle: { width: 2, color: '#0969da' },
-              itemStyle: { color: '#0969da' },
-              areaStyle: { color: 'rgba(9, 105, 218, 0.14)' },
+              lineStyle: { width: 2, color: accent },
+              itemStyle: { color: accent },
+              areaStyle: { color: isDark ? 'rgba(88, 166, 255, 0.2)' : 'rgba(9, 105, 218, 0.14)' },
             },
           ],
         },
       ],
     };
-  }, [values]);
+  }, [values, isDark]);
 
   return (
     <EChartBox

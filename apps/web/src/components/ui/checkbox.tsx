@@ -9,7 +9,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
       data-slot="checkbox"
       className={cn(
         'peer size-4 shrink-0 cursor-pointer rounded-[4px] border border-[var(--ds-color-border-control,#d1d9e0)] bg-[var(--ds-color-surface,#ffffff)] shadow-[0_1px_0_rgb(31_35_40/4%)] transition-colors outline-none',
-        'data-[state=checked]:border-[var(--ds-color-accent,#0969da)] data-[state=checked]:bg-[var(--ds-color-accent,#0969da)] data-[state=checked]:text-white',
+        'data-[state=checked]:border-[var(--ds-color-accent-emphasis,#0969da)] data-[state=checked]:bg-[var(--ds-color-accent-emphasis,#0969da)] data-[state=checked]:text-white',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ds-focus-color,#0969da)]',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,

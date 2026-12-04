@@ -17,22 +17,37 @@ const STAGE_META: Record<(typeof STAGES)[number], { title: string; sub: string }
 };
 
 const LANES = [
-  { id: 'regulator', label: ROLE_META.regulator?.label ?? '监管方', color: '#0969da', tint: '#ddf4ff' },
-  { id: 'institution', label: ROLE_META.institution?.label ?? '机构方', color: '#1a7f37', tint: '#dafbe1' },
-  { id: 'investor', label: ROLE_META.investor?.label ?? '投资者', color: '#8250df', tint: '#fbefff' },
+  {
+    id: 'regulator',
+    label: ROLE_META.regulator?.label ?? '监管方',
+    color: 'var(--ds-color-accent)',
+    tint: 'var(--ds-color-accent-subtle)',
+  },
+  {
+    id: 'institution',
+    label: ROLE_META.institution?.label ?? '机构方',
+    color: 'var(--ds-color-badge-green)',
+    tint: 'var(--ds-color-badge-green-bg)',
+  },
+  {
+    id: 'investor',
+    label: ROLE_META.investor?.label ?? '投资者',
+    color: 'var(--ds-color-badge-purple)',
+    tint: 'var(--ds-color-badge-purple-bg)',
+  },
 ] as const;
 
 const KIND_DOT: Record<string, string> = {
-  tool_call: 'bg-[#0969da]',
-  tool_result: 'bg-[#1a7f37]',
-  claim_rejected: 'bg-[#8250df]',
-  permission_denied: 'bg-[#cf222e]',
-  conflict: 'bg-[#bc4c00]',
-  verdict: 'bg-[#1a7f37]',
-  stage_start: 'bg-[#59636e]',
-  stage_end: 'bg-[#1a7f37]',
-  done: 'bg-[#1a7f37]',
-  error: 'bg-[#cf222e]',
+  tool_call: 'bg-[var(--ds-color-accent)]',
+  tool_result: 'bg-[var(--ds-color-badge-green)]',
+  claim_rejected: 'bg-[var(--ds-color-badge-purple)]',
+  permission_denied: 'bg-[var(--ds-color-badge-danger)]',
+  conflict: 'bg-[var(--ds-color-badge-orange)]',
+  verdict: 'bg-[var(--ds-color-badge-green)]',
+  stage_start: 'bg-[var(--ds-color-text-muted)]',
+  stage_end: 'bg-[var(--ds-color-badge-green)]',
+  done: 'bg-[var(--ds-color-badge-green)]',
+  error: 'bg-[var(--ds-color-badge-danger)]',
 };
 
 function eventKey(ev: RunEvent, idx: number): string {
@@ -46,7 +61,7 @@ const EventChip: React.FC<{ event: RunEvent }> = ({ event }) => {
       <div className="flex items-start gap-1.5">
         <span
           aria-hidden="true"
-          className={`mt-[5px] size-1.5 shrink-0 rounded-full ${KIND_DOT[event.kind] ?? 'bg-[#59636e]'}`}
+          className={`mt-[5px] size-1.5 shrink-0 rounded-full ${KIND_DOT[event.kind] ?? 'bg-[var(--ds-color-text-muted)]'}`}
         />
         <span className="text-[12px] leading-[17px] text-[var(--ds-color-text-secondary)]">
           {event.message}

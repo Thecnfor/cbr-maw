@@ -5,6 +5,7 @@ import { type ChartOption, EChartBox } from '../../components/EChartBox';
 import { Badge } from '../../components/ui/badge';
 import { Progress } from '../../components/ui/progress';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { useUiStore } from '../../store/ui';
 
 export interface ArmRow {
   arm: string;
@@ -31,9 +32,18 @@ export const AblationCharts: React.FC<{
   running: boolean;
 }> = ({ rows, running }) => {
   const [seriesMode, setSeriesMode] = useState<'all' | 'action'>('all');
+  const isDark = useUiStore((s) => s.theme === 'dark');
 
   const chartOption = useMemo<ChartOption>(() => {
     const categories = rows.map((r) => ARM_LABEL[r.arm] ?? r.arm);
+    const blue = isDark ? '#58a6ff' : '#0969da';
+    const purple = isDark ? '#a371f7' : '#8250df';
+    const red = isDark ? '#f85149' : '#cf222e';
+    const mutedBar = isDark ? '#8b949e' : '#656d76';
+    const mutedAll = isDark ? '#6e7681' : '#8c959f';
+    const axisLineColor = isDark ? '#30363d' : '#d8dee4';
+    const axisLabelColor = isDark ? '#8b949e' : '#59636e';
+
     const seriesList =
       seriesMode === 'action'
         ? [
@@ -42,14 +52,14 @@ export const AblationCharts: React.FC<{
               type: 'bar',
               barWidth: 20,
               data: rows.map((r) => r.l_action),
-              itemStyle: { color: '#0969da', borderRadius: [6, 6, 0, 0] },
+              itemStyle: { color: blue, borderRadius: [6, 6, 0, 0] },
             },
             {
               name: '传统方案损失',
               type: 'bar',
               barWidth: 20,
               data: rows.map((r) => r.legacy_signal_loss),
-              itemStyle: { color: '#656d76', borderRadius: [6, 6, 0, 0] },
+              itemStyle: { color: mutedBar, borderRadius: [6, 6, 0, 0] },
             },
           ]
         : [
@@ -58,28 +68,28 @@ export const AblationCharts: React.FC<{
               type: 'bar',
               barWidth: 16,
               data: rows.map((r) => r.l_action),
-              itemStyle: { color: '#0969da', borderRadius: [4, 4, 0, 0] },
+              itemStyle: { color: blue, borderRadius: [4, 4, 0, 0] },
             },
             {
               name: '合规惩罚',
               type: 'bar',
               barWidth: 16,
               data: rows.map((r) => r.governance_penalty),
-              itemStyle: { color: '#8250df', borderRadius: [4, 4, 0, 0] },
+              itemStyle: { color: purple, borderRadius: [4, 4, 0, 0] },
             },
             {
               name: '协同成本',
               type: 'bar',
               barWidth: 16,
               data: rows.map((r) => r.coordination_cost),
-              itemStyle: { color: '#cf222e', borderRadius: [4, 4, 0, 0] },
+              itemStyle: { color: red, borderRadius: [4, 4, 0, 0] },
             },
             {
               name: '传统方案损失',
               type: 'bar',
               barWidth: 16,
               data: rows.map((r) => r.legacy_signal_loss),
-              itemStyle: { color: '#8c959f', borderRadius: [4, 4, 0, 0] },
+              itemStyle: { color: mutedAll, borderRadius: [4, 4, 0, 0] },
             },
           ];
 
@@ -88,12 +98,13 @@ export const AblationCharts: React.FC<{
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: '#1f2328',
-        textStyle: { color: '#ffffff', fontSize: 12 },
+        backgroundColor: isDark ? '#161b22' : '#1f2328',
+        borderColor: '#30363d',
+        textStyle: { color: '#f0f6fc', fontSize: 12 },
       },
       legend: {
         bottom: 0,
-        textStyle: { color: '#59636e', fontSize: 11 },
+        textStyle: { color: axisLabelColor, fontSize: 11 },
         itemWidth: 10,
         itemHeight: 10,
       },
@@ -101,19 +112,19 @@ export const AblationCharts: React.FC<{
       xAxis: {
         type: 'category',
         data: categories,
-        axisLine: { lineStyle: { color: '#d8dee4' } },
+        axisLine: { lineStyle: { color: axisLineColor } },
         axisTick: { show: false },
-        axisLabel: { color: '#424a53', fontSize: 12 },
+        axisLabel: { color: isDark ? '#b1bac4' : '#424a53', fontSize: 12 },
       },
       yAxis: {
         type: 'value',
         splitNumber: 4,
-        axisLabel: { color: '#59636e', fontSize: 11 },
-        splitLine: { lineStyle: { color: '#d8dee4', type: 'dashed' } },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: axisLineColor, type: 'dashed' } },
       },
       series: seriesList,
     };
-  }, [rows, seriesMode]);
+  }, [rows, seriesMode, isDark]);
 
   if (rows.length === 0) {
     return (

@@ -59,7 +59,7 @@
 - **导航即路由**：`AI 工作台`、`态势`、`研判`、`研究`、`资料库`、`诊断`、`设置`。路径是唯一真源，刷新与深链接回到同一视图。
 - **AI 工作台**：会话、记忆与页面感知建议统一在顶部入口，侧栏不重复出现同一功能。支持流式回复、会话沉淀与自动归档。
 - **双端 100% 前端复用**：Web 模式由 [`apps/server`](apps/server)（Hono HTTP + SSE）承载；桌面模式在 Electron 主进程内嵌同一个 Hono 应用，页面走 `cbr-app://local/`，不再占用本地端口。
-- **设计系统与协议门卫**：主分析空间采用 `#ffffff` 纯白开放式画布与 GitHub Primer Light 令牌，应用外壳与工具页复用 [`packages/design-system`](packages/design-system)（React 19 + Tailwind CSS v4，明暗双套 WCAG 2.2 AA）；由 [`packages/a2ui-catalog`](packages/a2ui-catalog) 与 [`packages/a2ui-react`](packages/a2ui-react) 校验生成式界面组件，越权组件不渲染。
+- **设计系统与协议门卫**：主分析空间采用开放式面板布局与 GitHub Primer 明/暗双色令牌（浅色 `#ffffff` 纯白画布 / 暗色 `#0d1117`），应用外壳与工具页复用 [`packages/design-system`](packages/design-system)（React 19 + Tailwind CSS v4，明暗双套 WCAG 2.2 AA）；由 [`packages/a2ui-catalog`](packages/a2ui-catalog) 与 [`packages/a2ui-react`](packages/a2ui-react) 校验生成式界面组件，越权组件不渲染。
 
 ### 4. 数据三条路径统一落库
 - **种子、采集、上传**都经过同一条 `DataPipeline`，最终写入 PIT 存储；返回值是真实行数，不是「已提交」。

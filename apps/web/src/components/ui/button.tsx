@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'border border-[rgb(31_35_40/15%)] bg-[var(--ds-color-cta,#1f883d)] text-white shadow-[0_1px_0_rgb(31_35_40/4%)] hover:bg-[var(--ds-color-cta-hover,#1a7f37)]',
+          'border border-[var(--ds-color-cta-border,rgb(31_35_40/15%))] bg-[var(--ds-color-cta,#1f883d)] text-white shadow-[0_1px_0_rgb(31_35_40/4%)] hover:bg-[var(--ds-color-cta-hover,#1a7f37)]',
         secondary:
           'border border-[var(--ds-color-border-control,#d1d9e0)] bg-[var(--ds-color-canvas,#f6f8fa)] text-[var(--ds-color-heading,#1f2328)] shadow-[0_1px_0_rgb(31_35_40/4%)] hover:bg-[var(--ds-color-selected-bg,#eaeef2)]',
         outline:
@@ -17,7 +17,7 @@ const buttonVariants = cva(
         ghost:
           'text-[var(--ds-color-text-secondary,#424a53)] hover:bg-[var(--ds-color-selected-bg,#eaeef2)] hover:text-[var(--ds-color-heading,#1f2328)]',
         destructive:
-          'border border-[rgb(31_35_40/15%)] bg-[var(--ds-color-badge-danger,#cf222e)] text-white shadow-[0_1px_0_rgb(31_35_40/4%)] hover:bg-[#a40e26]',
+          'border border-[var(--ds-color-cta-border,rgb(31_35_40/15%))] bg-[var(--ds-color-danger-emphasis,var(--ds-color-badge-danger,#cf222e))] text-white shadow-[0_1px_0_rgb(31_35_40/4%)] hover:bg-[#a40e26]',
         link: 'h-auto px-0 text-[var(--ds-color-accent,#0969da)] underline-offset-4 hover:underline',
       },
       size: {

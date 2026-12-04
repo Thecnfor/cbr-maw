@@ -297,7 +297,7 @@ export const InvestigationView: React.FC = () => {
       >
         {/* 全屏拖放提示覆盖层 */}
         {dragging ? (
-          <div className="pointer-events-none fixed inset-6 z-40 flex items-center justify-center rounded-[var(--ds-radius-card)] border-2 border-dashed border-[var(--ds-color-accent)] bg-[rgb(246_248_250/92%)]">
+          <div className="pointer-events-none fixed inset-6 z-40 flex items-center justify-center rounded-[var(--ds-radius-card)] border-2 border-dashed border-[var(--ds-color-accent)] bg-[var(--ds-color-drag-scrim)]">
             <div className="flex h-[120px] w-[320px] flex-col items-center justify-center gap-1.5 rounded-[var(--ds-radius-card)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-4 text-center shadow-[var(--ds-shadow-subtle)]">
               <FileUp className="size-7 text-[var(--ds-color-accent)]" />
               <span className="text-[13px] font-semibold text-[var(--ds-color-heading)]">
@@ -309,7 +309,7 @@ export const InvestigationView: React.FC = () => {
         ) : null}
 
         {/* Zone A: 粘性控制顶栏 (H: 56px) */}
-        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[rgb(255_255_255/94%)] backdrop-blur-sm">
+        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-header-bg)] backdrop-blur-sm">
           <div className="mx-auto flex min-h-[56px] max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <h1 className="shrink-0 font-[family-name:var(--ds-font-ui)] text-[22px] leading-7 font-semibold tracking-[var(--ds-letter-spacing-heading)] text-[var(--ds-color-heading)]">
@@ -480,7 +480,7 @@ export const InvestigationView: React.FC = () => {
                     key={t.id}
                     className={
                       t.role === 'user'
-                        ? 'ml-auto max-w-[82%] rounded-[var(--ds-radius-panel)] border border-[rgb(9_105_218/24%)] bg-[var(--ds-color-accent-subtle)] px-3.5 py-2.5 text-[13px] leading-[21px] text-[var(--ds-color-heading)]'
+                        ? 'ml-auto max-w-[82%] rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-accent-border)] bg-[var(--ds-color-accent-subtle)] px-3.5 py-2.5 text-[13px] leading-[21px] text-[var(--ds-color-heading)]'
                         : 'max-w-[92%] rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3.5 py-2.5 text-[13px] leading-[21px] text-[var(--ds-color-text-secondary)]'
                     }
                   >

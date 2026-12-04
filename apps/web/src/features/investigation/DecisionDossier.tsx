@@ -107,7 +107,7 @@ const EvidenceChip: React.FC<{
             <button
               type="button"
               aria-label={`展开证据 ${item.evidence_id}`}
-              className="inline-flex h-5 cursor-pointer items-center rounded-[6px] bg-[var(--ds-color-accent-subtle)] px-1.5 font-mono text-[11px] font-medium text-[var(--ds-color-accent)] transition-colors hover:bg-[var(--ds-color-accent)] hover:text-white"
+              className="inline-flex h-5 cursor-pointer items-center rounded-[6px] bg-[var(--ds-color-accent-subtle)] px-1.5 font-mono text-[11px] font-medium text-[var(--ds-color-accent)] transition-colors hover:bg-[var(--ds-color-accent-emphasis)] hover:text-white"
             >
               [{shortId(item.evidence_id)}]
             </button>
@@ -392,7 +392,7 @@ export const DecisionDossier: React.FC<{
               <div
                 key={rc.role}
                 className="flex min-w-0 flex-col justify-between border-l-[3px] pl-4"
-                style={{ borderLeftColor: rMeta?.color ?? '#0969da' }}
+                style={{ borderLeftColor: rMeta?.color ?? 'var(--ds-color-accent)' }}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">

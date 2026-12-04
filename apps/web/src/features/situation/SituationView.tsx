@@ -222,7 +222,7 @@ export const SituationView: React.FC = () => {
     <TooltipProvider>
       <div className="situation-theme h-full overflow-y-auto" data-accessibility="enhanced">
         {/* 粘性单行指挥顶栏 */}
-        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[rgb(255_255_255/94%)] backdrop-blur-sm">
+        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-header-bg)] backdrop-blur-sm">
           <div className="mx-auto flex min-h-[56px] max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <h1 className="shrink-0 font-[family-name:var(--ds-font-ui)] text-[22px] leading-7 font-semibold tracking-[var(--ds-letter-spacing-heading)] text-[var(--ds-color-heading)]">

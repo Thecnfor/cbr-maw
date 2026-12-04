@@ -125,7 +125,7 @@ export const ExperimentsView: React.FC = () => {
     <div className="light-web-theme h-full overflow-y-auto" data-accessibility="enhanced">
       <Tabs value={tab} onValueChange={(v) => setTab(v as ExperimentsTab)} className="min-h-full">
         {/* 粘性单行研究控制顶栏 */}
-        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[rgb(255_255_255/94%)] backdrop-blur-sm">
+        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-header-bg)] backdrop-blur-sm">
           <div className="mx-auto flex min-h-[56px] max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <h1 className="shrink-0 font-[family-name:var(--ds-font-ui)] text-[22px] leading-7 font-semibold tracking-[var(--ds-letter-spacing-heading)] text-[var(--ds-color-heading)]">
