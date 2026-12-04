@@ -20,7 +20,7 @@
     "@cbr-maw/core": "workspace:*",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@hono/node-server": "^2.1.11",
-    "hono": "^4.13.22"
+    "hono": "^4.13.23"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
