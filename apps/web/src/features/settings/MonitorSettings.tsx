@@ -6,7 +6,6 @@ import {
   Divider,
   Field,
   Label,
-  SegmentedControl,
   Select,
   Spinner,
   Surface,
@@ -16,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, CheckCircle2, Clock, Gauge, RotateCcw, Send, Webhook } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { fetchMonitor, updateMonitorConfig } from '../../lib/api';
 import { useUiStore } from '../../store/ui';
 

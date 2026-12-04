@@ -14,6 +14,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -22,7 +23,6 @@ import { Progress } from '../../components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Separator } from '../../components/ui/separator';
 import { Skeleton } from '../../components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import { fetchCampaigns, fetchSituationOverview, type SituationDimension } from '../../lib/api';
 import { useSetSpace } from '../../lib/nav';
@@ -46,6 +46,18 @@ import './styles/situation-theme.css';
 
 const LIVE_ASOF_VALUE = '__live__';
 const VISIBLE_TIMELINE_COUNT = 5;
+
+const TIME_WINDOW_ITEMS: Array<{ value: TimeWindow; label: string }> = [
+  { value: '7d', label: '近7天' },
+  { value: '30d', label: '近30天' },
+  { value: '90d', label: '近90天' },
+  { value: 'all', label: '全部' },
+];
+
+const DIM_VIEW_ITEMS: Array<{ value: 'ranking' | 'radar'; label: string }> = [
+  { value: 'ranking', label: '变化排行' },
+  { value: 'radar', label: '雷达图' },
+];
 
 const TimelineItem: React.FC<{
   run: {
@@ -443,26 +455,12 @@ export const SituationView: React.FC = () => {
                   压力走势与各市场热力
                 </h2>
 
-                <Tabs
+                <SegmentedControl
+                  ariaLabel="选择时间范围"
+                  options={TIME_WINDOW_ITEMS}
                   value={timeWindow}
-                  onValueChange={(v) => setTimeWindow(v as TimeWindow)}
-                  className="w-[236px]"
-                >
-                  <TabsList aria-label="选择时间范围" className="h-7 w-full">
-                    <TabsTrigger value="7d" className="h-6 px-1.5">
-                      近7天
-                    </TabsTrigger>
-                    <TabsTrigger value="30d" className="h-6 px-1.5">
-                      近30天
-                    </TabsTrigger>
-                    <TabsTrigger value="90d" className="h-6 px-1.5">
-                      近90天
-                    </TabsTrigger>
-                    <TabsTrigger value="all" className="h-6 px-1.5">
-                      全部
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
+                  onValueChange={setTimeWindow}
+                />
               </div>
 
               {isLoading ? (
@@ -526,20 +524,12 @@ export const SituationView: React.FC = () => {
                     </Popover>
                   ) : null}
 
-                  <Tabs
+                  <SegmentedControl
+                    ariaLabel="切换展示方式"
+                    options={DIM_VIEW_ITEMS}
                     value={dimView}
-                    onValueChange={(v) => setDimView(v as 'ranking' | 'radar')}
-                    className="w-[132px]"
-                  >
-                    <TabsList aria-label="切换展示方式" className="h-7 w-full">
-                      <TabsTrigger value="ranking" className="h-6 px-2">
-                        变化排行
-                      </TabsTrigger>
-                      <TabsTrigger value="radar" className="h-6 px-2">
-                        雷达图
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
+                    onValueChange={setDimView}
+                  />
                 </div>
               </div>
 

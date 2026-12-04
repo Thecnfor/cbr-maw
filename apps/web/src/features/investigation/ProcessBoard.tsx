@@ -2,8 +2,8 @@ import type { DecisionCard, RunEvent } from '@cbr-maw/contracts';
 import { CheckCircle2, GitBranch, Loader2, Users } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { Badge } from '../../components/ui/badge';
-import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { ROLE_META } from './investigationUtils';
 
 const STAGES = ['R1', 'R2', 'R3', 'R4', 'R5'] as const;
@@ -185,20 +185,15 @@ export const ProcessBoard: React.FC<{
               ))}
             </div>
 
-            <Tabs
+            <SegmentedControl
+              ariaLabel="切换过程视图"
               value={viewMode}
-              onValueChange={(v) => setViewMode(v as 'lanes' | 'timeline')}
-              className="w-[144px]"
-            >
-              <TabsList aria-label="切换过程视图" className="h-7 w-full">
-                <TabsTrigger value="lanes" className="h-5.5 px-2 text-[11px]">
-                  协同泳道
-                </TabsTrigger>
-                <TabsTrigger value="timeline" className="h-5.5 px-2 text-[11px]">
-                  阶段流水
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+              onValueChange={setViewMode}
+              options={[
+                { value: 'lanes', label: '协同泳道' },
+                { value: 'timeline', label: '阶段流水' },
+              ]}
+            />
           </div>
         ) : null}
       </div>

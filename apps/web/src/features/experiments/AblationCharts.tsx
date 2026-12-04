@@ -2,10 +2,17 @@ import { BarChart3, FlaskConical } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { type ChartOption, EChartBox } from '../../components/EChartBox';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { Badge } from '../../components/ui/badge';
 import { Progress } from '../../components/ui/progress';
-import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { useUiStore } from '../../store/ui';
+
+type SeriesMode = 'all' | 'action';
+
+const SERIES_MODE_OPTIONS: ReadonlyArray<{ value: SeriesMode; label: string }> = [
+  { value: 'all', label: '全部指标' },
+  { value: 'action', label: '核心对比' },
+];
 
 export interface ArmRow {
   arm: string;
@@ -31,7 +38,7 @@ export const AblationCharts: React.FC<{
   rows: ArmRow[];
   running: boolean;
 }> = ({ rows, running }) => {
-  const [seriesMode, setSeriesMode] = useState<'all' | 'action'>('all');
+  const [seriesMode, setSeriesMode] = useState<SeriesMode>('all');
   const isDark = useUiStore((s) => s.theme === 'dark');
 
   const chartOption = useMemo<ChartOption>(() => {
@@ -159,20 +166,12 @@ export const AblationCharts: React.FC<{
             各方案损失对比
           </h2>
 
-          <Tabs
+          <SegmentedControl
+            ariaLabel="切换展示指标"
+            options={SERIES_MODE_OPTIONS}
             value={seriesMode}
-            onValueChange={(v) => setSeriesMode(v as 'all' | 'action')}
-            className="w-[156px]"
-          >
-            <TabsList aria-label="切换展示指标" className="h-7 w-full">
-              <TabsTrigger value="all" className="h-6 px-2 text-[11px]">
-                全部指标
-              </TabsTrigger>
-              <TabsTrigger value="action" className="h-6 px-2 text-[11px]">
-                核心对比
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+            onValueChange={setSeriesMode}
+          />
         </div>
 
         <EChartBox

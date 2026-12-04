@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, ArrowDownUp, ArrowUpRight, Download, FlaskConical, Info, Play } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -9,7 +10,6 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { Label } from '../../components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { useSetSpace } from '../../lib/nav';
 import { useCaseStore } from '../../store/case';
 import { getRiskMeta } from '../investigation/investigationUtils';
@@ -18,6 +18,18 @@ import { AblationCharts, ARM_LABEL, type ArmRow } from './AblationCharts';
 import { BacktestPanel } from './BacktestPanel';
 
 type ExperimentsTab = 'ablation' | 'backtest';
+type PresetGroup = 'P1' | 'P2' | 'P3';
+
+const EXPERIMENT_TAB_OPTIONS: ReadonlyArray<{ value: ExperimentsTab; label: string }> = [
+  { value: 'ablation', label: '消融对比' },
+  { value: 'backtest', label: '历史危机回测' },
+];
+
+const PRESET_OPTIONS: ReadonlyArray<{ value: PresetGroup; label: string }> = [
+  { value: 'P1', label: 'P1' },
+  { value: 'P2', label: 'P2' },
+  { value: 'P3', label: 'P3' },
+];
 type SortKey =
   | 'arm'
   | 'l_action'
@@ -47,7 +59,7 @@ export const ExperimentsView: React.FC = () => {
   const currentCard = useCaseStore((s) => s.currentCard);
 
   const [tab, setTab] = useState<ExperimentsTab>('ablation');
-  const [preset, setPreset] = useState<'P1' | 'P2' | 'P3'>('P3');
+  const [preset, setPreset] = useState<PresetGroup>('P3');
   const [weakEvidence, setWeakEvidence] = useState(false);
   const [lockModels, setLockModels] = useState(true);
   const [running, setRunning] = useState(false);
@@ -123,7 +135,7 @@ export const ExperimentsView: React.FC = () => {
 
   return (
     <div className="light-web-theme h-full overflow-y-auto" data-accessibility="enhanced">
-      <Tabs value={tab} onValueChange={(v) => setTab(v as ExperimentsTab)} className="min-h-full">
+      <div className="min-h-full">
         {/* 粘性单行研究控制顶栏 */}
         <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-header-bg)] backdrop-blur-sm">
           <div className="mx-auto flex min-h-[56px] max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
@@ -132,14 +144,14 @@ export const ExperimentsView: React.FC = () => {
                 研究
               </h1>
 
-              <TabsList aria-label="切换研究内容" className="h-[34px] w-[228px]">
-                <TabsTrigger value="ablation" className="h-7 px-3 text-[12px]">
-                  消融对比
-                </TabsTrigger>
-                <TabsTrigger value="backtest" className="h-7 px-3 text-[12px]">
-                  历史危机回测
-                </TabsTrigger>
-              </TabsList>
+              <SegmentedControl
+                ariaLabel="切换研究内容"
+                options={EXPERIMENT_TAB_OPTIONS}
+                value={tab}
+                onValueChange={setTab}
+                size="md"
+                equalSlots={false}
+              />
             </div>
 
             {tab === 'ablation' ? (
@@ -209,266 +221,257 @@ export const ExperimentsView: React.FC = () => {
             </section>
           ) : null}
 
-          {/* 模式 A: 多模态消融实验流 */}
-          <TabsContent value="ablation" className="space-y-6">
-            {runError ? (
-              <Alert variant="warning">
-                <AlertTriangle className="size-4 shrink-0 text-[var(--ds-color-badge-orange)]" />
-                <AlertDescription className="text-[13px] text-[var(--ds-color-heading)]">
-                  {runError}
-                </AlertDescription>
-              </Alert>
-            ) : null}
+          {/* 模式 A: 多模态消融实验流 / 模式 B: 历史危机回测流 */}
+          {tab === 'ablation' ? (
+            <div className="space-y-6">
+              {runError ? (
+                <Alert variant="warning">
+                  <AlertTriangle className="size-4 shrink-0 text-[var(--ds-color-badge-orange)]" />
+                  <AlertDescription className="text-[13px] text-[var(--ds-color-heading)]">
+                    {runError}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
-            {/* 开放式实验配置、样本日期与导出带 */}
-            <section
-              aria-label="实验参数与口径配置"
-              className="space-y-3 border-b border-[var(--ds-color-border-subtle)] pb-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">测试组</span>
-                    <Tabs
-                      value={preset}
-                      onValueChange={(v) => setPreset(v as 'P1' | 'P2' | 'P3')}
-                      className="w-[144px]"
-                    >
-                      <TabsList aria-label="选择测试组" className="h-8 w-full">
-                        <TabsTrigger value="P1" className="h-6 px-2 text-[12px]">
-                          P1
-                        </TabsTrigger>
-                        <TabsTrigger value="P2" className="h-6 px-2 text-[12px]">
-                          P2
-                        </TabsTrigger>
-                        <TabsTrigger value="P3" className="h-6 px-2 text-[12px]">
-                          P3
-                        </TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                  </div>
-
-                  <Label className="h-8 cursor-pointer">
-                    <Checkbox
-                      checked={weakEvidence}
-                      onCheckedChange={(checked) => setWeakEvidence(checked === true)}
-                    />
-                    弱证据测试
-                  </Label>
-
-                  <Label className="h-8 cursor-pointer">
-                    <Checkbox
-                      checked={lockModels}
-                      onCheckedChange={(checked) => setLockModels(checked === true)}
-                    />
-                    统一使用同一模型
-                  </Label>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex h-6 items-center gap-1.5 rounded-full bg-[var(--ds-color-canvas)] px-2.5 text-[12px] text-[var(--ds-color-text-secondary)]">
-                    <span
-                      className={`size-2 rounded-full ${
-                        backend ? 'bg-[var(--ds-color-badge-green)]' : 'bg-[var(--ds-color-border-control)]'
-                      }`}
-                    />
-                    <span>{backend ? `数据口径：${backend}` : '尚未运行'}</span>
-                  </div>
-
-                  {reportId ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] text-[var(--ds-color-text-muted)]">
-                        {reportId}
+              {/* 开放式实验配置、样本日期与导出带 */}
+              <section
+                aria-label="实验参数与口径配置"
+                className="space-y-3 border-b border-[var(--ds-color-border-subtle)] pb-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
+                        测试组
                       </span>
-                      {(['md', 'csv', 'latex'] as const).map((fmt) => (
-                        <Button
-                          key={fmt}
-                          asChild
-                          variant="outline"
-                          size="xs"
-                          className="h-7 min-w-[58px] font-mono uppercase"
-                        >
-                          <a
-                            href={`/api/experiments/${reportId}/export?format=${fmt}`}
-                            download={`${reportId}.${fmt === 'latex' ? 'tex' : fmt}`}
-                          >
-                            <Download className="size-3" />
-                            {fmt}
-                          </a>
-                        </Button>
-                      ))}
+                      <SegmentedControl
+                        ariaLabel="选择测试组"
+                        options={PRESET_OPTIONS}
+                        value={preset}
+                        onValueChange={setPreset}
+                      />
                     </div>
-                  ) : null}
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[var(--ds-color-text-muted)]">回放日期</span>
-                  {dates.map((d) => (
-                    <Badge key={d} variant="secondary" className="h-6 px-2.5 font-mono text-[11px]">
-                      {d}
-                    </Badge>
-                  ))}
-                </div>
+                    <Label className="h-8 cursor-pointer">
+                      <Checkbox
+                        checked={weakEvidence}
+                        onCheckedChange={(checked) => setWeakEvidence(checked === true)}
+                      />
+                      弱证据测试
+                    </Label>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-[11px] text-[var(--ds-color-text-muted)]">
-                    所有方案使用同一批数据、预算与截止日期，结果差异不显著也会如实显示
-                  </span>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="ghost" size="xs" className="h-6 px-2 text-[11px]">
-                        <Info className="size-3" />
-                        指标口径说明
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="end"
-                      side="bottom"
-                      className="light-web-theme w-80"
-                      data-accessibility="enhanced"
-                    >
-                      <div className="mb-1 text-[12px] font-semibold text-[var(--ds-color-heading)]">
-                        损失指标统计口径 (FR-11)
-                      </div>
-                      <p className="text-[12px] leading-relaxed text-[var(--ds-color-text-secondary)]">
-                        统计包含「行动判断损失 (L_action)」、未决分歧惩罚与协同成本（μ·C），并在右侧保留了传统
-                        CBR 方案的损失数据作为对照。
-                      </p>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              </div>
-            </section>
+                    <Label className="h-8 cursor-pointer">
+                      <Checkbox
+                        checked={lockModels}
+                        onCheckedChange={(checked) => setLockModels(checked === true)}
+                      />
+                      统一使用同一模型
+                    </Label>
+                  </div>
 
-            {/* 消融核心可视化双翼 */}
-            <AblationCharts rows={rows} running={running} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex h-6 items-center gap-1.5 rounded-full bg-[var(--ds-color-canvas)] px-2.5 text-[12px] text-[var(--ds-color-text-secondary)]">
+                      <span
+                        className={`size-2 rounded-full ${
+                          backend ? 'bg-[var(--ds-color-badge-green)]' : 'bg-[var(--ds-color-border-control)]'
+                        }`}
+                      />
+                      <span>{backend ? `数据口径：${backend}` : '尚未运行'}</span>
+                    </div>
 
-            {/* 消融统计对照主表 (删除冗余下钻重复卡，支持键盘可访问横向滚动) */}
-            <section aria-label="详细对比数据" className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-[var(--ds-color-heading)]">详细对比数据</h2>
-                <span className="text-[12px] text-[var(--ds-color-text-muted)]">点击表头可按列排序</span>
-              </div>
-
-              <div className="w-full overflow-x-auto rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)]">
-                <Table className="min-w-[920px]">
-                  <TableHeader className="sticky top-0 z-10">
-                    <TableRow>
-                      {COLUMNS.map((col) => {
-                        const isSorted = sortKey === col.key;
-                        return (
-                          <TableHead
-                            key={col.key}
-                            aria-sort={isSorted ? sortDir : undefined}
-                            className={`p-0 ${col.key === 'arm' ? 'w-[180px]' : ''}`}
+                    {reportId ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[11px] text-[var(--ds-color-text-muted)]">
+                          {reportId}
+                        </span>
+                        {(['md', 'csv', 'latex'] as const).map((fmt) => (
+                          <Button
+                            key={fmt}
+                            asChild
+                            variant="outline"
+                            size="xs"
+                            className="h-7 min-w-[58px] font-mono uppercase"
                           >
-                            <button
-                              type="button"
-                              aria-description="Sortable"
-                              onClick={() => handleSort(col.key)}
-                              className={`flex h-10 w-full cursor-pointer items-center gap-1 px-3 font-medium transition-colors hover:text-[var(--ds-color-accent)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ds-focus-color)] ${
-                                col.align === 'right' ? 'justify-end' : 'justify-start'
-                              }`}
+                            <a
+                              href={`/api/experiments/${reportId}/export?format=${fmt}`}
+                              download={`${reportId}.${fmt === 'latex' ? 'tex' : fmt}`}
                             >
-                              <span>{col.label}</span>
-                              <ArrowDownUp
-                                aria-hidden="true"
-                                className={`size-3 shrink-0 ${
-                                  isSorted ? 'text-[var(--ds-color-accent)]' : 'opacity-40'
-                                }`}
-                              />
-                            </button>
-                          </TableHead>
-                        );
-                      })}
-                    </TableRow>
-                  </TableHeader>
+                              <Download className="size-3" />
+                              {fmt}
+                            </a>
+                          </Button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
 
-                  <TableBody>
-                    {sortedRows.length > 0 ? (
-                      sortedRows.map((r) => (
-                        <TableRow key={r.arm} className="h-[46px]">
-                          <TableCell className="font-semibold text-[var(--ds-color-heading)]">
-                            {ARM_LABEL[r.arm] ?? r.arm}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[var(--ds-color-text-muted)]">回放日期</span>
+                    {dates.map((d) => (
+                      <Badge key={d} variant="secondary" className="h-6 px-2.5 font-mono text-[11px]">
+                        {d}
+                      </Badge>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[11px] text-[var(--ds-color-text-muted)]">
+                      所有方案使用同一批数据、预算与截止日期，结果差异不显著也会如实显示
+                    </span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="ghost" size="xs" className="h-6 px-2 text-[11px]">
+                          <Info className="size-3" />
+                          指标口径说明
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="end"
+                        side="bottom"
+                        className="light-web-theme w-80"
+                        data-accessibility="enhanced"
+                      >
+                        <div className="mb-1 text-[12px] font-semibold text-[var(--ds-color-heading)]">
+                          损失指标统计口径 (FR-11)
+                        </div>
+                        <p className="text-[12px] leading-relaxed text-[var(--ds-color-text-secondary)]">
+                          统计包含「行动判断损失
+                          (L_action)」、未决分歧惩罚与协同成本（μ·C），并在右侧保留了传统 CBR
+                          方案的损失数据作为对照。
+                        </p>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+              </section>
+
+              {/* 消融核心可视化双翼 */}
+              <AblationCharts rows={rows} running={running} />
+
+              {/* 消融统计对照主表 (删除冗余下钻重复卡，支持键盘可访问横向滚动) */}
+              <section aria-label="详细对比数据" className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-semibold text-[var(--ds-color-heading)]">详细对比数据</h2>
+                  <span className="text-[12px] text-[var(--ds-color-text-muted)]">点击表头可按列排序</span>
+                </div>
+
+                <div className="w-full overflow-x-auto rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)]">
+                  <Table className="min-w-[920px]">
+                    <TableHeader className="sticky top-0 z-10">
+                      <TableRow>
+                        {COLUMNS.map((col) => {
+                          const isSorted = sortKey === col.key;
+                          return (
+                            <TableHead
+                              key={col.key}
+                              aria-sort={isSorted ? sortDir : undefined}
+                              className={`p-0 ${col.key === 'arm' ? 'w-[180px]' : ''}`}
+                            >
+                              <button
+                                type="button"
+                                aria-description="Sortable"
+                                onClick={() => handleSort(col.key)}
+                                className={`flex h-10 w-full cursor-pointer items-center gap-1 px-3 font-medium transition-colors hover:text-[var(--ds-color-accent)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ds-focus-color)] ${
+                                  col.align === 'right' ? 'justify-end' : 'justify-start'
+                                }`}
+                              >
+                                <span>{col.label}</span>
+                                <ArrowDownUp
+                                  aria-hidden="true"
+                                  className={`size-3 shrink-0 ${
+                                    isSorted ? 'text-[var(--ds-color-accent)]' : 'opacity-40'
+                                  }`}
+                                />
+                              </button>
+                            </TableHead>
+                          );
+                        })}
+                      </TableRow>
+                    </TableHeader>
+
+                    <TableBody>
+                      {sortedRows.length > 0 ? (
+                        sortedRows.map((r) => (
+                          <TableRow key={r.arm} className="h-[46px]">
+                            <TableCell className="font-semibold text-[var(--ds-color-heading)]">
+                              {ARM_LABEL[r.arm] ?? r.arm}
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">{r.l_action}</TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {r.governance_penalty}
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {r.coordination_cost}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-[var(--ds-color-text-muted)] tabular-nums">
+                              {r.legacy_signal_loss}
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {(r.draft_rejection_rate * 100).toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {r.evidence_gated_completion.toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {r.samples}
+                              {r.runs_failed > 0 ? (
+                                <span className="ml-1 text-[var(--ds-color-badge-orange)]">
+                                  ({r.runs_failed} 失败)
+                                </span>
+                              ) : null}
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {r.p_value ?? '—'}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow className="h-[46px]">
+                          <TableCell>
+                            <span className="font-semibold text-[var(--ds-color-heading)]">当前研判</span>
+                            <span className="ml-2 text-[12px] text-[var(--ds-color-text-muted)]">
+                              {currentCard ? currentCard.mode : '尚未运行实验'}
+                            </span>
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">{r.l_action}</TableCell>
                           <TableCell className="text-right font-mono tabular-nums">
-                            {r.governance_penalty}
+                            {currentCard ? currentCard.loss.weighted_action_loss : '—'}
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums">
-                            {r.coordination_cost}
+                            {currentCard ? currentCard.loss.unresolved_conflict_penalty : '—'}
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">
+                            {currentCard ? currentCard.loss.coordination_cost : '—'}
                           </TableCell>
                           <TableCell className="text-right font-mono text-[var(--ds-color-text-muted)] tabular-nums">
-                            {r.legacy_signal_loss}
+                            {currentCard ? currentCard.loss.legacy_signal_loss : '—'}
                           </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">—</TableCell>
                           <TableCell className="text-right font-mono tabular-nums">
-                            {(r.draft_rejection_rate * 100).toFixed(1)}%
+                            {currentCard ? (currentCard.quantitative_verified ? '1.00' : '0.00') : '—'}
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {r.evidence_gated_completion.toFixed(2)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {r.samples}
-                            {r.runs_failed > 0 ? (
-                              <span className="ml-1 text-[var(--ds-color-badge-orange)]">
-                                ({r.runs_failed} 失败)
-                              </span>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {r.p_value ?? '—'}
-                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">—</TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">—</TableCell>
                         </TableRow>
-                      ))
-                    ) : (
-                      <TableRow className="h-[46px]">
-                        <TableCell>
-                          <span className="font-semibold text-[var(--ds-color-heading)]">当前研判</span>
-                          <span className="ml-2 text-[12px] text-[var(--ds-color-text-muted)]">
-                            {currentCard ? currentCard.mode : '尚未运行实验'}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
-                          {currentCard ? currentCard.loss.weighted_action_loss : '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
-                          {currentCard ? currentCard.loss.unresolved_conflict_penalty : '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
-                          {currentCard ? currentCard.loss.coordination_cost : '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-[var(--ds-color-text-muted)] tabular-nums">
-                          {currentCard ? currentCard.loss.legacy_signal_loss : '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">—</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
-                          {currentCard ? (currentCard.quantitative_verified ? '1.00' : '0.00') : '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">—</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">—</TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </section>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </section>
 
-            {/* 诚实性声明注脚 */}
-            {honestyNote ? (
-              <p className="border-t border-[var(--ds-color-border-subtle)] pt-3 text-[12px] leading-[18px] text-[var(--ds-color-text-muted)]">
-                {honestyNote}
-              </p>
-            ) : null}
-          </TabsContent>
-
-          {/* 模式 B: 历史危机回测流 */}
-          <TabsContent value="backtest">
+              {/* 诚实性声明注脚 */}
+              {honestyNote ? (
+                <p className="border-t border-[var(--ds-color-border-subtle)] pt-3 text-[12px] leading-[18px] text-[var(--ds-color-text-muted)]">
+                  {honestyNote}
+                </p>
+              ) : null}
+            </div>
+          ) : (
             <BacktestPanel />
-          </TabsContent>
+          )}
         </main>
-      </Tabs>
+      </div>
     </div>
   );
 };

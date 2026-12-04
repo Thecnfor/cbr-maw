@@ -1,7 +1,7 @@
 # 前端设计与交互规范
 
 - 日期：2026-12-05
-- 状态：生效。改动 UI 前先读这一页；工作台外壳与通用组件维护在 `packages/design-system`，开放式浅色分析面板基元维护在 `apps/web/src/components/ui/` 与 `apps/web/src/features/situation/styles/situation-theme.css`。
+- 状态：生效。改动 UI 前先读这一页；工作台外壳与通用组件维护在 `packages/design-system`，开放式浅/暗分析面板基元维护在 `apps/web/src/components/ui/` 与 `apps/web/src/features/situation/styles/situation-theme.css`。
 
 ## 1. 定位
 
@@ -73,15 +73,19 @@
 - **响应式栅格**：核心摘要采用 3 列或 4 列无框 `<dl>` 指标条；主分析区按内容权重采用 `7+5`、`6+6`、`5+7`、`8+4` 十二栅格，移动端自动单列堆叠。
 
 ### 3.2 各空间信息架构
-- **态势（`SituationView`）**：3 列核心摘要条（CFSI 综合压力、当前主要压力源、最近一次研判） → `7+5` 主区（CFSI 走势+热力图 / 六大市场变化排行与雷达图，口径局限收进 `<Popover>`） → `6+6` 传导与记录区（风险传导路径+Top4 因素+数据/文本贡献比 / 历史研判记录，5 条以外折叠进 `<details>`）。
-- **研判（`InvestigationView`）**：顶部结论摘要 Hero（定级、`MD/JSON/JSONL/案卷` 单一导出栏、分区锚点导航、4 列无框概率条） → R0–R5 推演过程板（`协同泳道` / `阶段流水`） → 开放式追问与 A2UI 对话区 → 结构化决策档案（三方左色标观点列 → 平铺分歧对比 → 置信度与损失 + R5 质量核验清单 → 人工复核与备注），右侧按需滑出 `EvidenceDrawer`（`<Sheet>`）。
-- **研究（`ExperimentsView`）**：双标签页（`消融对比` / `历史危机回测`）+ 按需参考研判锚点条 → 配置条与指标口径 `<Popover>` → `8+4` 损失对比柱状图与达标率摘要 → 可排序对比主表 / 5 场历史危机 `+5/+10/+20天` 演进网格。
+- **态势（`SituationView`）**：3 列核心摘要条（CFSI 综合压力、当前主要压力源、最近一次研判） → `7+5` 主区（CFSI 走势+热力图 / 六大市场变化排行与雷达图，时间范围与展示方式通过统一分段选择器 `SegmentedControl` 切换，口径局限收进 `<Popover>`） → `6+6` 传导与记录区（风险传导路径+Top4 因素+数据/文本贡献比 / 历史研判记录，5 条以外折叠进 `<details>`）。
+- **研判（`InvestigationView`）**：顶部结论摘要 Hero（定级、`MD/JSON/JSONL/案卷` 单一导出栏、分区锚点导航、4 列无框概率条） → R0–R5 推演过程板（通过 `SegmentedControl` 切换 `协同泳道` / `阶段流水`） → 开放式追问与 A2UI 对话区 → 结构化决策档案（三方左色标观点列 → 平铺分歧对比 → 置信度与损失 + R5 质量核验清单 → 人工复核与备注），右侧按需滑出 `EvidenceDrawer`（`<Sheet>`）。
+- **研究（`ExperimentsView`）**：双模式切换（`消融对比` / `历史危机回测`，顶栏、测试组 `P1/P2/P3` 与柱状图指标范围均通过 `SegmentedControl` 控制）+ 按需参考研判锚点条 → 配置条与指标口径 `<Popover>` → `8+4` 损失对比柱状图与达标率摘要 → 可排序对比主表 / 5 场历史危机 `+5/+10/+20天` 演进网格。
 
 ## 4. 组件词汇
 
 - **通用工作台基元**（`@cbr-maw/design-system`）：`Button`、`IconButton`、`Badge`、`StatusDot`、`Alert`、`RiskBadge`、`Dialog`、`HoverCard`、`Kbd`、`Toaster`、`Tooltip`、`EmptyState`、`Skeleton` 及 A2UI 渲染层（`@cbr-maw/a2ui-catalog`、`@cbr-maw/a2ui-react`）。
-- **分析空间 UI 基元**（`apps/web/src/components/ui/*`，基于 `radix-ui` 封装并绑定 `--ds-*`）：`Alert`、`Badge`、`Button`、`Card`（仅用于独立内部容器或小卡，不作外墙）、`Checkbox`、`Input`、`Label`、`Popover`、`Progress`、`ScrollArea`、`Select`、`Separator`、`Sheet`、`Skeleton`、`Table`、`Tabs`、`Textarea`、`Tooltip`。
-- **可访问性与键盘**：所有下拉、弹出层、选项卡、抽屉均由 Radix 实现 Esc 关闭、方向键切换与焦点还原；图表（`EChartBox`）均提供 `role="img"` 与语义化 `aria-label`。
+- **分析空间 UI 基元**（`apps/web/src/components/ui/*`，基于 `radix-ui` 封装并绑定 `--ds-*`；`apps/web/components.json` 登记 shadcn 注册表路径）：`Alert`、`Badge`、`Button`、`Card`（仅用于独立内部容器或小卡，不作外墙）、`Checkbox`、`Input`、`Label`、`Popover`、`Progress`、`ScrollArea`、`Select`、`Separator`、`Sheet`、`Skeleton`、`Table`、`Tabs`、`Textarea`、`Tooltip`。
+- **全站统一橡皮筋分段选择器**（`apps/web/src/components/RubberSegment.tsx` + `RubberSegment.css` + `SegmentedControl.tsx`，来源 `@react-bits/RubberSegment-TS-CSS`）：
+  - **覆盖范围**：作为全系统唯一分段切换原语，统一替换了 7 处分段控制器——「态势」时间范围（`近7天/近30天/近90天/全部`）与展示方式（`变化排行/雷达图`）、「研判」过程视图（`协同泳道/阶段流水`）、「研究」主模式（`消融对比/历史危机回测`，`size="md"`、`equalSlots={false}`）、测试组（`P1/P2/P3`）与指标范围（`全部指标/核心对比`）、以及「设置 → 数据与采集」通知最低等级（`中/高/极高`）。「资料库」顶部的全宽下划线二级页签（`数据源台账/上传解析/案例记忆`）仍保留 `TabsList` / `TabsTrigger` / `TabsPanel` 以区分页面级导航与工具内分段切换。
+  - **视觉与尺寸规范**：提供 `size="sm"`（`28px`，`radius={8}`、`inset={3}`）与 `size="md"`（`36px`）两档；通过 `useUiStore` 同步明/暗双主题令牌（浅：`#f6f8fa` 轨 / `#ffffff` 滑块 / `#d8dee4` 内描边 / `inset 0 0 0 1px rgb(31 35 40 / 10%)`；暗：`#111111` 轨 / `#242424` 滑块 / `#2e2e2e` 内描边 / `inset 0 0 0 1px rgb(255 255 255 / 12%)`），避免在暗色下引入亮白高对比滑块从而抢占每屏唯一主操作 CTA 的视觉焦点。
+  - **几何与动画实现约束**：基于 `motion/react` 驱动 `clip-path: inset(...)` 实现点击拉伸形变、落位回弹（squash & relax）以及指针滑块拖拽（`setPointerCapture` + velocity projection）；轨道描边与滑块边界高光必须使用 `--rs-edge` / `--rs-thumb-shadow` **内阴影**，禁止在 `.rubber-segment` 上添加会撑大 `getBoundingClientRect()` 的 CSS `border`（否则 `clipPath` 测量坐标会发生 1px 偏移）或依赖会被 `clip-path` 裁切的外阴影；`prefers-reduced-motion: reduce` 下自动退化为瞬时切换。
+- **可访问性与键盘**：所有下拉、弹出层、选项卡、抽屉均由 Radix 实现 Esc 关闭、方向键切换与焦点还原；`RubberSegment` 采用 WAI-ARIA `role="radiogroup"` / `role="radio"`，支持左右/上下方向键及 `Home` / `End` 切换，并通过 `--rs-focus` 提供高对比独立键盘焦点环（浅色 `#0969da` / 暗色 `#58a6ff`，避免使用与背景同色的 `--rs-thumb`）；图表（`EChartBox`）均提供 `role="img"` 与语义化 `aria-label`。
 
 ## 5. 交互与反噪音约束
 
