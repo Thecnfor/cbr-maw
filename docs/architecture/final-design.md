@@ -14,7 +14,7 @@
 - **FR-11 行动映射损失**：R4 事实/方向核定触发受影响方重新评估离散行动，保留各自立场偏好；分方核算行动损失 `L_action`、未决分歧惩罚与协同成本（`μ·C`），并在消融主表保留传统 CBR 信号级损失对照列。
 
 ## 3. 前端设计与交互（GitHub Light 开放式面板 × Geist 外壳）
-- **技术栈**：React 19 + TypeScript + Vite + Tailwind CSS v4 + `@cbr-maw/design-system` & `apps/web/src/components/ui`（shadcn/ui + Radix）+ `@react-bits/RubberSegment-TS-CSS`（全站 `SegmentedControl` 分段控制）+ Apache ECharts + TanStack Router / Query / Table / Virtual + Zustand + `cmdk` + GSAP / `motion`。
+- **技术栈**：React 19 + TypeScript + Vite + Tailwind CSS v4 + `@cbr-maw/design-system` & `apps/web/src/components/ui`（shadcn/ui + Radix）+ `@react-bits/RubberSegment-TS-CSS`（全站 `SegmentedControl` 分段控制）+ `@react-bits/MagicBento-TS-CSS`（`态势` 全区 Bento）+ Apache ECharts + TanStack Router / Query / Table / Virtual + Zustand + `cmdk` + GSAP / `motion`。
 - **视觉与排版基线**：主分析空间（`态势`、`研判`、`研究`）采用开放式无卡片墙布局，主画布底色统一使用 `--surface-sunken` 与 `AI 工作台` 对齐（浅色 `#ffffff` 纯白 / 暗色 `#000000`），并辅以 GitHub Primer 交互与状态色令牌；应用外壳采用 `@cbr-maw/design-system`；字体统一遵循 `:root` `--ds-font-sans`（`Roboto` + 中文系统字体栈）、`--ds-font-display`（`Byte Sans`）及等宽 `Geist Mono Variable`。详见 [frontend-design-system.md](frontend-design-system.md)。
 - **严格 A2UI + 确定性工作台**：共用白名单组件目录 `packages/a2ui-catalog`；`packages/a2ui-react` 严格校验 `createSurface / updateComponents / updateDataModel` 与 `userAction` 门卫路由，越权或未登记组件不渲染。
 - **七个工作空间 + 全局 AI 侧舱**：

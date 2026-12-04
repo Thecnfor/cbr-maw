@@ -22,7 +22,6 @@
   padding: var(--rs-inset);
   border-radius: var(--rs-radius);
   background: var(--rs-track);
-  box-shadow: inset 0 0 0 1px var(--rs-edge, transparent);
   font-family: inherit;
   touch-action: pan-y;
   user-select: none;
@@ -67,8 +66,8 @@
 }
 
 .rubber-segment__item:focus-visible {
-  outline: 2px solid var(--rs-focus, var(--focus-ring, var(--rs-thumb)));
-  outline-offset: 2px;
+  outline: 2px solid var(--rs-thumb);
+  outline-offset: 3px;
 }
 
 .rubber-segment__item[aria-checked="true"] {
@@ -101,7 +100,6 @@
   grid-auto-flow: column;
   grid-auto-columns: auto;
   background: var(--rs-thumb);
-  box-shadow: var(--rs-thumb-shadow, none);
   color: var(--rs-ink-active);
   pointer-events: none;
 }

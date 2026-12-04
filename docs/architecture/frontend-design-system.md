@@ -70,10 +70,10 @@
 ### 3.1 统一结构骨架（`态势` / `研判` / `研究`）
 - **粘性单行顶栏（Sticky Header，最小高度 `56px`）**：`bg-[var(--ds-color-header-bg)] backdrop-blur-sm` + `border-b`，承载页面标题、上下文选择器/模式切换、以及唯一主操作 CTA。
 - **开放式纵向画布**：`max-w-[1440px]` 居中，区段间采用 `border-b border-[var(--ds-color-border-subtle)]` 或 `divide-x`/`divide-y` 细线分隔，不再包裹外层 `<Card>`。
-- **响应式栅格**：核心摘要采用 3 列或 4 列无框 `<dl>` 指标条；主分析区按内容权重采用 `7+5`、`6+6`、`5+7`、`8+4` 十二栅格，移动端自动单列堆叠。
+- **响应式栅格**：核心摘要支持 3/4 列指标条或 `2+1+1` 响应式 Bento 栅格；主分析区按内容权重采用 `7+5`、`6+6`、`5+7`、`8+4` 十二栅格，移动端自动单列堆叠。
 
 ### 3.2 各空间信息架构
-- **态势（`SituationView`）**：3 列核心摘要条（CFSI 综合压力、当前主要压力源、最近一次研判） → `7+5` 主区（CFSI 走势+热力图 / 六大市场变化排行与雷达图，时间范围与展示方式通过统一分段选择器 `SegmentedControl` 切换，口径局限收进 `<Popover>`） → `6+6` 传导与记录区（风险传导路径+Top4 因素+数据/文本贡献比 / 历史研判记录，5 条以外折叠进 `<details>`）。
+- **态势（`SituationView`）**：基于 `SituationBento` 贯穿三区统一卡片语法——Zone 1（`2+1+1` 核心摘要 Bento：CFSI 综合压力 `colSpan: 2`、主要压力源 `colSpan: 1`、可点击最近研判 `colSpan: 1`） → Zone 2（`7+5` 主区：走势+热力图表/空态 Bento、六大市场变化排行 Bento 或雷达图，时间范围与展示方式通过 `SegmentedControl` 切换，口径局限收进 `<Popover>`） → Zone 3（`6+6` 传导与记录区：左侧 `2+1+1` 归因 Bento 承载传导路径、`Top 4` 与模态贡献占比，右侧历史研判记录可点击 Bento 条目，5 条以外折叠进 `<details>`）。
 - **研判（`InvestigationView`）**：顶部结论摘要 Hero（定级、`MD/JSON/JSONL/案卷` 单一导出栏、分区锚点导航、4 列无框概率条） → R0–R5 推演过程板（通过 `SegmentedControl` 切换 `协同泳道` / `阶段流水`） → 开放式追问与 A2UI 对话区 → 结构化决策档案（三方左色标观点列 → 平铺分歧对比 → 置信度与损失 + R5 质量核验清单 → 人工复核与备注），右侧按需滑出 `EvidenceDrawer`（`<Sheet>`）。
 - **研究（`ExperimentsView`）**：双模式切换（`消融对比` / `历史危机回测`，顶栏、测试组 `P1/P2/P3` 与柱状图指标范围均通过 `SegmentedControl` 控制）+ 按需参考研判锚点条 → 配置条与指标口径 `<Popover>` → `8+4` 损失对比柱状图与达标率摘要 → 可排序对比主表 / 5 场历史危机 `+5/+10/+20天` 演进网格。
 
@@ -83,9 +83,10 @@
 - **分析空间 UI 基元**（`apps/web/src/components/ui/*`，基于 `radix-ui` 封装并绑定 `--ds-*`；`apps/web/components.json` 登记 shadcn 注册表路径）：`Alert`、`Badge`、`Button`、`Card`（仅用于独立内部容器或小卡，不作外墙）、`Checkbox`、`Input`、`Label`、`Popover`、`Progress`、`ScrollArea`、`Select`、`Separator`、`Sheet`、`Skeleton`、`Table`、`Tabs`、`Textarea`、`Tooltip`。
 - **全站统一橡皮筋分段选择器**（`apps/web/src/components/RubberSegment.tsx` + `RubberSegment.css` + `SegmentedControl.tsx`，来源 `@react-bits/RubberSegment-TS-CSS`）：
   - **覆盖范围**：作为全系统唯一分段切换原语，统一替换了 7 处分段控制器——「态势」时间范围（`近7天/近30天/近90天/全部`）与展示方式（`变化排行/雷达图`）、「研判」过程视图（`协同泳道/阶段流水`）、「研究」主模式（`消融对比/历史危机回测`，`size="md"`、`equalSlots={false}`）、测试组（`P1/P2/P3`）与指标范围（`全部指标/核心对比`）、以及「设置 → 数据与采集」通知最低等级（`中/高/极高`）。「资料库」顶部的全宽下划线二级页签（`数据源台账/上传解析/案例记忆`）仍保留 `TabsList` / `TabsTrigger` / `TabsPanel` 以区分页面级导航与工具内分段切换。
-  - **视觉与尺寸规范**：提供 `size="sm"`（`28px`，`radius={8}`、`inset={3}`）与 `size="md"`（`36px`）两档；通过 `useUiStore` 同步明/暗双主题令牌（浅：`#f6f8fa` 轨 / `#ffffff` 滑块 / `#d8dee4` 内描边 / `inset 0 0 0 1px rgb(31 35 40 / 10%)`；暗：`#111111` 轨 / `#242424` 滑块 / `#2e2e2e` 内描边 / `inset 0 0 0 1px rgb(255 255 255 / 12%)`），避免在暗色下引入亮白高对比滑块从而抢占每屏唯一主操作 CTA 的视觉焦点。
-  - **几何与动画实现约束**：基于 `motion/react` 驱动 `clip-path: inset(...)` 实现点击拉伸形变、落位回弹（squash & relax）以及指针滑块拖拽（`setPointerCapture` + velocity projection）；轨道描边与滑块边界高光必须使用 `--rs-edge` / `--rs-thumb-shadow` **内阴影**，禁止在 `.rubber-segment` 上添加会撑大 `getBoundingClientRect()` 的 CSS `border`（否则 `clipPath` 测量坐标会发生 1px 偏移）或依赖会被 `clip-path` 裁切的外阴影；`prefers-reduced-motion: reduce` 下自动退化为瞬时切换。
-- **可访问性与键盘**：所有下拉、弹出层、选项卡、抽屉均由 Radix 实现 Esc 关闭、方向键切换与焦点还原；`RubberSegment` 采用 WAI-ARIA `role="radiogroup"` / `role="radio"`，支持左右/上下方向键及 `Home` / `End` 切换，并通过 `--rs-focus` 提供高对比独立键盘焦点环（浅色 `#0969da` / 暗色 `#58a6ff`，避免使用与背景同色的 `--rs-thumb`）；图表（`EChartBox`）均提供 `role="img"` 与语义化 `aria-label`。
+  - **视觉与尺寸规范**：保留 React Bits `RubberSegment` 原版几何比例与交互（`size="sm"` `28px` / `size="md"` `36px`，`radius={10}`、`inset={3}`、滑块圆角 `7px`，无额外外框描边）；深色使用原版默认配色（`#27272a` 轨 / `#fafafa` 滑块 / `#18181b` 选中文字 / `#fafafa` 未选中文字），浅色将未选中轨道底色对齐系统组件灰色（`#eaeef2` 轨 / `#ffffff` 滑块 / `#1f2328` 选中文字 / `#424a53` 未选中文字）。
+  - **几何与动画实现约束**：基于 `motion/react` 驱动 `clip-path: inset(...)` 实现点击拉伸形变、落位回弹（squash & relax）以及指针滑块拖拽（`setPointerCapture` + velocity projection）；保持原版无边框盒模型以免 `getBoundingClientRect()` 测量坐标偏移；`prefers-reduced-motion: reduce` 下自动退化为瞬时切换。
+- **态势全区 Bento 容器**（`apps/web/src/components/MagicBento.tsx` + `MagicBento.css` + `SituationBento.tsx`，来源 `@react-bits/MagicBento-TS-CSS`）：覆盖「态势」Zone 1–3 全部分析与记录卡片（含 Zone 1 `2+1+1` 摘要、Zone 2 时序图表/六大市场/空态、Zone 3 传导归因 `2+1+1` 与可点击历史研判列表；扩展 `autoRows` 支持动态内容自然撑高与紧凑内边距模式 `compact`）。仅渲染真实内核/研判指标，遵循 `useUiStore` 覆盖 `--mb-*` 明/暗中性画布与 Primer 聚焦高亮令牌（浅：`#f6f8fa` 面 / `#d8dee4` 描边 / `#0969da` 边光；暗：`#0a0a0a` 面 / `#1f1f1f` 描边 / `#58a6ff` 边光）；图表容器保持边框微光并关闭局部聚光灯以不干扰 ECharts 悬停提示，全站禁用 3D 倾斜与入场平移动效。
+- **可访问性与键盘**：所有下拉、弹出层、选项卡、抽屉均由 Radix 实现 Esc 关闭、方向键切换与焦点还原；`RubberSegment` 采用 WAI-ARIA `role="radiogroup"` / `role="radio"`，支持左右/上下方向键及 `Home` / `End` 切换与原版 `:focus-visible` 焦点环；`MagicBento` 可点击卡片支持 `Enter`/`Space` 触发与 `focus-visible` 焦点环；图表（`EChartBox`）均提供 `role="img"` 与语义化 `aria-label`。
 
 ## 5. 交互与反噪音约束
 

@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { useUiStore } from '../store/ui';
 import RubberSegment from './RubberSegment';
 
@@ -23,8 +23,8 @@ export interface SegmentedControlProps<T extends string> {
 }
 
 /**
- * 全站统一的分段选择器封装，基于 React Bits RubberSegment 实现点击弹性拉伸与拖拽切换，
- * 并同步明/暗双主题及键盘焦点环令牌。
+ * 全站统一的分段选择器封装，保留 React Bits RubberSegment 原版几何与交互，
+ * 深色使用原版默认配色，浅色将未选中轨道同步为系统中性灰底色（#eaeef2）。
  */
 export function SegmentedControl<T extends string>({
   ariaLabel,
@@ -39,18 +39,6 @@ export function SegmentedControl<T extends string>({
   className,
 }: SegmentedControlProps<T>) {
   const isDark = useUiStore((s) => s.theme === 'dark');
-
-  const vars = useMemo(
-    () =>
-      ({
-        '--rs-edge': isDark ? '#2e2e2e' : '#d8dee4',
-        '--rs-thumb-shadow': isDark
-          ? 'inset 0 0 0 1px rgb(255 255 255 / 12%)'
-          : 'inset 0 0 0 1px rgb(31 35 40 / 10%)',
-        '--rs-focus': isDark ? '#58a6ff' : '#0969da',
-      }) as CSSProperties,
-    [isDark],
-  );
 
   const items = useMemo(
     () =>
@@ -69,23 +57,20 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div style={vars} className={className ? `inline-flex shrink-0 ${className}` : 'inline-flex shrink-0'}>
-      <RubberSegment
-        aria-label={ariaLabel}
-        items={items}
-        value={value}
-        onChange={handleChange}
-        size={size}
-        radius={8}
-        inset={3}
-        equalSlots={equalSlots}
-        draggable={draggable}
-        disabled={disabled}
-        trackColor={isDark ? '#111111' : '#f6f8fa'}
-        thumbColor={isDark ? '#242424' : '#ffffff'}
-        textColor={isDark ? '#e4e4e7' : '#1f2328'}
-        activeTextColor={isDark ? '#fafafa' : '#1f2328'}
-      />
-    </div>
+    <RubberSegment
+      aria-label={ariaLabel}
+      items={items}
+      value={value}
+      onChange={handleChange}
+      size={size}
+      equalSlots={equalSlots}
+      draggable={draggable}
+      disabled={disabled}
+      trackColor={isDark ? '#27272a' : '#eaeef2'}
+      thumbColor={isDark ? '#fafafa' : '#ffffff'}
+      textColor={isDark ? '#fafafa' : '#424a53'}
+      activeTextColor={isDark ? '#18181b' : '#1f2328'}
+      className={className ? `shrink-0 ${className}` : 'shrink-0'}
+    />
   );
 }

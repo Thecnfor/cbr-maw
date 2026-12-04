@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { SegmentedControl } from '../../components/SegmentedControl';
+import { SituationBento, type SituationBentoItem } from '../../components/SituationBento';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -230,6 +231,130 @@ export const SituationView: React.FC = () => {
   const recentRuns = investigations.slice(0, VISIBLE_TIMELINE_COUNT);
   const olderRuns = investigations.slice(VISIBLE_TIMELINE_COUNT, 12);
 
+  const summaryBentoItems: SituationBentoItem[] = [
+    {
+      id: 'cfsi',
+      colSpan: 2,
+      content: (
+        <div className="flex h-full min-w-0 flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
+              综合压力指数 (CFSI)
+            </span>
+            {coverage ? (
+              <span className="text-[11px] text-[var(--ds-color-text-muted)] tabular-nums">
+                已覆盖 {coverage.dimsCovered}/{coverage.dimsTotal} 个市场
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="font-[family-name:var(--ds-font-display)] text-[30px] leading-9 font-bold tracking-tight text-[var(--ds-color-heading)] tabular-nums">
+              {typeof cfsi?.cfsi === 'number' ? cfsi.cfsi.toFixed(1) : '—'}
+            </span>
+            {cfsi?.level ? (
+              <Badge variant={riskMeta.badgeVariant} className="h-6 px-2">
+                {riskMeta.short}
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="h-6 px-2">
+                待计算
+              </Badge>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[var(--ds-color-text-secondary)]">
+            <span>{cfsi?.level ? riskMeta.label : '等待计算结果'}</span>
+            <span aria-hidden className="text-[var(--ds-color-border-strong)]">
+              ·
+            </span>
+            <span className="tabular-nums text-[var(--ds-color-text-muted)]">
+              警戒线 τ {typeof cfsi?.tau === 'number' ? cfsi.tau.toFixed(1) : '—'}
+            </span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'dominant',
+      colSpan: 1,
+      content: (
+        <div className="flex h-full min-w-0 flex-col justify-between gap-2">
+          <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">当前主要压力源</div>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="truncate font-[family-name:var(--ds-font-display)] text-[22px] leading-8 font-bold text-[var(--ds-color-heading)]">
+              {dominant?.label ?? '—'}
+            </span>
+            {dominant ? (
+              <span className="text-[16px] font-semibold text-[var(--ds-color-accent)] tabular-nums">
+                {dominant.value.toFixed(1)}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {deteriorating.slice(0, 1).map((d) => (
+              <Badge key={d.key} variant="orange" className="h-5 px-1.5 text-[11px]">
+                升温 {d.label} +{Math.abs(d.delta ?? 0).toFixed(1)}
+              </Badge>
+            ))}
+            {easing.slice(0, 1).map((d) => (
+              <Badge key={d.key} variant="green" className="h-5 px-1.5 text-[11px]">
+                回落 {d.label} −{Math.abs(d.delta ?? 0).toFixed(1)}
+              </Badge>
+            ))}
+            {deteriorating.length === 0 && easing.length === 0 ? (
+              <span className="text-[12px] text-[var(--ds-color-text-muted)]">近期各市场波动平稳</span>
+            ) : null}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'latest',
+      colSpan: 1,
+      title: latest ? (pendingTriage ? '前往复核最近研判' : '查看最近研判详情') : '前往发起研判',
+      onClick: () => {
+        if (latest) openRun(latest.run_id);
+        else setSpace('investigation');
+      },
+      content: (
+        <div className="flex h-full min-w-0 flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">最近一次研判</span>
+            {pendingTriage ? (
+              <Badge variant="orange" className="h-5 px-1.5 text-[11px]">
+                待人工复核
+              </Badge>
+            ) : latest ? (
+              <Badge variant="green" className="h-5 px-1.5 text-[11px]">
+                已完成
+              </Badge>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="font-[family-name:var(--ds-font-display)] text-[22px] leading-8 font-bold text-[var(--ds-color-heading)]">
+              {latest ? fmtAgo(latest.created_at) : '暂无记录'}
+            </span>
+            {latest ? (
+              <span className="text-[12px] text-[var(--ds-color-text-secondary)] tabular-nums">
+                置信度 {latest.confidence.toFixed(2)}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--ds-color-text-muted)]">
+            <span className="truncate">
+              {latest ? (MODE_LABEL[latest.mode] ?? latest.mode) : '点击发起首次研判'}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--ds-color-accent)]">
+              {latest ? (pendingTriage ? '去复核' : '查看详情') : '去研判'}
+              <ArrowUpRight className="size-3" />
+            </span>
+          </div>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <TooltipProvider>
       <div className="situation-theme h-full overflow-y-auto" data-accessibility="enhanced">
@@ -332,114 +457,9 @@ export const SituationView: React.FC = () => {
             </Alert>
           ) : null}
 
-          {/* Zone 1: 开放式核心态势摘要条 (3 列细线分隔，取代 4 张冗余 KPI 卡片) */}
-          <section
-            aria-label="核心态势摘要"
-            className="grid grid-cols-1 divide-y divide-[var(--ds-color-border-subtle)] border-b border-[var(--ds-color-border-subtle)] pb-5 md:grid-cols-3 md:divide-x md:divide-y-0"
-          >
-            {/* 摘要 1: CFSI 压力与风险定级 */}
-            <div className="flex min-w-0 flex-col justify-between gap-1.5 pb-4 md:pr-6 md:pb-0">
-              <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
-                综合压力指数 (CFSI)
-              </div>
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="font-[family-name:var(--ds-font-display)] text-[30px] leading-9 font-bold tracking-tight text-[var(--ds-color-heading)] tabular-nums">
-                  {typeof cfsi?.cfsi === 'number' ? cfsi.cfsi.toFixed(1) : '—'}
-                </span>
-                {cfsi?.level ? (
-                  <Badge variant={riskMeta.badgeVariant} className="h-6 px-2">
-                    {riskMeta.short}
-                  </Badge>
-                ) : (
-                  <Badge variant="secondary" className="h-6 px-2">
-                    待计算
-                  </Badge>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[var(--ds-color-text-secondary)]">
-                <span>{cfsi?.level ? riskMeta.label : '等待计算结果'}</span>
-                <span aria-hidden className="text-[var(--ds-color-border-strong)]">
-                  ·
-                </span>
-                <span className="tabular-nums text-[var(--ds-color-text-muted)]">
-                  警戒线 τ {typeof cfsi?.tau === 'number' ? cfsi.tau.toFixed(1) : '—'}
-                </span>
-              </div>
-            </div>
-
-            {/* 摘要 2: 主导维度与异动动向 */}
-            <div className="flex min-w-0 flex-col justify-between gap-1.5 py-4 md:px-6 md:py-0">
-              <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">当前主要压力源</div>
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="truncate font-[family-name:var(--ds-font-display)] text-[22px] leading-8 font-bold text-[var(--ds-color-heading)]">
-                  {dominant?.label ?? '—'}
-                </span>
-                {dominant ? (
-                  <span className="text-[16px] font-semibold text-[var(--ds-color-accent)] tabular-nums">
-                    {dominant.value.toFixed(1)}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {deteriorating.slice(0, 1).map((d) => (
-                  <Badge key={d.key} variant="orange" className="h-5 px-1.5 text-[11px]">
-                    升温 {d.label} +{Math.abs(d.delta ?? 0).toFixed(1)}
-                  </Badge>
-                ))}
-                {easing.slice(0, 1).map((d) => (
-                  <Badge key={d.key} variant="green" className="h-5 px-1.5 text-[11px]">
-                    回落 {d.label} −{Math.abs(d.delta ?? 0).toFixed(1)}
-                  </Badge>
-                ))}
-                {deteriorating.length === 0 && easing.length === 0 ? (
-                  <span className="text-[12px] text-[var(--ds-color-text-muted)]">近期各市场波动平稳</span>
-                ) : null}
-              </div>
-            </div>
-
-            {/* 摘要 3: 最近一次协同研判 */}
-            <div className="flex min-w-0 flex-col justify-between gap-1.5 pt-4 md:pt-0 md:pl-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
-                  最近一次研判
-                </span>
-                {pendingTriage ? (
-                  <Badge variant="orange" className="h-5 px-1.5 text-[11px]">
-                    待人工复核
-                  </Badge>
-                ) : latest ? (
-                  <Badge variant="green" className="h-5 px-1.5 text-[11px]">
-                    已完成
-                  </Badge>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="font-[family-name:var(--ds-font-display)] text-[22px] leading-8 font-bold text-[var(--ds-color-heading)]">
-                  {latest ? fmtAgo(latest.created_at) : '暂无记录'}
-                </span>
-                {latest ? (
-                  <span className="text-[12px] text-[var(--ds-color-text-secondary)] tabular-nums">
-                    置信度 {latest.confidence.toFixed(2)}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--ds-color-text-muted)]">
-                <span className="truncate">
-                  {latest ? (MODE_LABEL[latest.mode] ?? latest.mode) : '点击右上角「发起研判」开始'}
-                </span>
-                {latest ? (
-                  <Button
-                    variant="link"
-                    size="xs"
-                    className="h-5 px-0"
-                    onClick={() => openRun(latest.run_id)}
-                  >
-                    {pendingTriage ? '去复核' : '查看详情'}
-                    <ArrowUpRight className="size-3" />
-                  </Button>
-                ) : null}
-              </div>
-            </div>
+          {/* Zone 1: 核心态势摘要 Bento (2 + 1 + 1 响应式栅格，真实数据填充 + 边缘聚光灯) */}
+          <section aria-label="核心态势摘要" className="border-b border-[var(--ds-color-border-subtle)] pb-6">
+            <SituationBento items={summaryBentoItems} columns={4} rowHeight={132} autoRows={false} />
           </section>
 
           {/* Zone 2: 主分析开放区 (时序热力 7 列 + 合并后的六维结构与异动 5 列) */}
@@ -469,23 +489,47 @@ export const SituationView: React.FC = () => {
                   <Skeleton className="h-[88px] w-full" />
                 </div>
               ) : windowedPoints.length === 0 ? (
-                <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-4 text-center">
-                  <Database className="size-6 text-[var(--ds-color-text-muted)]" />
-                  <div className="text-[14px] font-medium text-[var(--ds-color-heading)]">
-                    当前时间点暂无历史走势数据
-                  </div>
-                  <p className="max-w-md text-[12px] text-[var(--ds-color-text-muted)]">
-                    系统不会模拟或填补空白曲线，请先在资料库同步数据，或切换历史案例后查看。
-                  </p>
-                </div>
+                <SituationBento
+                  columns={1}
+                  rowHeight={280}
+                  items={[
+                    {
+                      id: 'trend-empty',
+                      content: (
+                        <div className="flex h-full min-h-[252px] flex-col items-center justify-center gap-2 text-center">
+                          <Database className="size-6 text-[var(--ds-color-text-muted)]" />
+                          <div className="text-[14px] font-medium text-[var(--ds-color-heading)]">
+                            当前时间点暂无历史走势数据
+                          </div>
+                          <p className="max-w-md text-[12px] text-[var(--ds-color-text-muted)]">
+                            系统不会模拟或填补空白曲线，请先在资料库同步数据，或切换历史案例后查看。
+                          </p>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
               ) : (
-                <div className="space-y-2">
-                  <CfsiTrendChart
-                    points={windowedPoints}
-                    tau={typeof cfsi?.tau === 'number' ? cfsi.tau : null}
-                  />
-                  <DimsHeatmapStrip points={windowedPoints} />
-                </div>
+                <SituationBento
+                  columns={1}
+                  rowHeight={280}
+                  enableSpotlight={false}
+                  clickEffect={false}
+                  items={[
+                    {
+                      id: 'trend-charts',
+                      content: (
+                        <div className="space-y-2">
+                          <CfsiTrendChart
+                            points={windowedPoints}
+                            tau={typeof cfsi?.tau === 'number' ? cfsi.tau : null}
+                          />
+                          <DimsHeatmapStrip points={windowedPoints} />
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
               )}
             </div>
 
@@ -540,83 +584,113 @@ export const SituationView: React.FC = () => {
                   ))}
                 </div>
               ) : rankedDims.length === 0 ? (
-                <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-4 text-center">
-                  <Database className="size-6 text-[var(--ds-color-text-muted)]" />
-                  <div className="text-[14px] font-medium text-[var(--ds-color-heading)]">
-                    当前时间点暂无可用市场数据
-                  </div>
-                  <Button size="sm" onClick={() => setSpace('library')}>
-                    前往资料库补充
-                  </Button>
-                </div>
+                <SituationBento
+                  columns={1}
+                  rowHeight={280}
+                  items={[
+                    {
+                      id: 'dims-empty',
+                      content: (
+                        <div className="flex h-full min-h-[252px] flex-col items-center justify-center gap-2 text-center">
+                          <Database className="size-6 text-[var(--ds-color-text-muted)]" />
+                          <div className="text-[14px] font-medium text-[var(--ds-color-heading)]">
+                            当前时间点暂无可用市场数据
+                          </div>
+                          <Button size="sm" onClick={() => setSpace('library')}>
+                            前往资料库补充
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
               ) : dimView === 'radar' ? (
-                <DimsStructureChart
-                  values={radarValues}
-                  dominantLabel={dominant?.label ?? '无'}
-                  dominantValue={dominant ? dominant.value.toFixed(1) : '—'}
+                <SituationBento
+                  columns={1}
+                  rowHeight={280}
+                  enableSpotlight={false}
+                  clickEffect={false}
+                  items={[
+                    {
+                      id: 'dims-radar',
+                      content: (
+                        <DimsStructureChart
+                          values={radarValues}
+                          dominantLabel={dominant?.label ?? '无'}
+                          dominantValue={dominant ? dominant.value.toFixed(1) : '—'}
+                        />
+                      ),
+                    },
+                  ]}
                 />
               ) : (
-                <div className="space-y-1.5">
-                  {orderedDims.map((dim, idx) => {
+                <SituationBento
+                  columns={1}
+                  compact
+                  rowHeight={54}
+                  gap={6}
+                  items={orderedDims.map((dim, idx) => {
                     const indicatorTone =
                       dim.value >= 75
                         ? 'bg-[var(--ds-color-badge-danger)]'
                         : dim.value >= 50
                           ? 'bg-[var(--ds-color-badge-orange)]'
                           : 'bg-[var(--ds-color-accent)]';
-                    return (
-                      <div
-                        key={dim.key}
-                        className="flex flex-col justify-center gap-1.5 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-2"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[12px] leading-4">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate font-medium text-[var(--ds-color-heading)]">
-                              {dim.label}
-                            </span>
-                            {idx === 0 && !dim.missing ? (
-                              <Badge variant="purple" className="h-[18px] px-1.5 text-[10px]">
-                                最高
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                            {dim.missing ? (
-                              <span className="text-[11px] text-[var(--ds-color-badge-orange)]">
-                                暂无数据
+                    return {
+                      id: dim.key,
+                      content: (
+                        <div className="flex flex-col justify-center gap-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[12px] leading-4">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate font-medium text-[var(--ds-color-heading)]">
+                                {dim.label}
                               </span>
-                            ) : (
-                              <>
-                                {typeof dim.delta === 'number' && Math.abs(dim.delta) >= 0.05 ? (
-                                  <span
-                                    className={
-                                      dim.delta > 0
-                                        ? 'text-[11px] text-[var(--ds-color-badge-orange)]'
-                                        : 'text-[11px] text-[var(--ds-color-badge-green)]'
-                                    }
-                                  >
-                                    {dim.delta > 0 ? '+' : '−'}
-                                    {Math.abs(dim.delta).toFixed(1)}
-                                  </span>
-                                ) : (
-                                  <span className="text-[11px] text-[var(--ds-color-text-muted)]">持平</span>
-                                )}
-                                <span className="w-9 text-right font-semibold text-[var(--ds-color-heading)]">
-                                  {dim.value.toFixed(1)}
+                              {idx === 0 && !dim.missing ? (
+                                <Badge variant="purple" className="h-[18px] px-1.5 text-[10px]">
+                                  最高
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                              {dim.missing ? (
+                                <span className="text-[11px] text-[var(--ds-color-badge-orange)]">
+                                  暂无数据
                                 </span>
-                              </>
-                            )}
+                              ) : (
+                                <>
+                                  {typeof dim.delta === 'number' && Math.abs(dim.delta) >= 0.05 ? (
+                                    <span
+                                      className={
+                                        dim.delta > 0
+                                          ? 'text-[11px] text-[var(--ds-color-badge-orange)]'
+                                          : 'text-[11px] text-[var(--ds-color-badge-green)]'
+                                      }
+                                    >
+                                      {dim.delta > 0 ? '+' : '−'}
+                                      {Math.abs(dim.delta).toFixed(1)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[11px] text-[var(--ds-color-text-muted)]">
+                                      持平
+                                    </span>
+                                  )}
+                                  <span className="w-9 text-right font-semibold text-[var(--ds-color-heading)]">
+                                    {dim.value.toFixed(1)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
+                          <Progress
+                            value={dim.missing ? 0 : dim.value}
+                            className="h-1.5"
+                            indicatorClassName={indicatorTone}
+                          />
                         </div>
-                        <Progress
-                          value={dim.missing ? 0 : dim.value}
-                          className="h-1.5"
-                          indicatorClassName={indicatorTone}
-                        />
-                      </div>
-                    );
+                      ),
+                    };
                   })}
-                </div>
+                />
               )}
             </div>
           </section>
@@ -637,124 +711,141 @@ export const SituationView: React.FC = () => {
                 ) : null}
               </div>
 
-              {/* 传导链拓扑流 */}
-              <div className="flex min-h-[60px] flex-wrap items-center gap-1.5 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-2.5">
-                {transmission.length === 0 ? (
-                  <span className="text-[12px] text-[var(--ds-color-text-muted)]">
-                    暂未生成传导路径（完成一次研判后自动展示）
-                  </span>
-                ) : (
-                  transmission.map((node, index) => {
-                    const prevOcc = transmission.slice(0, index).filter((n) => n === node).length;
-                    const nodeKey = prevOcc > 0 ? `${node}#${prevOcc}` : node;
-                    return (
-                      <React.Fragment key={nodeKey}>
-                        <span className="inline-flex h-7 items-center rounded-[var(--ds-radius-button)] border border-[var(--ds-color-border-control)] bg-[var(--ds-color-surface)] px-2.5 text-[12px] font-medium text-[var(--ds-color-heading)] shadow-[0_1px_2px_rgb(31_35_40/4%)]">
-                          {node}
-                        </span>
-                        {index < transmission.length - 1 ? (
-                          <ArrowRight className="size-3.5 shrink-0 text-[var(--ds-color-accent)]" />
-                        ) : null}
-                      </React.Fragment>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* 下半部 2 列归因 */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {/* 主导驱动 Top-4 */}
-                <div className="flex flex-col justify-between gap-2 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] p-3">
-                  <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
-                    主要影响因素 (Top 4)
-                  </div>
-                  {drivers.length === 0 ? (
-                    <div className="py-4 text-[12px] text-[var(--ds-color-text-muted)]">
-                      本次未返回具体影响因素
-                    </div>
-                  ) : (
-                    <ul className="space-y-1.5">
-                      {drivers.map((d) => (
-                        <li
-                          key={`${d.name ?? 'driver'}-${d.contribution ?? 0}`}
-                          className="flex h-7 items-center justify-between gap-2 rounded-[6px] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-2.5 text-[12px]"
-                        >
-                          <span className="truncate text-[var(--ds-color-text-secondary)]">
-                            {d.name ?? '未命名因素'}
+              <SituationBento
+                columns={2}
+                rowHeight={60}
+                gap={12}
+                items={[
+                  {
+                    id: 'transmission',
+                    colSpan: 2,
+                    content: (
+                      <div className="flex min-h-[32px] flex-wrap items-center gap-1.5">
+                        {transmission.length === 0 ? (
+                          <span className="text-[12px] text-[var(--ds-color-text-muted)]">
+                            暂未生成传导路径（完成一次研判后自动展示）
                           </span>
-                          <span className="shrink-0 font-semibold text-[var(--ds-color-heading)] tabular-nums">
-                            {(d.contribution ?? 0).toFixed(3)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                {/* 模态贡献与定量校验 */}
-                <div className="flex flex-col justify-between gap-3 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] p-3">
-                  <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
-                    数据与文本贡献占比
-                  </div>
-
-                  <div>
-                    <div
-                      role="img"
-                      className="flex h-3.5 w-full overflow-hidden rounded-full bg-[var(--ds-color-selected-bg)]"
-                      aria-label="行情数据与文本资讯贡献比例"
-                    >
-                      {contribSum !== null ? (
-                        <>
-                          <div
-                            className="h-full bg-[var(--ds-color-accent)]"
-                            style={{ width: `${numericPct}%` }}
-                          />
-                          <div
-                            className="h-full bg-[var(--ds-color-badge-purple)]"
-                            style={{ width: `${100 - numericPct}%` }}
-                          />
-                        </>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-2.5 space-y-1.5 text-[12px]">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-[var(--ds-color-text-secondary)]">
-                          <span className="size-2 rounded-full bg-[var(--ds-color-accent)]" />
-                          市场数据
-                        </span>
-                        <span className="font-semibold text-[var(--ds-color-heading)] tabular-nums">
-                          {numericContrib !== null ? numericContrib.toFixed(2) : '—'}
-                        </span>
+                        ) : (
+                          transmission.map((node, index) => {
+                            const prevOcc = transmission.slice(0, index).filter((n) => n === node).length;
+                            const nodeKey = prevOcc > 0 ? `${node}#${prevOcc}` : node;
+                            return (
+                              <React.Fragment key={nodeKey}>
+                                <span className="inline-flex h-7 items-center rounded-[var(--ds-radius-button)] border border-[var(--ds-color-border-control)] bg-[var(--ds-color-surface)] px-2.5 text-[12px] font-medium text-[var(--ds-color-heading)] shadow-[0_1px_2px_rgb(31_35_40/4%)]">
+                                  {node}
+                                </span>
+                                {index < transmission.length - 1 ? (
+                                  <ArrowRight className="size-3.5 shrink-0 text-[var(--ds-color-accent)]" />
+                                ) : null}
+                              </React.Fragment>
+                            );
+                          })
+                        )}
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-[var(--ds-color-text-secondary)]">
-                          <span className="size-2 rounded-full bg-[var(--ds-color-badge-purple)]" />
-                          文本资讯
-                        </span>
-                        <span className="font-semibold text-[var(--ds-color-heading)] tabular-nums">
-                          {textContrib !== null ? textContrib.toFixed(2) : '—'}
-                        </span>
+                    ),
+                  },
+                  {
+                    id: 'drivers',
+                    colSpan: 1,
+                    content: (
+                      <div className="flex h-full flex-col justify-between gap-2">
+                        <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
+                          主要影响因素 (Top 4)
+                        </div>
+                        {drivers.length === 0 ? (
+                          <div className="py-4 text-[12px] text-[var(--ds-color-text-muted)]">
+                            本次未返回具体影响因素
+                          </div>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {drivers.map((d) => (
+                              <li
+                                key={`${d.name ?? 'driver'}-${d.contribution ?? 0}`}
+                                className="flex h-7 items-center justify-between gap-2 rounded-[6px] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-2.5 text-[12px]"
+                              >
+                                <span className="truncate text-[var(--ds-color-text-secondary)]">
+                                  {d.name ?? '未命名因素'}
+                                </span>
+                                <span className="shrink-0 font-semibold text-[var(--ds-color-heading)] tabular-nums">
+                                  {(d.contribution ?? 0).toFixed(3)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
-                    </div>
-                  </div>
+                    ),
+                  },
+                  {
+                    id: 'modality',
+                    colSpan: 1,
+                    content: (
+                      <div className="flex h-full flex-col justify-between gap-3">
+                        <div className="text-[12px] font-medium text-[var(--ds-color-text-muted)]">
+                          数据与文本贡献占比
+                        </div>
 
-                  <div className="flex h-8 items-center justify-between rounded-[6px] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-2.5 text-[12px]">
-                    <span className="text-[var(--ds-color-text-muted)]">数值核对</span>
-                    {latest ? (
-                      <Badge
-                        variant={latest.quantitative_verified ? 'green' : 'orange'}
-                        className="h-5 px-1.5 text-[11px]"
-                      >
-                        <CheckCircle2 className="size-3" />
-                        {latest.quantitative_verified ? '已通过' : '未通过'}
-                      </Badge>
-                    ) : (
-                      <span className="text-[var(--ds-color-text-muted)]">—</span>
-                    )}
-                  </div>
-                </div>
-              </div>
+                        <div>
+                          <div
+                            role="img"
+                            className="flex h-3.5 w-full overflow-hidden rounded-full bg-[var(--ds-color-selected-bg)]"
+                            aria-label="行情数据与文本资讯贡献比例"
+                          >
+                            {contribSum !== null ? (
+                              <>
+                                <div
+                                  className="h-full bg-[var(--ds-color-accent)]"
+                                  style={{ width: `${numericPct}%` }}
+                                />
+                                <div
+                                  className="h-full bg-[var(--ds-color-badge-purple)]"
+                                  style={{ width: `${100 - numericPct}%` }}
+                                />
+                              </>
+                            ) : null}
+                          </div>
+
+                          <div className="mt-2.5 space-y-1.5 text-[12px]">
+                            <div className="flex items-center justify-between">
+                              <span className="flex items-center gap-1.5 text-[var(--ds-color-text-secondary)]">
+                                <span className="size-2 rounded-full bg-[var(--ds-color-accent)]" />
+                                市场数据
+                              </span>
+                              <span className="font-semibold text-[var(--ds-color-heading)] tabular-nums">
+                                {numericContrib !== null ? numericContrib.toFixed(2) : '—'}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="flex items-center gap-1.5 text-[var(--ds-color-text-secondary)]">
+                                <span className="size-2 rounded-full bg-[var(--ds-color-badge-purple)]" />
+                                文本资讯
+                              </span>
+                              <span className="font-semibold text-[var(--ds-color-heading)] tabular-nums">
+                                {textContrib !== null ? textContrib.toFixed(2) : '—'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex h-8 items-center justify-between rounded-[6px] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-2.5 text-[12px]">
+                          <span className="text-[var(--ds-color-text-muted)]">数值核对</span>
+                          {latest ? (
+                            <Badge
+                              variant={latest.quantitative_verified ? 'green' : 'orange'}
+                              className="h-5 px-1.5 text-[11px]"
+                            >
+                              <CheckCircle2 className="size-3" />
+                              {latest.quantitative_verified ? '已通过' : '未通过'}
+                            </Badge>
+                          ) : (
+                            <span className="text-[var(--ds-color-text-muted)]">—</span>
+                          )}
+                        </div>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
             </div>
 
             {/* 右栏: 研判时间线 */}
@@ -787,20 +878,62 @@ export const SituationView: React.FC = () => {
               ) : null}
 
               {investigations.length === 0 ? (
-                <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-4 text-center">
-                  <Clock className="size-5 text-[var(--ds-color-text-muted)]" />
-                  <div className="text-[13px] font-medium text-[var(--ds-color-heading)]">暂无研判记录</div>
-                  <Button size="sm" onClick={() => setSpace('investigation')}>
-                    发起首次研判
-                  </Button>
-                </div>
+                <SituationBento
+                  columns={1}
+                  rowHeight={249}
+                  items={[
+                    {
+                      id: 'runs-empty',
+                      content: (
+                        <div className="flex h-full min-h-[221px] flex-col items-center justify-center gap-2 text-center">
+                          <Clock className="size-5 text-[var(--ds-color-text-muted)]" />
+                          <div className="text-[13px] font-medium text-[var(--ds-color-heading)]">
+                            暂无研判记录
+                          </div>
+                          <Button size="sm" onClick={() => setSpace('investigation')}>
+                            发起首次研判
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
               ) : (
                 <div className="space-y-2">
-                  <ol className="space-y-1.5">
-                    {recentRuns.map((run) => (
-                      <TimelineItem key={run.run_id} run={run} onOpen={openRun} />
-                    ))}
-                  </ol>
+                  <SituationBento
+                    columns={1}
+                    compact
+                    rowHeight={56}
+                    gap={6}
+                    items={recentRuns.map((run) => {
+                      const meta = getRiskMeta(run.risk_level);
+                      return {
+                        id: run.run_id,
+                        title: run.headline,
+                        onClick: () => openRun(run.run_id),
+                        content: (
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-medium text-[var(--ds-color-text-muted)] tabular-nums">
+                                {run.as_of.slice(0, 10)}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] text-[var(--ds-color-text-muted)]">
+                                  {MODE_LABEL[run.mode] ?? run.mode} · {fmtAgo(run.created_at)}
+                                </span>
+                                <Badge variant={meta.badgeVariant} className="h-[18px] px-1.5 text-[10px]">
+                                  {meta.short}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="truncate text-[13px] font-medium text-[var(--ds-color-heading)]">
+                              {run.headline}
+                            </div>
+                          </div>
+                        ),
+                      };
+                    })}
+                  />
 
                   {olderRuns.length > 0 ? (
                     <details className="rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-2">
