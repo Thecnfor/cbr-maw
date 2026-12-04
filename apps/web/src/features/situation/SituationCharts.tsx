@@ -15,17 +15,17 @@ export const CfsiTrendChart: React.FC<{
     const values = points.map((p) => (typeof p.cfsi === 'number' ? Number(p.cfsi.toFixed(1)) : null));
     const accent = isDark ? '#58a6ff' : '#0969da';
     const danger = isDark ? '#f85149' : '#cf222e';
-    const axisLineColor = isDark ? '#30363d' : '#d8dee4';
-    const axisLabelColor = isDark ? '#8b949e' : '#59636e';
+    const axisLineColor = isDark ? '#1f1f1f' : '#d8dee4';
+    const axisLabelColor = isDark ? '#8f8f8f' : '#59636e';
 
     return {
       backgroundColor: 'transparent',
       grid: { top: 14, right: 14, bottom: 22, left: 36 },
       tooltip: {
         trigger: 'axis',
-        backgroundColor: isDark ? '#161b22' : '#1f2328',
-        borderColor: '#30363d',
-        textStyle: { color: '#f0f6fc', fontSize: 12 },
+        backgroundColor: isDark ? '#111111' : '#1f2328',
+        borderColor: isDark ? '#2e2e2e' : '#30363d',
+        textStyle: { color: '#fafafa', fontSize: 12 },
       },
       xAxis: {
         type: 'category',
@@ -118,9 +118,9 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
       grid: { top: 2, right: 8, bottom: 2, left: 52 },
       tooltip: {
         position: 'top',
-        backgroundColor: isDark ? '#161b22' : '#1f2328',
-        borderColor: '#30363d',
-        textStyle: { color: '#f0f6fc', fontSize: 12 },
+        backgroundColor: isDark ? '#111111' : '#1f2328',
+        borderColor: isDark ? '#2e2e2e' : '#30363d',
+        textStyle: { color: '#fafafa', fontSize: 12 },
         formatter: (params: unknown) => {
           const item = params as { value?: [number, number, number] };
           const val = item.value;
@@ -140,7 +140,7 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
         data: reversedDims.map((k) => DIM_SHORT_LABEL[k] ?? k),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: isDark ? '#8b949e' : '#59636e', fontSize: 11, margin: 8 },
+        axisLabel: { color: isDark ? '#8f8f8f' : '#59636e', fontSize: 11, margin: 8 },
       },
       visualMap: {
         show: false,
@@ -148,7 +148,7 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
         max: 100,
         inRange: {
           color: isDark
-            ? ['#161b22', '#0c2d6b', '#1f6feb', '#58a6ff', '#f85149']
+            ? ['#111111', '#0c2d6b', '#1f6feb', '#58a6ff', '#f85149']
             : ['#eff2f5', '#b6e3ff', '#54aeff', '#0969da', '#cf222e'],
         },
       },
@@ -158,7 +158,7 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
           type: 'heatmap',
           data,
           itemStyle: {
-            borderColor: isDark ? '#0d1117' : '#ffffff',
+            borderColor: isDark ? '#000000' : '#ffffff',
             borderWidth: 1,
             borderRadius: 2,
           },
@@ -189,9 +189,9 @@ export const DimsStructureChart: React.FC<{
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'item',
-        backgroundColor: isDark ? '#161b22' : '#1f2328',
-        borderColor: '#30363d',
-        textStyle: { color: '#f0f6fc', fontSize: 12 },
+        backgroundColor: isDark ? '#111111' : '#1f2328',
+        borderColor: isDark ? '#2e2e2e' : '#30363d',
+        textStyle: { color: '#fafafa', fontSize: 12 },
       },
       radar: {
         center: ['50%', '52%'],
@@ -200,13 +200,13 @@ export const DimsStructureChart: React.FC<{
           name: DIM_LABEL[key] ?? key,
           max: 100,
         })),
-        axisName: { color: isDark ? '#b1bac4' : '#424a53', fontSize: 12 },
-        axisLine: { lineStyle: { color: isDark ? '#3d444d' : '#d1d9e0' } },
-        splitLine: { lineStyle: { color: isDark ? '#30363d' : '#d8dee4' } },
+        axisName: { color: isDark ? '#a1a1a1' : '#424a53', fontSize: 12 },
+        axisLine: { lineStyle: { color: isDark ? '#2e2e2e' : '#d1d9e0' } },
+        splitLine: { lineStyle: { color: isDark ? '#1f1f1f' : '#d8dee4' } },
         splitArea: {
           areaStyle: {
             color: isDark
-              ? ['rgba(22,27,34,0.65)', 'rgba(13,17,23,0.85)']
+              ? ['rgba(17,17,17,0.72)', 'rgba(0,0,0,0.88)']
               : ['rgba(246,248,250,0.65)', 'rgba(255,255,255,0.85)'],
           },
         },

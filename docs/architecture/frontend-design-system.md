@@ -9,8 +9,8 @@
 
 由此确立四条设计原则：
 
-- **开放式浅/暗双色画布**：主分析工作空间（`态势`、`研判`、`研究`）采用开放式纵向阅读流，用 `1px` 细线与内嵌底槽分区，移除多层套叠卡片墙与固定高度内部滚动笼；浅色为 `#ffffff` 纯白画布，暗色随全局切换自动适配 GitHub Dark（`#0d1117`）。
-- **GitHub Primer × Geist 双层令牌协同**：主分析空间与 `components/ui/*` 使用 GitHub Primer 配色体系（浅色：`#0969da` / `#1f883d` / `#1f2328`；暗色：`#58a6ff` / `#238636` / `#f0f6fc`）；应用外壳、`AI 工作台`、`资料库`、`诊断`、`设置` 使用 `@cbr-maw/design-system`（深色为 Vercel / Geist 中性灰阶，浅色在 `index.css` 对齐 `#ffffff` / `#f6f8fa` / `#0969da`）。
+- **开放式浅/暗双色画布（与 AI 工作台底色一致）**：主分析工作空间（`态势`、`研判`、`研究`）采用开放式纵向阅读流，用 `1px` 细线与内嵌底槽分区，移除多层套叠卡片墙与固定高度内部滚动笼；主画布直接绑定 `--surface-sunken`（浅色 `#ffffff` 纯白 / 暗色 `#000000`，与 `AI 工作台` 完全统一）。
+- **GitHub Primer × Geist 双层令牌协同**：主分析空间与 `components/ui/*` 在纯白/纯黑主画布基础上采用 GitHub Primer 交互与语义强调色（浅色：`#0969da` / `#1f883d` / `#1f2328`；暗色：`#58a6ff` / `#238636` / `#fafafa`）；应用外壳、`AI 工作台`、`资料库`、`诊断`、`设置` 使用 `@cbr-maw/design-system`。
 - **单视图主操作唯一**：每个视图只保留一个高对比度主操作按钮（如「发起研判」「开始研判」「开始对照实验」）。状态色（绿/蓝/紫/橙/红）只表达风险或校验状态，不做纯装饰。
 - **信息分层与诚实披露**：核心摘要与走势置顶呈现，次要说明（口径局限、历史更早记录、语义明细）放入按需 `<Popover>`、原生 `<details>` 或右侧 `<Sheet>` 抽屉；数据缺失时如实展示 `—` 或「暂无数据」，绝不填 0 或插值补齐。
 
@@ -41,10 +41,10 @@
 
 | 类别 | 令牌 | 浅色值 / 暗色值（`data-theme="dark"`） |
 | --- | --- | --- |
-| 画布与表面 | `--ds-color-surface` / `--ds-color-canvas` / `--ds-color-selected-bg` | 浅：`#ffffff` / `#f6f8fa` / `#eaeef2`；暗：`#0d1117` / `#161b22` / `#21262d` |
-| 粘性顶栏与浮层 | `--ds-color-header-bg` / `--ds-color-tooltip-bg` | 浅：`rgb(255 255 255 / 94%)` / `#1f2328`；暗：`rgb(13 17 23 / 92%)` / `#21262d` |
-| 文字层级 | `--ds-color-heading` / `--ds-color-text` / `--ds-color-text-secondary` / `--ds-color-text-muted` | 浅：`#1f2328` / `#1f2328` / `#424a53` / `#59636e`；暗：`#f0f6fc` / `#e6edf3` / `#b1bac4` / `#8b949e` |
-| 边框 | `--ds-color-border-subtle` / `--ds-color-border-control` | 浅：`#d8dee4` / `#d1d9e0`；暗：`#30363d` / `#3d444d` |
+| 画布与表面 | `--ds-color-surface` / `--ds-color-canvas` / `--ds-color-selected-bg` | 浅：`#ffffff` / `#f6f8fa` / `#eaeef2`；暗：继承 `--surface-sunken` `#000000` / `--surface-base` `#0a0a0a` / `--surface-elevated` `#1f1f1f`（与 AI 工作台一致） |
+| 粘性顶栏与浮层 | `--ds-color-header-bg` / `--ds-color-tooltip-bg` | 浅：`rgb(255 255 255 / 94%)` / `#1f2328`；暗：`rgb(0 0 0 / 92%)` / `#111111` |
+| 文字层级 | `--ds-color-heading` / `--ds-color-text` / `--ds-color-text-secondary` / `--ds-color-text-muted` | 浅：`#1f2328` / `#1f2328` / `#424a53` / `#59636e`；暗：`#fafafa` / `#eaeaea` / `#a1a1a1` / `#8f8f8f` |
+| 边框 | `--ds-color-border-subtle` / `--ds-color-border-control` | 浅：`#d8dee4` / `#d1d9e0`；暗：`#1f1f1f` / `#2e2e2e` |
 | 交互强调 | `--ds-color-cta` / `--ds-color-cta-hover` / `--ds-color-accent` / `--ds-color-accent-emphasis` / `--ds-color-accent-subtle` | 浅：`#1f883d` / `#1a7f37` / `#0969da` / `#0969da` / `#ddf4ff`；暗：`#238636` / `#2ea043` / `#58a6ff` / `#1f6feb` / `rgb(56 139 253 / 16%)` |
 | 状态徽标 | `--ds-color-badge-{green,purple,orange,danger}` 与 `-bg` / `-border` | 浅：`#1a7f37` / `#8250df` / `#bc4c00` / `#cf222e`；暗：`#3fb950` / `#a371f7` / `#f0883e` / `#f85149` |
 | 角色标识 | `ROLE_META`（`investigationUtils.ts`） | 通过 `var(--ds-color-*)` 绑定：监管方（强调蓝）、机构方（绿）、投资者（紫），随明暗主题自动切换并保持与状态色隔离 |

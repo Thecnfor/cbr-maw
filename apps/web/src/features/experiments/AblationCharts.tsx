@@ -39,10 +39,10 @@ export const AblationCharts: React.FC<{
     const blue = isDark ? '#58a6ff' : '#0969da';
     const purple = isDark ? '#a371f7' : '#8250df';
     const red = isDark ? '#f85149' : '#cf222e';
-    const mutedBar = isDark ? '#8b949e' : '#656d76';
-    const mutedAll = isDark ? '#6e7681' : '#8c959f';
-    const axisLineColor = isDark ? '#30363d' : '#d8dee4';
-    const axisLabelColor = isDark ? '#8b949e' : '#59636e';
+    const mutedBar = isDark ? '#8f8f8f' : '#656d76';
+    const mutedAll = isDark ? '#6e6e6e' : '#8c959f';
+    const axisLineColor = isDark ? '#1f1f1f' : '#d8dee4';
+    const axisLabelColor = isDark ? '#8f8f8f' : '#59636e';
 
     const seriesList =
       seriesMode === 'action'
@@ -98,9 +98,9 @@ export const AblationCharts: React.FC<{
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: isDark ? '#161b22' : '#1f2328',
-        borderColor: '#30363d',
-        textStyle: { color: '#f0f6fc', fontSize: 12 },
+        backgroundColor: isDark ? '#111111' : '#1f2328',
+        borderColor: isDark ? '#2e2e2e' : '#30363d',
+        textStyle: { color: '#fafafa', fontSize: 12 },
       },
       legend: {
         bottom: 0,
@@ -114,7 +114,7 @@ export const AblationCharts: React.FC<{
         data: categories,
         axisLine: { lineStyle: { color: axisLineColor } },
         axisTick: { show: false },
-        axisLabel: { color: isDark ? '#b1bac4' : '#424a53', fontSize: 12 },
+        axisLabel: { color: isDark ? '#a1a1a1' : '#424a53', fontSize: 12 },
       },
       yAxis: {
         type: 'value',
