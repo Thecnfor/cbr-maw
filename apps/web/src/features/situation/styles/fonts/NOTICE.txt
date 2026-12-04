@@ -1,0 +1,15 @@
+字体来源与使用说明
+
+本目录的 5 个二进制文件直接来自已检查方舟页面所引用的公开静态资源，未改名、修改、转换或裁切；来源地址和 SHA-256 见 manifest.json。
+
+Byte Sans：文件内版权信息为：
+Copyright © 2020 ByteDance GIP UED. All rights reserved.
+Manufacturer: ByteDance GIP UED
+Designer: Songyi Liu
+所检查文件的 name 表没有附开放许可文本或许可链接。此包保留来源样本用于视觉核对，不授予新的字体使用或再分发权；在其他网站发布这些字体前，应取得相应使用权或换成有明确许可的字体。
+
+Roboto：保留网页引用的原始 WOFF2 文件。本次未取得与这两个具体二进制版本对应的完整许可文本，不将字体名称本身视为本包的授权证明。发布时应随所选版本保留其官方许可文件。
+
+PingFang SC、Hiragino Sans GB、Microsoft YaHei 等为系统/设备回退字体。本包不从操作系统提取、复制它们。页面没有向本次资源检查提供它们的可下载字体文件。
+
+字体在浏览器中成功加载，与跨领域商用授权是两件事。本包不是开放字体库。

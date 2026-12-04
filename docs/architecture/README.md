@@ -2,8 +2,8 @@
 
 这两篇是当前实现的判断依据。改代码前先确认改动是否与它们冲突；冲突时先改文档，再改代码。
 
-- [终稿架构与产品设计](final-design.md)：三进程划分、TypeScript 编排层、R0–R5 协同链、三主体口径、FR-11 行动损失。
-- [前端设计与交互规范](frontend-design-system.md)：设计令牌、组件词汇、交互规则、桌面端窗口与安全基线。
+- [终稿架构与产品设计](final-design.md)：三进程划分、TypeScript 编排层、R0–R5 协同链、三方统一口径、FR-11 行动损失、七空间交互架构。
+- [前端设计与交互规范](frontend-design-system.md)：纯白开放画布、GitHub Primer Light × Geist 双层令牌、字体栈、组件词汇、桌面端窗口与安全基线。
 
 ## 配图
 

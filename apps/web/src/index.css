@@ -211,3 +211,18 @@
   border: 0;
   border-top: 1px solid var(--border-subtle);
 }
+
+:root[data-theme="light"] {
+  --surface-sunken: #ffffff;
+  --surface-base: #ffffff;
+  --surface-inset: #f6f8fa;
+  --surface-elevated: #eaeef2;
+  --border-subtle: #d8dee4;
+  --border-default: #d1d9e0;
+  --border-strong: #afb8c1;
+  --text-primary: #1f2328;
+  --text-secondary: #424a53;
+  --text-tertiary: #59636e;
+  --focus-ring: #0969da;
+  --selection: rgb(9 105 218 / 0.2);
+}

@@ -1,0 +1,69 @@
+/* Source font binaries, unchanged. Relative URLs allow offline self-hosting.
+
+ * PingFang SC and other system fallbacks are NOT supplied by this file.
+
+ * See fonts/NOTICE.txt for source and usage limitations. */
+
+@font-face {
+  font-family: "Roboto";
+  src: url("fonts/Roboto-Regular.ae18508091.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto";
+  src: url("fonts/Roboto-Medium.996160481d.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Byte Sans";
+  src: url("fonts/ByteSans-Regular.18815fe2a6.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ByteSans";
+  src: url("fonts/ByteSans-Regular.18815fe2a6.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Byte Sans";
+  src: url("fonts/ByteSans-Medium.9bed6e1526.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ByteSans";
+  src: url("fonts/ByteSans-Medium.9bed6e1526.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Byte Sans";
+  src: url("fonts/ByteSansBold.291793cc39.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ByteSans";
+  src: url("fonts/ByteSansBold.291793cc39.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}

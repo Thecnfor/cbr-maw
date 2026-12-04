@@ -1,20 +1,26 @@
 # CBR-MAW 终稿架构与产品设计文档（`X-AlertAgent`）
 
-- 日期：2026-12-02
-- 状态：已定稿（Phase 0 → Phase 1 Web 优先端实施中）
-- 只读基线：`/mnt/shared/recently/CBR` · `/mnt/shared/recently/commorcial`
+- 日期：2026-12-05
+- 状态：已定稿（Web + Electron 双端同步实现并持续演进）
+- 配套前端规范：[前端设计与交互规范](frontend-design-system.md)
 
 ## 1. 核心架构
-- **本地三进程**：复用 `CBR` 的 Rust `kernel`（DuckDB + 嵌入式 LanceDB + fastembed + 9 确定性工具 + 黄金哈希）与 Go `collector`（35 源台账 + 五态探测 + 限流抓取 + Inbox 清洗 4 铁律），通过 `stdio NDJSON`（JSON-RPC 2.0）通信；新建 TypeScript 编排与契约核心（`packages/core`、`packages/contracts`）。
-- **双传输层无缝演进**：Phase 1 Web 优先期由 `apps/server`（Hono HTTP + SSE）承载；Phase 2 桌面终稿期合入 `apps/desktop`（Electron Main IPC + `safeStorage`），`apps/web` 前端 100% 复用。
+- **本地三进程**：复用 `CBR` 演进出的 Rust `kernel`（DuckDB + 嵌入式 LanceDB + fastembed + 确定性工具 + 黄金哈希）与 Go `collector`（35 源台账 + 五态探测 + 限流抓取 + Inbox 清洗规则），通过 `stdio NDJSON`（JSON-RPC 2.0）通信；由 TypeScript 编排与契约核心（`packages/core`、`packages/contracts`）统一驱动。
+- **双传输层无缝演进**：Web 端由 `apps/server`（Hono HTTP + SSE）承载；桌面端由 `apps/desktop`（Electron Main 内嵌 Hono + `cbr-app://local` + `safeStorage`）承载，`apps/web` 前端 100% 复用。
 
 ## 2. 产品范围与研究机制
-- **PRD v3.5 全量 `FR-01`–`FR-14`**：分 M1（核心闭环 + 完整工业级 UI）与 M2（四专家 MoE、8 维语义化、双路径 VaR/ES、MediaTone、音视频 API、复盘改写权重）两阶段落地；预留夜光/ABM/计量插件槽。
-- **三主体统一口径**：`regulator`（监管：`In/Watch/Out`）、`institution`（机构，兼容别名 `financing`：`Discount/Hedge/Equilibrium`）、`investor`（投资者：`Buy/Hold/Sell`）+ `crossValidator`。
-- **FR-11 行动映射损失**：R4 事实/方向裁决触发受影响主体重新评估离散行动，保留偏好分歧；分主体核算真实行动损失 `L_action`，分项报告治理与协同成本（`μ·C`），并保留旧 CBR 信号级损失对照列；FR-05 无定量工具上限封顶置信度。
+- **PRD v3.5 核心能力落地（`FR-01`–`FR-14`）**：涵盖 PIT 时点防未来查询、缺失数据显式报错不插值（`E_DATA_MISSING`）、确定性置信度封顶（`FR-05`）、三方协同推演（R0–R5）、以及消融对照与 5 场历史危机回测。
+- **三方协同统一口径**：`regulator`（监管方：`In / Watch / Out`）、`institution`（机构方，兼容别名 `financing`：`Discount / Hedge / Equilibrium`）、`investor`（投资者：`Buy / Hold / Sell`）+ `crossValidator`（交叉核对）。
+- **FR-11 行动映射损失**：R4 事实/方向核定触发受影响方重新评估离散行动，保留各自立场偏好；分方核算行动损失 `L_action`、未决分歧惩罚与协同成本（`μ·C`），并在消融主表保留传统 CBR 信号级损失对照列。
 
-## 3. 前端设计与交互（Vercel × Linear × Codex）
-- **技术栈**：React 19 + TypeScript + Vite + Tailwind CSS v4（原生 OKLCH 中性灰阶，明暗双套 WCAG 2.2 AA）+ shadcn/ui (Radix) + Apache ECharts + TanStack Router / Query / Table + Zustand + `cmdk` + `motion/react`。
-- **严格 A2UI + 确定性工作台**：共用唯一白名单组件目录 `packages/a2ui-catalog`；`packages/a2ui-react` 严格校验 `createSurface/updateComponents/updateDataModel` 与 `userAction` 门卫路由。
-- **四空间 + 底部设置**：`研判`（默认 Codex 三栏：左会话+档案 / 中五步协同链+A2UI+拖拽对话 / 右固定 R5 决策与证据抽屉）、`态势`、`资料库`、`论文实验`、`设置`。
-- **开局仪式与游戏级引导**：极简单密钥仪式 → 5 大真实历史危机档案（2024 日元套息逆转、2022 美联储加息、2020 疫情冲击、2019 汇率破 7、2018 贸易摩擦）→ 5 步交互式聚光灯新手引导。
+## 3. 前端设计与交互（GitHub Light 开放式面板 × Geist 外壳）
+- **技术栈**：React 19 + TypeScript + Vite + Tailwind CSS v4 + `@cbr-maw/design-system` & `apps/web/src/components/ui`（shadcn/ui + Radix）+ Apache ECharts + TanStack Router / Query / Table / Virtual + Zustand + `cmdk` + GSAP / `motion`。
+- **视觉与排版基线**：主分析空间（`态势`、`研判`、`研究`）采用纯白（`#ffffff`）画布、GitHub Primer Light 色彩令牌与开放式无卡片墙布局；字体统一遵循 `:root` `--ds-font-sans`（`Roboto` + 中文系统字体栈）、`--ds-font-display`（`Byte Sans`）及等宽 `Geist Mono Variable`。详见 [frontend-design-system.md](frontend-design-system.md)。
+- **严格 A2UI + 确定性工作台**：共用白名单组件目录 `packages/a2ui-catalog`；`packages/a2ui-react` 严格校验 `createSurface / updateComponents / updateDataModel` 与 `userAction` 门卫路由，越权或未登记组件不渲染。
+- **七个工作空间 + 全局 AI 侧舱**：
+  - 顶部固定入口：`AI 工作台`（会话、记忆沉淀与页面感知建议）。
+  - 分析组：`态势`（CFSI 压力走势、六大市场变化排行与雷达、风险传导与历史记录）、`研判`（开放式纵向工作流：顶部结论摘要 Hero → R0–R5 协同泳道/流水板 → 追问与 A2UI 对话 → 三方观点与证据气泡 → 分歧处理 → 置信度与 R5 质量检查 → 人工复核与备注，点击证据标签右侧滑出 `EvidenceDrawer`）、`研究`（三方案消融对比与 5 场历史危机 `+5/+10/+20天` 回测）。
+  - 知识组：`资料库`（35 源台账健康探测、上传入库与知识检索）。
+  - 系统组：`诊断`（运行时与连通性检查）、`设置`（密钥、模型路由与采集配置）。
+  - 辅助能力：可收合右侧 `AiDock` 侧舱与 `Ctrl/⌘ K` 全局命令面板。
+- **开局与引导**：极简密钥配置 → 5 大真实历史危机档案（2024 日元套息逆转、2022 美联储加息、2020 疫情冲击、2019 汇率破 7、2018 贸易摩擦）→ 6 步交互式聚光灯新手引导（`TutorialSpotlight`）。

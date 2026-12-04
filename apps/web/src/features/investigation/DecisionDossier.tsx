@@ -1,84 +1,90 @@
 import type { DecisionCard, EvidenceItem } from '@cbr-maw/contracts';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  Field,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  RiskBadge,
-  riskMeta,
-  Spinner,
-  Tooltip,
-} from '@cbr-maw/design-system';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  Download,
-  FileText,
-  FlaskConical,
-  ShieldAlert,
-  XCircle,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Download, FlaskConical, XCircle } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
+import { Progress } from '../../components/ui/progress';
+import { Separator } from '../../components/ui/separator';
+import { Textarea } from '../../components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
 import { type Annotation, briefUrl, caseFileUrl } from '../../lib/api';
-
-const FACTOR_LABEL: Record<string, string> = {
-  evidenceCoverage: '证据覆盖',
-  semanticPass: '语义核验',
-  conflictClear: '冲突清晰',
-  subjectAgreement: '主体一致',
-  dataCoverage: '数据覆盖',
-  judgeAvailable: '语义裁判',
-};
-
-const CONFLICT_KIND: Record<string, string> = {
-  fact: '事实分歧',
-  directional: '方向分歧',
-  preference: '偏好分歧',
-  modality_conflict: '模态冲突',
-};
-
-const RESOLVED_BY: Record<string, string> = {
-  tool_recompute: '工具重算',
-  evidence_grade: '证据分级',
-  hitl: '人工裁决',
-  preserved_preference: '保留偏好',
-  unresolved: '未解决',
-};
-
-const ROLE_LABEL: Record<string, string> = {
-  regulator: '监管',
-  institution: '机构',
-  investor: '投资者',
-  financing: '融资方',
-  single: '单智能体',
-  crossValidator: '交叉核验',
-};
-
-const ROLE_INK: Record<string, string> = {
-  regulator: 'var(--role-regulator-ink)',
-  institution: 'var(--role-institution-ink)',
-  investor: 'var(--role-investor-ink)',
-};
-
-const VERDICT_META: Record<string, { label: string; tone: 'ok' | 'danger' | 'warn' }> = {
-  confirmed: { label: '确认', tone: 'ok' },
-  refuted: { label: '反驳', tone: 'danger' },
-  uncertain: { label: '存疑', tone: 'warn' },
-};
+import {
+  CONFLICT_KIND,
+  FACTOR_LABEL,
+  getRiskMeta,
+  RESOLVED_BY,
+  ROLE_META,
+  VERDICT_META,
+} from './investigationUtils';
 
 function shortId(id: string): string {
   return id.length > 14 ? `${id.slice(0, 12)}…` : id;
 }
 
-const scrollTo = (id: string) => {
-  document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-};
+function buildVerificationChecks(card: DecisionCard) {
+  return [
+    {
+      key: 'citation',
+      ok: card.verification.citation_ok,
+      label: '证据引用完整',
+      detail: card.verification.citation_ok ? '所有数据观点都附带了对应证据' : '部分数据观点缺少证据引用',
+    },
+    {
+      key: 'pit',
+      ok: card.verification.pit_leakage_count === 0,
+      label: '严格遵守时点限制',
+      detail:
+        card.verification.pit_leakage_count === 0
+          ? '所有参考数据均不晚于当前分析日期'
+          : `发现 ${card.verification.pit_leakage_count} 条晚于当前日期的数据`,
+    },
+    {
+      key: 'numeric',
+      ok: card.verification.numeric_consistency_ok,
+      label: '数据前后一致',
+      detail: card.verification.numeric_consistency_ok
+        ? '结论中的数字与工具计算结果一致'
+        : '结论中的数字与工具计算结果有出入',
+    },
+    {
+      key: 'permission',
+      ok: card.verification.permission_violations === 0,
+      label: '访问权限合规',
+      detail:
+        card.verification.permission_violations === 0
+          ? '三方均只在各自授权范围内读取数据'
+          : `拦截到 ${card.verification.permission_violations} 次越权访问`,
+    },
+    {
+      key: 'conflicts',
+      ok: card.verification.unresolved_conflicts === 0,
+      label: '分歧已理清',
+      detail:
+        card.verification.unresolved_conflicts === 0
+          ? '各方分歧均已处理或明确保留立场'
+          : `还有 ${card.verification.unresolved_conflicts} 处分歧待人工确认`,
+    },
+    {
+      key: 'budget',
+      ok: !card.verification.budget_truncated,
+      label: '分析过程完整',
+      detail: card.verification.budget_truncated
+        ? '因达到调用上限提前结束，结论可能不完整'
+        : '分析步骤与工具调用均顺利完成',
+    },
+  ];
+}
+
+function hitlLabel(status: DecisionCard['hitl_status']): string {
+  if (status === 'pending') return '待人工复核';
+  if (status === 'approved') return '已确认通过';
+  if (status === 'overridden') return '已人工调整';
+  if (status === 'rejected') return '已否决';
+  return '无需复核';
+}
 
 const EvidenceChip: React.FC<{
   id: string;
@@ -87,100 +93,234 @@ const EvidenceChip: React.FC<{
 }> = ({ id, evidence, onInspect }) => {
   const item = evidence.find((e) => e.evidence_id === id);
   if (!item) {
-    return <span className="font-mono-code text-meta text-[var(--text-tertiary)]">[{shortId(id)}]</span>;
+    return (
+      <span className="inline-flex h-5 items-center font-mono text-[11px] text-[var(--ds-color-text-muted)]">
+        [{shortId(id)}]
+      </span>
+    );
   }
   return (
     <Popover>
-      <Tooltip
-        side="top"
-        content={
-          <div className="space-y-0.5">
-            <div className="font-medium">{item.title ?? item.tool ?? item.evidence_id}</div>
-            <div className="text-meta text-[var(--text-tertiary)]">
-              {item.tool ?? item.kind}
-              {typeof item.value === 'number' ? ` · ${item.value}${item.unit ?? ''}` : ''}
-            </div>
-            <div className="text-meta text-[var(--text-tertiary)]">点击展开就地摘要</div>
-          </div>
-        }
-      >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label={`展开证据 ${item.evidence_id}`}
-            className="rounded-sm font-mono-code text-meta text-[var(--info-ink)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-          >
-            [{shortId(item.evidence_id)}]
-          </button>
-        </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`展开证据 ${item.evidence_id}`}
+              className="inline-flex h-5 cursor-pointer items-center rounded-[6px] bg-[var(--ds-color-accent-subtle)] px-1.5 font-mono text-[11px] font-medium text-[var(--ds-color-accent)] transition-colors hover:bg-[var(--ds-color-accent)] hover:text-white"
+            >
+              [{shortId(item.evidence_id)}]
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent className="light-web-theme" data-accessibility="enhanced" side="top">
+          {item.title ?? item.tool ?? item.evidence_id} · 点击查看来源摘要
+        </TooltipContent>
       </Tooltip>
-      <PopoverContent side="top" align="start">
-        <div className="line-clamp-2 text-dense font-medium text-pretty text-[var(--text-primary)]">
+      <PopoverContent
+        side="top"
+        align="start"
+        className="light-web-theme w-[280px]"
+        data-accessibility="enhanced"
+      >
+        <div className="line-clamp-2 text-[13px] font-semibold text-[var(--ds-color-heading)]">
           {item.title ?? item.tool ?? item.evidence_id}
         </div>
-        <dl className="mt-1.5 space-y-0.5 border-t border-[var(--border-subtle)] pt-1.5 text-meta">
+        <dl className="mt-2 space-y-1 border-t border-[var(--ds-color-border-subtle)] pt-2 text-[12px]">
           <div className="flex justify-between gap-2">
-            <dt className="text-[var(--text-tertiary)]">工具</dt>
-            <dd className="font-mono-code text-[var(--text-secondary)]">{item.tool ?? item.kind}</dd>
+            <dt className="text-[var(--ds-color-text-muted)]">来源工具</dt>
+            <dd className="font-mono text-[var(--ds-color-text-secondary)]">{item.tool ?? item.kind}</dd>
           </div>
           {typeof item.value === 'number' ? (
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--text-tertiary)]">数值</dt>
-              <dd className="font-mono-code tabular-nums text-[var(--text-primary)]">
+              <dt className="text-[var(--ds-color-text-muted)]">数值</dt>
+              <dd className="font-mono font-semibold text-[var(--ds-color-heading)] tabular-nums">
                 {item.value}
                 {item.unit ?? ''}
               </dd>
             </div>
           ) : null}
           <div className="flex justify-between gap-2">
-            <dt className="text-[var(--text-tertiary)]">时点</dt>
-            <dd className="font-mono-code text-[var(--text-secondary)]">{item.as_of.slice(0, 10)}</dd>
+            <dt className="text-[var(--ds-color-text-muted)]">数据日期</dt>
+            <dd className="font-mono text-[var(--ds-color-text-secondary)]">{item.as_of.slice(0, 10)}</dd>
           </div>
         </dl>
-        <Button variant="secondary" size="sm" className="mt-2 w-full" onClick={() => onInspect(item)}>
-          打开来源与凭据
+        <Button size="sm" className="mt-2.5 h-7 w-full" onClick={() => onInspect(item)}>
+          查看完整来源与凭据
         </Button>
       </PopoverContent>
     </Popover>
   );
 };
 
-const Disclosure: React.FC<{
-  title: string;
-  meta?: React.ReactNode;
-  defaultOpen?: boolean;
-  id?: string;
-  children: React.ReactNode;
-}> = ({ title, meta, defaultOpen = false, id, children }) => (
-  <details
-    id={id}
-    open={defaultOpen}
-    className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-base)]"
-  >
-    <summary className="flex cursor-default list-none items-center justify-between gap-2 px-2.5 py-2 [&::-webkit-details-marker]:hidden">
-      <span className="flex items-center gap-1.5 text-dense font-medium text-[var(--text-primary)]">
-        <ChevronDown
-          className="size-3.5 shrink-0 text-[var(--text-tertiary)] transition-transform group-open:rotate-180"
-          strokeWidth={1.8}
-        />
-        {title}
-      </span>
-      {meta ? <span className="shrink-0 text-meta text-[var(--text-tertiary)]">{meta}</span> : null}
-    </summary>
-    <div className="border-t border-[var(--border-subtle)] px-2.5 py-2">{children}</div>
-  </details>
-);
+export const DecisionHero: React.FC<{
+  card: DecisionCard | null;
+  onJumpSection: (id: string) => void;
+  onOpenResearch: () => void;
+}> = ({ card, onJumpSection, onOpenResearch }) => {
+  if (!card) {
+    return null;
+  }
 
-const SectionTitle: React.FC<{ title: string; meta?: React.ReactNode; id?: string }> = ({
-  title,
-  meta,
-  id,
-}) => (
-  <div id={id} className="flex scroll-mt-2 items-center justify-between gap-2 px-0.5">
-    <h3 className="text-dense font-semibold text-[var(--text-primary)]">{title}</h3>
-    {meta ? <span className="text-meta text-[var(--text-tertiary)]">{meta}</span> : null}
-  </div>
-);
+  const riskMeta = getRiskMeta(card.risk_level);
+  const failedCount = buildVerificationChecks(card).filter((c) => !c.ok).length;
+
+  return (
+    <section
+      aria-label="研判结论摘要"
+      className="space-y-4 border-b border-[var(--ds-color-border-subtle)] pb-5"
+    >
+      {/* 顶部定级、状态与唯一导出栏 */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={riskMeta.badgeVariant} className="h-[24px] px-2.5">
+            {riskMeta.short}
+          </Badge>
+          <span className="text-[12px] font-medium text-[var(--ds-color-text-secondary)]">
+            {riskMeta.label}
+          </span>
+          <Separator orientation="vertical" className="mx-0.5 h-3.5" />
+          <Badge variant="secondary" className="h-6 font-mono text-[11px] tabular-nums">
+            CFSI {card.cfsi_value?.toFixed(1) ?? '—'}
+          </Badge>
+          <Badge
+            variant={
+              card.hitl_status === 'pending'
+                ? 'orange'
+                : card.hitl_status === 'rejected'
+                  ? 'destructive'
+                  : card.hitl_status === 'approved' || card.hitl_status === 'overridden'
+                    ? 'green'
+                    : 'secondary'
+            }
+            className="h-6 px-2.5 text-[11px]"
+          >
+            {hitlLabel(card.hitl_status)}
+          </Badge>
+          <span className="font-mono text-[11px] text-[var(--ds-color-text-muted)]">
+            #{card.run_id.slice(-8)} · {card.as_of.slice(0, 10)}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(['md', 'json', 'jsonl'] as const).map((fmt) => (
+            <Button
+              key={fmt}
+              asChild
+              variant="outline"
+              size="xs"
+              className="h-7 min-w-[46px] font-mono uppercase"
+            >
+              <a href={briefUrl(card.run_id, fmt)} download={`${card.run_id}.${fmt}`}>
+                <Download className="size-3" />
+                {fmt}
+              </a>
+            </Button>
+          ))}
+          <Button asChild variant="secondary" size="xs" className="h-7 px-2.5 font-mono">
+            <a href={caseFileUrl(card.run_id)} download={`${card.run_id}.case.json`}>
+              案卷
+            </a>
+          </Button>
+          <Button variant="ghost" size="xs" className="h-7 px-2.5" onClick={onOpenResearch}>
+            <FlaskConical className="size-3.5" />
+            去实验对比
+          </Button>
+        </div>
+      </div>
+
+      {/* 主结论 + 无框 4 列置信度/未来概率带 */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_392px]">
+        <div className="min-w-0 space-y-2.5">
+          <p className="max-w-[70ch] text-balance font-[family-name:var(--ds-font-ui)] text-[18px] leading-[27px] font-semibold text-[var(--ds-color-heading)]">
+            {card.headline}
+          </p>
+
+          <nav
+            aria-label="研判案卷分区定位"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]"
+          >
+            {[
+              ['investigation-process', '推演过程'],
+              ['investigation-chat', '追问对话'],
+              ['dossier-roles', `三方观点 (${card.role_cards.length})`],
+              ...(card.conflicts.length > 0
+                ? [['dossier-conflicts', `分歧处理 (${card.conflicts.length})`]]
+                : []),
+              [
+                'dossier-verification',
+                `质量核验 (${failedCount === 0 ? '全通过' : `${failedCount} 项异常`})`,
+              ],
+            ].map(([target, label]) => (
+              <button
+                key={target}
+                type="button"
+                onClick={() => onJumpSection(target)}
+                className="cursor-pointer font-medium text-[var(--ds-color-text-muted)] transition-colors hover:text-[var(--ds-color-accent)] hover:underline"
+              >
+                {label}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => onJumpSection('dossier-hitl')}
+              className={`inline-flex cursor-pointer items-center gap-0.5 font-medium transition-colors hover:underline ${
+                card.hitl_status === 'pending'
+                  ? 'text-[var(--ds-color-badge-orange)]'
+                  : 'text-[var(--ds-color-accent)]'
+              }`}
+            >
+              {card.hitl_status === 'pending' ? '立即人工复核' : '复核与备注'}
+              <ChevronRight className="size-3.5" />
+            </button>
+          </nav>
+        </div>
+
+        {/* 右侧 4 项指标细线分隔条 */}
+        <dl className="grid grid-cols-2 divide-x divide-y divide-[var(--ds-color-border-subtle)] rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] sm:grid-cols-4 sm:divide-y-0">
+          {(
+            [
+              ['综合置信度', `${(card.confidence * 100).toFixed(0)}%`, true],
+              [
+                '5日高风险',
+                typeof card.horizon_probs.h5 === 'number'
+                  ? `${(card.horizon_probs.h5 * 100).toFixed(1)}%`
+                  : '—',
+                false,
+              ],
+              [
+                '10日高风险',
+                typeof card.horizon_probs.h10 === 'number'
+                  ? `${(card.horizon_probs.h10 * 100).toFixed(1)}%`
+                  : '—',
+                false,
+              ],
+              [
+                '20日高风险',
+                typeof card.horizon_probs.h20 === 'number'
+                  ? `${(card.horizon_probs.h20 * 100).toFixed(1)}%`
+                  : '—',
+                false,
+              ],
+            ] as const
+          ).map(([label, value, highlight]) => (
+            <div key={label} className="px-3 py-2.5">
+              <dt className="text-[11px] text-[var(--ds-color-text-muted)]">{label}</dt>
+              <dd
+                className={`mt-0.5 font-[family-name:var(--ds-font-display)] text-[18px] leading-6 font-bold tabular-nums ${
+                  highlight ? 'text-[var(--ds-color-accent)]' : 'text-[var(--ds-color-heading)]'
+                }`}
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+};
 
 export const DecisionDossier: React.FC<{
   card: DecisionCard | null;
@@ -196,7 +336,6 @@ export const DecisionDossier: React.FC<{
   onRerun: () => void;
   onGoLibrary: () => void;
   onGoSettings: () => void;
-  onOpenResearch: () => void;
 }> = ({
   card,
   annotations,
@@ -211,246 +350,82 @@ export const DecisionDossier: React.FC<{
   onRerun,
   onGoLibrary,
   onGoSettings,
-  onOpenResearch,
 }) => {
   const [annText, setAnnText] = useState('');
 
   if (!card) {
-    return (
-      <aside className="flex h-full min-h-0 flex-col overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--surface-base)] p-3">
-        <EmptyState
-          icon={<ShieldAlert className="size-6" strokeWidth={1.5} />}
-          title="尚无决策档案"
-          description="运行协同研判后，这里会呈现风险定级、三主体行动、冲突仲裁、置信度分解与核验清单。"
-          action={
-            <Button variant="primary" size="sm" onClick={onRerun}>
-              开始协同研判
-            </Button>
-          }
-        />
-      </aside>
-    );
-  }
-
-  const pending: Array<{
-    key: string;
-    label: string;
-    tone: 'warn' | 'danger';
-    action: string;
-    onClick: () => void;
-  }> = [];
-  if (card.hitl_status === 'pending') {
-    pending.push({
-      key: 'hitl',
-      label: '人工裁决待办',
-      tone: 'warn',
-      action: '去裁决',
-      onClick: () => scrollTo('dossier-hitl'),
-    });
-  }
-  if (card.verification.unresolved_conflicts > 0) {
-    pending.push({
-      key: 'conflicts',
-      label: `${card.verification.unresolved_conflicts} 项冲突未解决`,
-      tone: 'warn',
-      action: '查看冲突',
-      onClick: () => scrollTo('dossier-conflicts'),
-    });
-  }
-  if (!card.verification.passed) {
-    pending.push({
-      key: 'verification',
-      label: '核验未通过',
-      tone: 'danger',
-      action: '看核验',
-      onClick: () => scrollTo('dossier-verification'),
-    });
-  }
-  if (card.coverage && card.coverage.tier !== 'official') {
-    pending.push({
-      key: 'coverage',
-      label: `${card.coverage.dims_covered}/${card.coverage.dims_total} 维覆盖`,
-      tone: 'warn',
-      action: '补数据',
-      onClick: onGoLibrary,
-    });
+    return null;
   }
 
   const factors = card.confidence_breakdown?.factors;
   const weights = card.confidence_breakdown?.weights;
-  const checks = [
-    {
-      key: 'citation',
-      ok: card.verification.citation_ok,
-      label: '证据引用完整',
-      detail: card.verification.citation_ok ? '所有数值主张已绑定证据' : '存在未绑定证据的数值主张',
-    },
-    {
-      key: 'pit',
-      ok: card.verification.pit_leakage_count === 0,
-      label: '无未来数据泄漏',
-      detail:
-        card.verification.pit_leakage_count === 0
-          ? '全部观测均早于或等于分析时点'
-          : `${card.verification.pit_leakage_count} 条观测晚于时点`,
-    },
-    {
-      key: 'numeric',
-      ok: card.verification.numeric_consistency_ok,
-      label: '数值口径一致',
-      detail: card.verification.numeric_consistency_ok
-        ? '工具重算与结论数值一致'
-        : '结论数值与工具重算不一致',
-    },
-    {
-      key: 'permission',
-      ok: card.verification.permission_violations === 0,
-      label: '无越权访问',
-      detail:
-        card.verification.permission_violations === 0
-          ? '三主体均在授权数据域内取证'
-          : `${card.verification.permission_violations} 次越权尝试被拦截`,
-    },
-    {
-      key: 'conflicts',
-      ok: card.verification.unresolved_conflicts === 0,
-      label: '无未决冲突',
-      detail:
-        card.verification.unresolved_conflicts === 0
-          ? '跨主体分歧均已处置或保留偏好'
-          : `${card.verification.unresolved_conflicts} 项冲突仍需裁决`,
-    },
-    {
-      key: 'budget',
-      ok: !card.verification.budget_truncated,
-      label: '预算未截断',
-      detail: card.verification.budget_truncated
-        ? '本次运行触发预算截断，结论可能不完整'
-        : '上下文与工具调用均在预算内',
-    },
-  ];
+  const checks = buildVerificationChecks(card);
   const failedChecks = checks.filter((c) => !c.ok);
+  const pendingHitl = card.hitl_status === 'pending';
 
   return (
-    <aside className="flex h-full min-h-0 flex-col overflow-hidden border-l border-[var(--border-subtle)] bg-[var(--surface-base)]">
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <div className="space-y-2.5">
-          <header className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-base)] p-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <RiskBadge level={card.risk_level} />
-              <div className="flex items-center gap-1.5">
-                <Badge
-                  tone={
-                    card.hitl_status === 'pending'
-                      ? 'warn'
-                      : card.hitl_status === 'rejected'
-                        ? 'danger'
-                        : 'neutral'
-                  }
-                  pill={false}
-                >
-                  {card.hitl_status === 'pending'
-                    ? '待裁决'
-                    : card.hitl_status === 'approved'
-                      ? '已批准'
-                      : card.hitl_status === 'overridden'
-                        ? '已覆盖'
-                        : card.hitl_status === 'rejected'
-                          ? '已驳回'
-                          : '无需裁决'}
-                </Badge>
-                <Tooltip content="置信度由六因子加权得出，可展开查看分解" side="left">
-                  <button
-                    type="button"
-                    onClick={() => scrollTo('dossier-confidence')}
-                    className="font-mono-code text-dense text-[var(--text-secondary)] underline-offset-2 hover:text-[var(--text-primary)] hover:underline"
-                  >
-                    置信度 {card.confidence.toFixed(2)}
-                  </button>
-                </Tooltip>
-              </div>
-            </div>
-            <p className="mt-1.5 text-dense font-medium leading-snug text-pretty text-[var(--text-primary)]">
-              {card.headline}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-[var(--text-tertiary)]">
-              <span className="font-mono-code">CFSI {card.cfsi_value?.toFixed(1) ?? '—'}</span>
-              <span className="font-mono-code">提前期 {card.lead_time_days} 日</span>
-              <span className="font-mono-code">as_of {card.as_of.slice(0, 10)}</span>
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  ['5 日', card.horizon_probs.h5],
-                  ['10 日', card.horizon_probs.h10],
-                  ['20 日', card.horizon_probs.h20],
-                ] as const
-              ).map(([label, v]) => (
-                <div key={label} className="rounded-md bg-[var(--surface-inset)] px-2 py-1.5">
-                  <div className="text-meta text-[var(--text-tertiary)]">{label}高压概率</div>
-                  <div className="mt-0.5 text-dense font-semibold tabular-nums text-[var(--text-primary)]">
-                    {typeof v === 'number' ? `${(v * 100).toFixed(1)}%` : '—'}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </header>
+    <div className="space-y-6">
+      {/* Band 1: 三主体独立结论与证据锚点 (开放 3 列左色标带，无厚卡片墙) */}
+      <section
+        id="dossier-roles"
+        aria-label="三主体结论与证据"
+        className="scroll-mt-[72px] space-y-3 border-b border-[var(--ds-color-border-subtle)] pb-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] leading-6 font-semibold text-[var(--ds-color-heading)]">
+              各方观点与依据
+            </h2>
+            <Badge variant="secondary" className="h-5 px-2 text-[11px]">
+              {card.role_cards.length} 方
+            </Badge>
+          </div>
+          <span className="text-[12px] text-[var(--ds-color-text-muted)]">
+            点击蓝色证据编号，即可查看数据来源与核验详情
+          </span>
+        </div>
 
-          {pending.length > 0 ? (
-            <section className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-tint)] p-2.5">
-              <div className="flex items-center gap-1.5 text-dense font-medium text-[var(--warn-ink)]">
-                <AlertTriangle className="size-3.5" strokeWidth={1.7} />
-                待处理 {pending.length}
-              </div>
-              <ul className="mt-1.5 space-y-1">
-                {pending.map((item) => (
-                  <li key={item.key} className="flex items-center justify-between gap-2">
-                    <span className="text-dense text-[var(--text-secondary)]">{item.label}</span>
-                    <Button variant="secondary" size="sm" onClick={item.onClick}>
-                      {item.action}
-                      <ArrowRight className="size-3" strokeWidth={1.6} />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : (
-            <div className="flex items-center gap-1.5 rounded-lg border border-[var(--ok-border)] bg-[var(--ok-tint)] px-2.5 py-2 text-dense text-[var(--ok-ink)]">
-              <CheckCircle2 className="size-3.5" strokeWidth={1.7} />
-              本次结论无待处理项
-            </div>
-          )}
-
-          <section className="space-y-1.5">
-            <SectionTitle title="三主体结论" meta={`${card.role_cards.length} 个主体`} />
-            {card.role_cards.map((rc) => (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {card.role_cards.map((rc) => {
+            const rMeta = ROLE_META[rc.role];
+            return (
               <div
                 key={rc.role}
-                className="rounded-lg border border-[var(--border-subtle)] border-l-2 bg-[var(--surface-base)] p-2.5"
-                style={{ borderLeftColor: ROLE_INK[rc.role] ?? 'var(--border-default)' }}
+                className="flex min-w-0 flex-col justify-between border-l-[3px] pl-4"
+                style={{ borderLeftColor: rMeta?.color ?? '#0969da' }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-dense font-semibold text-[var(--text-primary)]">
-                    {rc.display_name}
-                  </span>
-                  <Badge tone="accent" pill={false} className="font-mono-code">
-                    {rc.action_label_zh} · {rc.recommended_action}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-dense leading-relaxed text-pretty text-[var(--text-secondary)]">
-                  {rc.action_rationale}
-                </p>
-                {rc.action_revised ? (
-                  <div className="mt-1 rounded bg-[var(--surface-inset)] px-1.5 py-1 text-meta text-[var(--text-tertiary)]">
-                    行动修正 {rc.action_revised.from} → {rc.action_revised.to}：{rc.action_revised.reason}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
+                      {rc.display_name}
+                    </span>
+                    <Badge
+                      variant={rMeta?.badgeVariant ?? 'default'}
+                      className="h-6 px-2.5 font-mono text-[11px]"
+                    >
+                      {rc.action_label_zh} · {rc.recommended_action}
+                    </Badge>
                   </div>
-                ) : null}
+
+                  <p className="mt-2 text-[13px] leading-[20px] text-[var(--ds-color-text-secondary)]">
+                    {rc.action_rationale}
+                  </p>
+
+                  {rc.action_revised ? (
+                    <div className="mt-2.5 rounded-[var(--ds-radius-button)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-2.5 py-1.5 text-[11px] text-[var(--ds-color-text-muted)]">
+                      建议调整 {rc.action_revised.from} → {rc.action_revised.to}：{rc.action_revised.reason}
+                    </div>
+                  ) : null}
+                </div>
+
                 {rc.claims.length > 0 ? (
-                  <ul className="mt-1.5 space-y-1 border-t border-[var(--border-subtle)] pt-1.5">
+                  <ul className="mt-3.5 space-y-2 border-t border-[var(--ds-color-border-subtle)] pt-3">
                     {rc.claims.slice(0, 4).map((cl) => (
-                      <li key={cl.claim_id} className="flex items-start justify-between gap-2 text-dense">
-                        <span className="text-pretty text-[var(--text-secondary)]">{cl.text}</span>
-                        <span className="shrink-0">
+                      <li key={cl.claim_id} className="flex items-start justify-between gap-2 text-[12px]">
+                        <span className="leading-[18px] text-[var(--ds-color-text-secondary)]">
+                          {cl.text}
+                        </span>
+                        <span className="flex shrink-0 flex-wrap gap-1">
                           {cl.evidence_ids.slice(0, 2).map((id) => (
                             <EvidenceChip
                               key={id}
@@ -465,403 +440,377 @@ export const DecisionDossier: React.FC<{
                   </ul>
                 ) : null}
               </div>
-            ))}
-          </section>
+            );
+          })}
+        </div>
+      </section>
 
-          {card.conflicts.length > 0 ? (
-            <section className="space-y-1.5">
-              <SectionTitle
-                id="dossier-conflicts"
-                title="跨主体分歧"
-                meta={`${card.conflicts.filter((c) => c.resolved).length}/${card.conflicts.length} 已处置`}
-              />
-              {card.conflicts.map((c) => (
-                <div
-                  key={c.conflict_id}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-base)] p-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <Badge tone={c.resolved ? 'ok' : 'warn'} pill={false}>
+      {/* Band 2: 跨主体分歧 (全站唯一分歧展示区) */}
+      {card.conflicts.length > 0 ? (
+        <section
+          id="dossier-conflicts"
+          aria-label="跨主体分歧"
+          className="scroll-mt-[72px] space-y-3 border-b border-[var(--ds-color-border-subtle)] pb-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] leading-6 font-semibold text-[var(--ds-color-heading)]">
+              各方分歧与处理结果
+            </h2>
+            <span className="text-[12px] text-[var(--ds-color-text-muted)]">
+              {card.conflicts.filter((c) => c.resolved).length}/{card.conflicts.length} 已处理
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {card.conflicts.map((c) => (
+              <div
+                key={c.conflict_id}
+                className="flex flex-col justify-between rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] p-3.5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant={c.resolved ? 'green' : 'orange'} className="h-5 px-2 text-[11px]">
                       {CONFLICT_KIND[c.kind] ?? c.kind}
                     </Badge>
-                    <span className="text-meta text-[var(--text-tertiary)]">
-                      {c.roles_involved.map((r) => ROLE_LABEL[r] ?? r).join(' ↔ ')}
+                    <span className="text-[12px] text-[var(--ds-color-text-muted)]">
+                      {c.roles_involved.map((r) => ROLE_META[r]?.label ?? r).join(' ↔ ')}
                     </span>
                   </div>
-                  <div className="mt-1 text-dense font-medium text-[var(--text-primary)]">{c.topic}</div>
-                  <dl className="mt-1 space-y-0.5">
+                  <div className="mt-2 text-[14px] font-medium text-[var(--ds-color-heading)]">{c.topic}</div>
+                  <dl className="mt-2 space-y-1.5 text-[12px]">
                     {Object.entries(c.positions).map(([role, position]) => (
-                      <div key={role} className="flex gap-1.5 text-meta">
-                        <dt className="w-10 shrink-0 text-[var(--text-tertiary)]">
-                          {ROLE_LABEL[role] ?? role}
+                      <div key={role} className="flex gap-2">
+                        <dt className="w-12 shrink-0 font-medium text-[var(--ds-color-text-muted)]">
+                          {ROLE_META[role]?.label ?? role}
                         </dt>
-                        <dd className="text-pretty text-[var(--text-secondary)]">{position}</dd>
+                        <dd className="leading-[18px] text-[var(--ds-color-text-secondary)]">{position}</dd>
                       </div>
                     ))}
                   </dl>
-                  <div className="mt-1.5 flex items-start gap-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-meta text-[var(--text-tertiary)]">
-                    {c.resolved ? (
-                      <CheckCircle2
-                        className="mt-px size-3 shrink-0 text-[var(--ok-ink)]"
-                        strokeWidth={1.7}
-                      />
-                    ) : (
-                      <AlertTriangle
-                        className="mt-px size-3 shrink-0 text-[var(--warn-ink)]"
-                        strokeWidth={1.7}
-                      />
-                    )}
-                    <span>
-                      {RESOLVED_BY[c.resolved_by] ?? c.resolved_by}
-                      {c.resolution_note ? ` · ${c.resolution_note}` : ''}
-                    </span>
-                  </div>
                 </div>
-              ))}
-            </section>
-          ) : null}
 
-          <Disclosure
-            id="dossier-confidence"
-            title="置信度分解"
-            defaultOpen
-            meta={card.confidence.toFixed(2)}
-          >
+                <div className="mt-3 flex items-center gap-1.5 border-t border-[var(--ds-color-border-subtle)] pt-2.5 text-[12px] text-[var(--ds-color-text-muted)]">
+                  {c.resolved ? (
+                    <CheckCircle2 className="size-3.5 shrink-0 text-[var(--ds-color-badge-green)]" />
+                  ) : (
+                    <AlertTriangle className="size-3.5 shrink-0 text-[var(--ds-color-badge-orange)]" />
+                  )}
+                  <span>
+                    {RESOLVED_BY[c.resolved_by] ?? c.resolved_by}
+                    {c.resolution_note ? ` · ${c.resolution_note}` : ''}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Band 3: 置信度 / 损失指标 + R5 六维核验开放双栏 */}
+      <section
+        aria-label="置信度分解与 R5 核验"
+        className="grid grid-cols-1 gap-6 border-b border-[var(--ds-color-border-subtle)] pb-6 lg:grid-cols-12"
+      >
+        {/* 左栏 (5 cols): 置信度分解 + 行动映射损失 */}
+        <div id="dossier-confidence" className="min-w-0 scroll-mt-[72px] space-y-4 lg:col-span-5">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
+                置信度构成
+              </h2>
+              <span className="font-mono text-[13px] font-semibold text-[var(--ds-color-accent)] tabular-nums">
+                {card.confidence.toFixed(2)}
+              </span>
+            </div>
             {!factors || !weights ? (
-              <p className="text-dense text-[var(--text-tertiary)]">本次未返回结构化分解。</p>
+              <p className="text-[12px] text-[var(--ds-color-text-muted)]">本次未提供置信度细分明细。</p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2.5 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] p-3">
                 {Object.entries(factors).map(([key, value]) => {
                   const weight = weights[key as keyof typeof weights] ?? 0;
+                  const indicatorColor =
+                    value >= 0.75
+                      ? 'bg-[var(--ds-color-badge-green)]'
+                      : value >= 0.5
+                        ? 'bg-[var(--ds-color-badge-purple)]'
+                        : 'bg-[var(--ds-color-badge-orange)]';
                   return (
-                    <div key={key}>
-                      <div className="flex items-center justify-between gap-2 text-meta">
-                        <span className="text-[var(--text-secondary)]">{FACTOR_LABEL[key] ?? key}</span>
-                        <span className="font-mono-code tabular-nums text-[var(--text-tertiary)]">
+                    <div key={key} className="min-h-[26px]">
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="text-[var(--ds-color-text-secondary)]">
+                          {FACTOR_LABEL[key] ?? key}
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--ds-color-text-muted)] tabular-nums">
                           {value.toFixed(2)} × {weight.toFixed(2)}
                         </span>
                       </div>
-                      <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-[var(--surface-inset)]">
-                        <div
-                          className={`h-full rounded-full ${
-                            value >= 0.75
-                              ? 'bg-[var(--ok-solid)]'
-                              : value >= 0.5
-                                ? 'bg-[var(--warn-solid)]'
-                                : 'bg-[var(--danger-solid)]'
-                          }`}
-                          style={{ width: `${Math.max(2, value * 100)}%` }}
-                        />
-                      </div>
+                      <Progress
+                        value={value * 100}
+                        className="mt-1 h-1.5"
+                        indicatorClassName={indicatorColor}
+                      />
                     </div>
                   );
                 })}
                 {card.confidence_breakdown?.limiting && card.confidence_breakdown.limiting.length > 0 ? (
-                  <div className="pt-1">
-                    <div className="text-meta text-[var(--text-tertiary)]">限制项</div>
-                    <ul className="mt-1 space-y-0.5">
-                      {card.confidence_breakdown.limiting.map((l, i) => (
-                        <li key={i} className="text-meta leading-relaxed text-[var(--text-secondary)]">
-                          · {l}
-                        </li>
-                      ))}
-                    </ul>
+                  <div className="border-t border-[var(--ds-color-border-subtle)] pt-2 text-[11px] text-[var(--ds-color-text-muted)]">
+                    主要拉低项：{card.confidence_breakdown.limiting.join('；')}
                   </div>
                 ) : null}
               </div>
             )}
-          </Disclosure>
+          </div>
 
-          <Disclosure
-            id="dossier-verification"
-            title="核验清单"
-            defaultOpen={failedChecks.length > 0}
-            meta={failedChecks.length === 0 ? '全部通过' : `${failedChecks.length} 项未通过`}
-          >
-            <ul className="space-y-1.5">
+          <div className="space-y-2.5">
+            <h3 className="text-[14px] font-medium text-[var(--ds-color-heading)]">决策损失评估</h3>
+            <dl className="grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  ['行动判断损失', card.loss.weighted_action_loss],
+                  ['未决分歧代价', card.loss.unresolved_conflict_penalty],
+                  ['协同沟通成本', card.loss.coordination_cost],
+                  ['综合目标损失', card.loss.cost_adjusted_objective],
+                ] as const
+              ).map(([label, value]) => (
+                <div
+                  key={label}
+                  className="rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-2"
+                >
+                  <dt className="text-[11px] text-[var(--ds-color-text-muted)]">{label}</dt>
+                  <dd className="mt-0.5 font-mono text-[15px] font-semibold text-[var(--ds-color-heading)] tabular-nums">
+                    {value.toFixed(3)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+
+        {/* 右栏 (7 cols): R5 六维核验清单 + 语义双轨核验 */}
+        <div id="dossier-verification" className="min-w-0 scroll-mt-[72px] space-y-4 lg:col-span-7">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
+                质量与合规检查 (R5)
+              </h2>
+              <Badge variant={failedChecks.length === 0 ? 'green' : 'orange'} className="h-5 text-[11px]">
+                {failedChecks.length === 0 ? '全部通过' : `${failedChecks.length} 项未通过`}
+              </Badge>
+            </div>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {checks.map((check) => (
-                <li key={check.key} className="flex items-start gap-1.5">
+                <li
+                  key={check.key}
+                  className="flex min-h-[54px] items-start gap-2 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] p-2.5"
+                >
                   {check.ok ? (
-                    <CheckCircle2
-                      className="mt-px size-3.5 shrink-0 text-[var(--ok-ink)]"
-                      strokeWidth={1.7}
-                    />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-color-badge-green)]" />
                   ) : (
-                    <XCircle className="mt-px size-3.5 shrink-0 text-[var(--danger-ink)]" strokeWidth={1.7} />
+                    <XCircle className="mt-0.5 size-4 shrink-0 text-[var(--ds-color-badge-orange)]" />
                   )}
                   <div className="min-w-0">
-                    <div className="text-dense text-[var(--text-primary)]">{check.label}</div>
-                    <div className="text-meta leading-snug text-[var(--text-tertiary)]">{check.detail}</div>
+                    <div className="text-[12px] font-medium text-[var(--ds-color-heading)]">
+                      {check.label}
+                    </div>
+                    <div className="text-[11px] leading-[16px] text-[var(--ds-color-text-muted)]">
+                      {check.detail}
+                    </div>
                   </div>
                 </li>
               ))}
             </ul>
             {failedChecks.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+              <div className="flex flex-wrap gap-2">
                 {failedChecks.some((c) => c.key === 'citation' || c.key === 'numeric' || c.key === 'pit') ? (
                   <Button variant="secondary" size="sm" onClick={onRerun}>
-                    重跑定量核验
-                  </Button>
-                ) : null}
-                {failedChecks.some((c) => c.key === 'conflicts') ? (
-                  <Button variant="secondary" size="sm" onClick={() => scrollTo('dossier-conflicts')}>
-                    处理未决冲突
+                    重新运行核验
                   </Button>
                 ) : null}
                 {failedChecks.some((c) => c.key === 'permission') ? (
                   <Button variant="secondary" size="sm" onClick={onGoSettings}>
-                    检查权限设置
+                    检查访问权限
                   </Button>
                 ) : null}
                 {card.coverage && card.coverage.tier !== 'official' ? (
                   <Button variant="secondary" size="sm" onClick={onGoLibrary}>
-                    补充缺失维度
+                    补充缺失数据
                   </Button>
                 ) : null}
               </div>
             ) : null}
-          </Disclosure>
+          </div>
 
           {card.semantic_checks.length > 0 ? (
-            <Disclosure
-              title="语义核验"
-              meta={`${card.semantic_checks.filter((s) => s.verdict === 'confirmed').length} 确认 / ${card.semantic_checks.filter((s) => s.verdict === 'refuted').length} 反驳`}
+            <details
+              className="group rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] p-3"
+              open={card.semantic_checks.length <= 4}
             >
-              <ul className="space-y-1.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-medium text-[var(--ds-color-heading)]">
+                <span>观点语义核对明细（{card.semantic_checks.length} 条）</span>
+                <span className="text-[11px] font-normal text-[var(--ds-color-text-muted)]">
+                  点击展开或收起
+                </span>
+              </summary>
+              <ul className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2">
                 {card.semantic_checks.slice(0, 8).map((s) => {
                   const meta = VERDICT_META[s.verdict] ?? VERDICT_META.uncertain;
                   return (
-                    <li key={s.claim_id} className="flex items-start gap-1.5 text-dense">
-                      <Badge tone={meta.tone} pill={false} className="mt-px shrink-0">
+                    <li
+                      key={s.claim_id}
+                      className="flex min-h-[48px] items-start gap-2 rounded-[var(--ds-radius-button)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] p-2.5 text-[12px]"
+                    >
+                      <Badge variant={meta.badgeVariant} className="mt-0.5 h-5 shrink-0 px-1.5 text-[10px]">
                         {meta.label}
                       </Badge>
-                      <span className="text-pretty text-[var(--text-secondary)]">
+                      <span className="leading-[18px] text-[var(--ds-color-text-secondary)]">
                         {s.rationale || s.claim_id}
-                        {!s.judge_available ? (
-                          <span className="ml-1 text-meta text-[var(--text-tertiary)]">（规则回退）</span>
-                        ) : null}
                       </span>
                     </li>
                   );
                 })}
               </ul>
-            </Disclosure>
+            </details>
           ) : null}
+        </div>
+      </section>
 
-          <Disclosure title="损失与覆盖" meta={card.coverage ? card.coverage.label : undefined}>
-            <dl className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  ['行动损失 L_action', card.loss.weighted_action_loss],
-                  ['未决冲突惩罚', card.loss.unresolved_conflict_penalty],
-                  ['协同成本 μ·C', card.loss.coordination_cost],
-                  ['成本调整目标', card.loss.cost_adjusted_objective],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="rounded bg-[var(--surface-inset)] px-2 py-1.5">
-                  <div className="text-meta text-[var(--text-tertiary)]">{label}</div>
-                  <div className="mt-0.5 font-mono-code text-dense tabular-nums text-[var(--text-primary)]">
-                    {value.toFixed(3)}
-                  </div>
-                </div>
-              ))}
-            </dl>
-            {card.coverage ? (
-              <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
-                <div className="flex items-center justify-between gap-2 text-dense">
-                  <span className="text-[var(--text-secondary)]">{card.coverage.label}</span>
-                  <Badge
-                    tone={
-                      card.coverage.tier === 'official'
-                        ? 'ok'
-                        : card.coverage.tier === 'reference'
-                          ? 'warn'
-                          : 'danger'
-                    }
-                    pill={false}
-                  >
-                    {card.coverage.alert_eligible ? '可告警' : '不告警'}
-                  </Badge>
-                </div>
-                {card.coverage.gaps.length > 0 ? (
-                  <ul className="mt-1 space-y-0.5">
-                    {card.coverage.gaps.map((g) => (
-                      <li
-                        key={g.dimension}
-                        className="flex items-center justify-between gap-2 text-meta text-[var(--text-tertiary)]"
-                      >
-                        <span>
-                          {g.dimension} · {g.reason}
-                        </span>
-                        <Button variant="ghost" size="sm" onClick={onGoLibrary} className="h-auto px-1 py-0">
-                          {g.action === 'upload' ? '去上传' : '去采集'}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
-            {card.limitations.length > 0 ? (
-              <ul className="mt-2 space-y-0.5 border-t border-[var(--border-subtle)] pt-2">
-                {card.limitations.map((l, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-1 text-meta leading-relaxed text-[var(--text-tertiary)]"
-                  >
-                    <AlertTriangle
-                      className="mt-px size-2.5 shrink-0 text-[var(--warn-ink)]"
-                      strokeWidth={1.8}
-                    />
-                    <span className="text-pretty">{l}</span>
-                  </li>
+      {/* Band 4: 人工裁决 (按需展开表单) 与研判标注 (删除重复导出条，非待裁决态合并为全宽标注区) */}
+      <section
+        id="dossier-hitl"
+        aria-label="裁决与研判标注"
+        className={`scroll-mt-[72px] ${pendingHitl ? 'grid grid-cols-1 gap-6 lg:grid-cols-12' : 'space-y-3'}`}
+      >
+        {pendingHitl ? (
+          <div className="min-w-0 space-y-2.5 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
+                人工复核确认
+              </h2>
+              {card.hitl_reasons.length > 0 ? (
+                <span className="text-[11px] text-[var(--ds-color-text-muted)]">
+                  {card.hitl_reasons.length} 项触发原因
+                </span>
+              ) : null}
+            </div>
+
+            <div className="space-y-2.5 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-badge-orange-border)] bg-[var(--ds-color-badge-orange-bg)] p-3.5">
+              <ul className="space-y-1 text-[12px] text-[var(--ds-color-badge-orange)]">
+                {card.hitl_reasons.map((r) => (
+                  <li key={r}>· {r}</li>
                 ))}
               </ul>
-            ) : null}
-          </Disclosure>
-
-          <section id="dossier-hitl" className="scroll-mt-2">
-            <SectionTitle
-              title="人工裁决"
-              meta={card.hitl_reasons.length > 0 ? `${card.hitl_reasons.length} 条理由` : undefined}
-            />
-            {card.hitl_status === 'pending' ? (
-              <div className="mt-1.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-tint)] p-2.5">
-                <ul className="space-y-0.5">
-                  {card.hitl_reasons.map((r, i) => (
-                    <li key={i} className="text-dense leading-relaxed text-pretty text-[var(--warn-ink)]">
-                      · {r}
-                    </li>
-                  ))}
-                </ul>
-                <Field
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="复核意见（可选，写入审计链）"
-                  aria-label="复核意见"
-                  className="mt-2"
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      ['approved', '批准'],
-                      ['overridden', '覆盖'],
-                      ['rejected', '驳回'],
-                    ] as const
-                  ).map(([status, label]) => (
-                    <Button
-                      key={status}
-                      size="sm"
-                      variant={
-                        status === 'rejected' ? 'danger' : status === 'approved' ? 'primary' : 'secondary'
-                      }
-                      disabled={hitlBusy}
-                      onClick={() => onHitl(status)}
-                    >
-                      {hitlBusy ? <Spinner /> : null}
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-                {hitlMsg ? <p className="mt-1.5 text-meta text-[var(--text-tertiary)]">{hitlMsg}</p> : null}
-              </div>
-            ) : card.hitl_status !== 'none' ? (
-              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-dense text-[var(--text-secondary)]">
-                裁决状态
-                <Badge tone={card.hitl_status === 'rejected' ? 'danger' : 'ok'} pill={false}>
-                  {card.hitl_status}
-                </Badge>
-              </div>
-            ) : (
-              <p className="mt-1 px-0.5 text-dense text-[var(--text-tertiary)]">本次结论未触发人工裁决。</p>
-            )}
-          </section>
-
-          <Disclosure title="研判标注" meta={`${annotations.length} 条`}>
-            <div className="flex items-center gap-1.5">
-              <Field
-                value={annText}
-                onChange={(e) => setAnnText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    if (!annText.trim()) return;
-                    void onAddAnnotation(annText.trim()).then((ok) => {
-                      if (ok) setAnnText('');
-                    });
-                  }
-                }}
-                aria-label="添加研判标注"
-                placeholder="记录判断与理由（不影响系统结论）"
+              <Textarea
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="填写复核说明（选填，提交后将保存至本地记录）"
+                aria-label="复核说明"
+                className="h-[80px] bg-[var(--ds-color-surface)]"
               />
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={annBusy || !annText.trim()}
-                onClick={() => {
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ['approved', '确认通过', 'default'],
+                    ['overridden', '人工调整', 'secondary'],
+                    ['rejected', '驳回', 'destructive'],
+                  ] as const
+                ).map(([status, label, variant]) => (
+                  <Button
+                    key={status}
+                    variant={variant}
+                    className="h-9 w-full"
+                    disabled={hitlBusy}
+                    onClick={() => onHitl(status)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              {hitlMsg ? (
+                <p className="text-[12px] font-medium text-[var(--ds-color-heading)]">{hitlMsg}</p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <div className={`min-w-0 space-y-3 ${pendingHitl ? 'lg:col-span-7' : ''}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
+                复核与分析备注
+              </h2>
+              {!pendingHitl ? (
+                <Badge
+                  variant={
+                    card.hitl_status === 'rejected'
+                      ? 'destructive'
+                      : card.hitl_status === 'none'
+                        ? 'secondary'
+                        : 'green'
+                  }
+                  className="h-5 px-2 text-[11px]"
+                >
+                  复核状态：{hitlLabel(card.hitl_status)}
+                </Badge>
+              ) : null}
+            </div>
+            <span className="text-[11px] text-[var(--ds-color-text-muted)]">{annotations.length} 条备注</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Input
+              value={annText}
+              onChange={(e) => setAnnText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!annText.trim()) return;
                   void onAddAnnotation(annText.trim()).then((ok) => {
                     if (ok) setAnnText('');
                   });
-                }}
-              >
-                记录
-              </Button>
-            </div>
-            {annotations.length > 0 ? (
-              <ul className="mt-1.5 space-y-1 border-t border-[var(--border-subtle)] pt-1.5">
-                {annotations
-                  .slice(-5)
-                  .reverse()
-                  .map((a) => (
-                    <li
-                      key={a.id}
-                      className="text-dense leading-relaxed text-pretty text-[var(--text-secondary)]"
-                    >
-                      <span className="meta mr-1">{a.created_at.slice(5, 16).replace('T', ' ')}</span>
-                      {a.text}
-                    </li>
-                  ))}
-              </ul>
-            ) : null}
-          </Disclosure>
+                }
+              }}
+              aria-label="添加分析备注"
+              placeholder="写下你的判断、疑问或后续跟进要点…"
+              className="h-9 flex-1"
+            />
+            <Button
+              variant="secondary"
+              className="h-9 w-[80px] shrink-0"
+              disabled={annBusy || !annText.trim()}
+              onClick={() => {
+                void onAddAnnotation(annText.trim()).then((ok) => {
+                  if (ok) setAnnText('');
+                });
+              }}
+            >
+              添加
+            </Button>
+          </div>
 
-          <section className="space-y-1.5 pb-1">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 inline-flex items-center gap-1 text-meta text-[var(--text-tertiary)]">
-                <Download className="size-3" strokeWidth={1.6} />
-                导出
-              </span>
-              {(['md', 'json', 'jsonl'] as const).map((fmt) => (
-                <Button
-                  key={fmt}
-                  asChild
-                  variant="secondary"
-                  size="sm"
-                  className="h-6 px-2 font-mono-code text-meta"
-                >
-                  <a href={briefUrl(card.run_id, fmt)} download={`${card.run_id}.${fmt}`}>
-                    {fmt}
-                  </a>
-                </Button>
-              ))}
-              <Button asChild variant="secondary" size="sm" className="h-6 px-2 font-mono-code text-meta">
-                <a href={caseFileUrl(card.run_id)} download={`${card.run_id}.case.json`}>
-                  案卷
-                </a>
-              </Button>
-              <Button variant="ghost" size="sm" className="ml-auto h-6 px-1.5" onClick={onOpenResearch}>
-                <FlaskConical className="size-3" strokeWidth={1.6} />
-                在研究页对比
-              </Button>
+          {annotations.length > 0 ? (
+            <ul className={`grid grid-cols-1 gap-2 ${pendingHitl ? 'sm:grid-cols-2' : 'md:grid-cols-3'}`}>
+              {annotations
+                .slice(-8)
+                .reverse()
+                .map((a) => (
+                  <li
+                    key={a.id}
+                    className="min-h-[52px] rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-2 text-[12px]"
+                  >
+                    <div className="font-mono text-[10px] text-[var(--ds-color-text-muted)]">
+                      {a.created_at.slice(5, 16).replace('T', ' ')}
+                    </div>
+                    <div className="mt-0.5 text-[var(--ds-color-text-secondary)]">{a.text}</div>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <div className="rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-3 text-center text-[12px] text-[var(--ds-color-text-muted)]">
+              暂无备注，添加后会自动关联到当前研判记录。
             </div>
-            <div className="flex items-center gap-1.5 text-meta text-[var(--text-tertiary)]">
-              <FileText className="size-3" strokeWidth={1.6} />
-              <span className="font-mono-code">{card.run_id}</span>
-              <span className="ml-auto">{riskMeta(card.risk_level).label}</span>
-            </div>
-          </section>
+          )}
         </div>
-      </div>
-    </aside>
+      </section>
+    </div>
   );
 };

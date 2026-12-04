@@ -1,0 +1,158 @@
+@import "./fonts.css";
+
+:root {
+  /* 基础字体栈 */
+  --ds-font-sans: Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+  /* 语义化字体变量 */
+  --ds-font-body: var(--ds-font-sans);
+  --ds-font-ui: var(--ds-font-sans);
+  --ds-font-display: "Byte Sans", var(--ds-font-sans);
+}
+
+/*
+ * GitHub Primer Light inspired visual tokens for light-web spaces.
+ * Pure white (#ffffff) page canvas, GitHub cool neutral surfaces (#f6f8fa / #eaeef2),
+ * Primer green primary CTAs (#1f883d), Primer blue interactive accents (#0969da),
+ * and accessible contrast without mutating dark :root tokens.
+ */
+.situation-theme,
+.light-web-theme {
+  color-scheme: light;
+
+  --ds-color-canvas: #f6f8fa;
+  --ds-color-surface: #ffffff;
+  --ds-color-heading: #1f2328;
+  --ds-color-text: #1f2328;
+  --ds-color-text-secondary: #424a53;
+  --ds-color-text-muted: #59636e;
+  --ds-color-text-inactive: #656d76;
+  --ds-color-placeholder: #6e7781;
+
+  --ds-color-accent: #0969da;
+  --ds-color-action: #0550ae;
+  --ds-color-accent-subtle: #ddf4ff;
+  --ds-color-cta: #1f883d;
+  --ds-color-cta-hover: #1a7f37;
+
+  --ds-color-border-subtle: #d8dee4;
+  --ds-color-border-control: #d1d9e0;
+  --ds-color-selected-bg: #eaeef2;
+
+  --ds-color-badge-green: #1a7f37;
+  --ds-color-badge-green-bg: #dafbe1;
+  --ds-color-badge-purple: #8250df;
+  --ds-color-badge-purple-bg: #fbefff;
+  --ds-color-badge-purple-border: rgb(130 80 223 / 28%);
+  --ds-color-badge-orange: #bc4c00;
+  --ds-color-badge-orange-bg: #fff1e5;
+  --ds-color-badge-orange-border: rgb(188 76 0 / 28%);
+  --ds-color-badge-danger: #cf222e;
+  --ds-color-badge-danger-bg: #ffebe9;
+
+  --ds-gradient-badge-purple: linear-gradient(83deg, #8250df 6.56%, #a475f9 91.89%);
+  --ds-gradient-badge-orange: linear-gradient(83deg, #bc4c00 6.56%, #e16f24 92.78%);
+
+  --ds-text-body-size: 14px;
+  --ds-text-body-leading: 21px;
+  --ds-text-body-weight: 400;
+  --ds-text-title-size: 28px;
+  --ds-text-title-leading: 44px;
+  --ds-text-title-weight: 600;
+  --ds-text-section-size: 16px;
+  --ds-text-section-leading: 24px;
+  --ds-text-section-weight: 500;
+  --ds-text-item-size: 16px;
+  --ds-text-item-leading: 28px;
+  --ds-text-item-weight: 700;
+  --ds-text-description-size: 14px;
+  --ds-text-description-leading: 22px;
+  --ds-text-action-size: 13px;
+  --ds-text-action-leading: 22px;
+  --ds-text-action-weight: 500;
+  --ds-text-meta-size: 12px;
+  --ds-text-meta-leading: 18px;
+  --ds-text-meta-weight: 500;
+  --ds-letter-spacing-heading: 0.003em;
+
+  --ds-numeric-variant: normal;
+  --ds-numeric-features: normal;
+
+  --ds-radius-small: 6px;
+  --ds-radius-button: 8px;
+  --ds-radius-panel: 10px;
+  --ds-radius-card: 12px;
+  --ds-radius-search: 12px;
+  --ds-radius-badge: 8px 0 10px;
+  --ds-shadow-subtle: 0 1px 3px rgb(31 35 40 / 4%);
+  --ds-focus-color-observed: #0969da;
+
+  /* Map shadcn semantic variables directly to GitHub Primer Light tokens */
+  --background: var(--ds-color-surface);
+  --foreground: var(--ds-color-text);
+  --card: var(--ds-color-surface);
+  --card-foreground: var(--ds-color-heading);
+  --popover: var(--ds-color-surface);
+  --popover-foreground: var(--ds-color-text);
+  --primary: var(--ds-color-cta);
+  --primary-foreground: #ffffff;
+  --secondary: var(--ds-color-canvas);
+  --secondary-foreground: var(--ds-color-heading);
+  --muted: var(--ds-color-canvas);
+  --muted-foreground: var(--ds-color-text-muted);
+  --accent: var(--ds-color-selected-bg);
+  --accent-foreground: var(--ds-color-heading);
+  --destructive: var(--ds-color-badge-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--ds-color-border-subtle);
+  --input: var(--ds-color-border-control);
+  --ring: var(--ds-focus-color, var(--ds-color-accent));
+  --radius: var(--ds-radius-button);
+
+  background-color: var(--ds-color-surface);
+  color: var(--ds-color-text);
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body-size);
+  line-height: var(--ds-text-body-leading);
+  font-variant-numeric: var(--ds-numeric-variant);
+  font-feature-settings: var(--ds-numeric-features);
+}
+
+.situation-theme[data-accessibility="enhanced"],
+.light-web-theme[data-accessibility="enhanced"] {
+  --ds-color-text-muted: #59636e;
+  --ds-color-text-inactive: #59636e;
+  --ds-color-placeholder: #656d76;
+  --ds-color-badge-green: #1a7f37;
+  --ds-focus-color: #0969da;
+  --ds-focus-width: 2px;
+  --ds-focus-offset: 2px;
+}
+
+.situation-theme
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex],
+    [role="tab"],
+    [role="combobox"]
+  ):focus-visible,
+.light-web-theme
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex],
+    [role="tab"],
+    [role="combobox"]
+  ):focus-visible {
+  outline: var(--ds-focus-width, 2px) solid var(--ds-focus-color, #0969da);
+  outline-offset: var(--ds-focus-offset, 2px);
+}

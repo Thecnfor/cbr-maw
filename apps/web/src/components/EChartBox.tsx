@@ -1,10 +1,11 @@
-import { GraphChart, LineChart, RadarChart } from 'echarts/charts';
+import { BarChart, GraphChart, HeatmapChart, LineChart, RadarChart } from 'echarts/charts';
 import {
   GridComponent,
   LegendComponent,
   MarkLineComponent,
   RadarComponent,
   TooltipComponent,
+  VisualMapComponent,
 } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
@@ -13,10 +14,12 @@ import { useEffect, useMemo, useRef } from 'react';
 
 /**
  * 只注册用到的图表与组件。全量 `import * as echarts from 'echarts'`
- * 会把整个 ECharts 打进主包（本应用只用折线与关系图，体积能减一半以上）。
+ * 会把整个 ECharts 打进主包（本应用只用折线、柱状、热力、雷达与关系图，体积能减一半以上）。
  */
 echarts.use([
   LineChart,
+  BarChart,
+  HeatmapChart,
   GraphChart,
   RadarChart,
   GridComponent,
@@ -24,6 +27,7 @@ echarts.use([
   LegendComponent,
   MarkLineComponent,
   RadarComponent,
+  VisualMapComponent,
   CanvasRenderer,
 ]);
 

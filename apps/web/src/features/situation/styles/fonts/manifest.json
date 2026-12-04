@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-05",
+  "files": [
+    {
+      "url": "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/Roboto-Regular.ae18508091.woff2",
+      "file": "fonts/Roboto-Regular.ae18508091.woff2",
+      "bytes": 64420,
+      "sha256": "4119209e3ee5d723695059799307c79a10e8ea3fc4b4154d42bef5ef280bfeb7",
+      "family": "Roboto",
+      "weight": 400,
+      "style": "normal",
+      "sameBinarySources": [
+        "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/Roboto-Regular.ae18508091.woff2"
+      ]
+    },
+    {
+      "url": "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/Roboto-Medium.996160481d.woff2",
+      "file": "fonts/Roboto-Medium.996160481d.woff2",
+      "bytes": 65296,
+      "sha256": "ee0c8abbae7a39392bdf5f51baf08cd914dde95876bcf5750f6157946b7b10d0",
+      "family": "Roboto",
+      "weight": 500,
+      "style": "normal",
+      "sameBinarySources": [
+        "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/Roboto-Medium.996160481d.woff2"
+      ]
+    },
+    {
+      "url": "https://res.gcloudcache.com/volc-fe/console-ark/model-square/static/font/ByteSans-Regular.18815fe2a6.ttf",
+      "file": "fonts/ByteSans-Regular.18815fe2a6.ttf",
+      "bytes": 24980,
+      "sha256": "5c32b2f6a8e453df5ec36d2dfc4626f822663ba6b24a32974bf5ca19ab8f02ff",
+      "family": "Byte Sans",
+      "weight": 400,
+      "style": "normal",
+      "sameBinarySources": [
+        "https://res.gcloudcache.com/volc-fe/console-ark/model-square/static/font/ByteSans-Regular.18815fe2a6.ttf",
+        "https://res.gcloudcache.com/volc-fe/console-ark/ark-agent/static/font/ByteSans-Regular.34b6e70183.ttf",
+        "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/ByteSans-Regular.f9b108e35c.ttf"
+      ]
+    },
+    {
+      "url": "https://res.gcloudcache.com/volc-fe/console-ark/model-square/static/font/ByteSans-Medium.9bed6e1526.ttf",
+      "file": "fonts/ByteSans-Medium.9bed6e1526.ttf",
+      "bytes": 26144,
+      "sha256": "215a6812c4ac5664f65c48aa0405bf31f0069692870cfa6693b72e42531903f0",
+      "family": "Byte Sans",
+      "weight": 500,
+      "style": "normal",
+      "sameBinarySources": [
+        "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/ByteSans-Medium.9cc38e5341.ttf",
+        "https://res.gcloudcache.com/volc-fe/console-ark/model-square/static/font/ByteSans-Medium.9bed6e1526.ttf"
+      ]
+    },
+    {
+      "url": "https://res.gcloudcache.com/volc-fe/console-ark/model-square/static/font/ByteSansBold.291793cc39.ttf",
+      "file": "fonts/ByteSansBold.291793cc39.ttf",
+      "bytes": 26176,
+      "sha256": "df9f9e33cc6f605a64e93df4babaad3c7c13c567ac89538c424b63a4351862b3",
+      "family": "Byte Sans",
+      "weight": 700,
+      "style": "normal",
+      "sameBinarySources": [
+        "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/static/font/ByteSansBold.2800ca6be3.ttf",
+        "https://res.gcloudcache.com/volc-fe/console-ark/model-square/static/font/ByteSansBold.291793cc39.ttf"
+      ]
+    }
+  ],
+  "aliasEvidence": "原始 async-main 样式的 ByteSans 400/500/700 与模型广场 Byte Sans 400/500/700 对应文件，经 SHA-256 比较相同；仅对这三个字重建立别名。",
+  "limitations": [
+    "资源被网页引用不代表已确认每个字符实际由该字体渲染。",
+    "系统字体不随包分发；没有把替代字体冒充原字体。"
+  ],
+  "verification": {
+    "date": "2026-12-05",
+    "method": "本地 HTTP 页面通过 document.fonts.load 对五个字体及字重逐项加载，并检查渲染预览。",
+    "result": "5/5 loaded"
+  }
+}

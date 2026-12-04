@@ -1,118 +1,113 @@
 # 前端设计与交互规范
 
-- 日期：2026-12-03
-- 状态：生效。改动 UI 前先读这一页，新组件先加到 `packages/design-system`，不要在业务页里另起一套。
+- 日期：2026-12-05
+- 状态：生效。改动 UI 前先读这一页；工作台外壳与通用组件维护在 `packages/design-system`，开放式浅色分析面板基元维护在 `apps/web/src/components/ui/` 与 `apps/web/src/features/situation/styles/situation-theme.css`。
 
 ## 1. 定位
 
-产品是**操作界面**（Operate），不是展示页。判断标准只有一条：熟悉这一行的分析师能否立刻信任每个控件。
+产品是**操作与研判工作台**（Operate & Investigate），不是展示页。判断标准只有一条：熟悉跨境金融风险的分析师能否一眼定位关键信号、立刻核对证据并信任每个控件。
 
-由此推出三条取舍：
+由此确立四条设计原则：
 
-- 视觉基线：**Vercel / Geist**。纯中性冷灰（无暖调）、黑白单强调、1px 描边、控件 6px 圆角。
-- 密度让位于可读性：正文 14px、密集正文 13px、元信息 12px；全站不再出现小于 12px 的文字（等宽编号也不再破例）。
-- 一个视图只保留一个高对比强调（主操作按钮）。状态色只表达状态，不做装饰。
-- 熟悉优先于新奇：标准侧栏、标签页、命令面板、原生下拉。动画只表达状态变化。
+- **纯白开放画布（#ffffff）**：主分析工作空间（`态势`、`研判`、`研究`）采用 `#ffffff` 纯白画布与开放式纵向阅读流，用 `1px` 细线（`#d8dee4`）和浅灰内嵌槽（`#f6f8fa`）分区，移除多层套叠卡片墙与固定高度内部滚动笼。
+- **GitHub Primer Light × Geist 双层令牌协同**：主分析空间与 `components/ui/*` 使用 GitHub Primer Light 配色体系（`#0969da` 交互蓝、`#1f883d` 主操作绿、`#1f2328` 标题墨黑）；应用外壳、`AI 工作台`、`资料库`、`诊断`、`设置` 使用 `@cbr-maw/design-system`（深色为 Vercel / Geist 中性灰阶，浅色在 `index.css` 对齐 `#ffffff` / `#f6f8fa` / `#0969da`）。
+- **单视图主操作唯一**：每个视图只保留一个高对比度主操作按钮（如「发起研判」「开始研判」「开始对照实验」）。状态色（绿/蓝/紫/橙/红）只表达风险或校验状态，不做纯装饰。
+- **信息分层与诚实披露**：核心摘要与走势置顶呈现，次要说明（口径局限、历史更早记录、语义明细）放入按需 `<Popover>`、原生 `<details>` 或右侧 `<Sheet>` 抽屉；数据缺失时如实展示 `—` 或「暂无数据」，绝不填 0 或插值补齐。
 
-## 2. 令牌
+## 2. 令牌体系
 
-真源：`packages/design-system/src/tokens.css`。业务代码只用 `var(--…)`，不写 hex，不用 Tailwind 调色板。数值是 Geist 冷中性灰；shadcn 的 `--background` / `--primary` / `--ring` 等变量全部指向同一套值，不另立第二份色板。
+### 2.1 字体规范
+
+根级字体变量定义于 `apps/web/src/features/situation/styles/situation-theme.css`（同时引入自托管字体 `apps/web/src/features/situation/styles/fonts.css`）：
+
+```css
+:root {
+  /* 基础字体栈 */
+  --ds-font-sans: Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+  /* 语义化字体变量 */
+  --ds-font-body: var(--ds-font-sans);
+  --ds-font-ui: var(--ds-font-sans);
+  --ds-font-display: "Byte Sans", var(--ds-font-sans);
+}
+```
+
+- **自托管静态字体**（位于 `apps/web/src/features/situation/styles/fonts/`）：`Roboto`（400 / 500 `.woff2`）与 `Byte Sans`（400 / 500 / 700 `.ttf`），英文与数字优先命中自托管字体，汉字自动回退到系统黑体栈。
+- **等宽与全局基础字体**（位于 `packages/design-system/src/tokens.css` 与 `apps/web/src/index.css`）：`@fontsource-variable/geist`（`--font-sans`）与 `@fontsource-variable/geist-mono`（`--font-mono`，用于 `font-mono` / `font-mono-code` 的编号、时间戳、哈希、表格对齐数字 `tabular-nums`）。
+
+### 2.2 开放式浅色分析令牌（`situation-theme.css`）
+
+适用于 `.situation-theme` 与 `.light-web-theme`（覆盖 `态势`、`研判`、`研究` 与弹出层），`components/ui/*` 原语优先读取 `--ds-*` 令牌并回退到 shadcn 语义变量：
+
+| 类别 | 令牌 | 默认值 / 用法 |
+| --- | --- | --- |
+| 画布与表面 | `--ds-color-surface` / `--ds-color-canvas` / `--ds-color-selected-bg` | `#ffffff` 纯白主画布 / `#f6f8fa` 内嵌底槽 / `#eaeef2` 悬停与选中底 |
+| 文字层级 | `--ds-color-heading` / `--ds-color-text` / `--ds-color-text-secondary` / `--ds-color-text-muted` | `#1f2328` 标题 / `#1f2328` 正文 / `#424a53` 次级文案 / `#59636e` 辅助说明 |
+| 边框 | `--ds-color-border-subtle` / `--ds-color-border-control` | `#d8dee4` 区域细线 / `#d1d9e0` 控件描边 |
+| 交互强调 | `--ds-color-cta` / `--ds-color-cta-hover` / `--ds-color-accent` / `--ds-color-accent-subtle` | `#1f883d` 主按钮绿（悬停 `#1a7f37`） / `#0969da` 链接与高亮蓝 / `#ddf4ff` 浅蓝底 |
+| 状态徽标 | `--ds-color-badge-{green,purple,orange,danger}` 与对应 `-bg` / `-border` | 绿 `#1a7f37` (`#dafbe1`)、紫 `#8250df` (`#fbefff`)、橙 `#bc4c00` (`#fff1e5`)、红 `#cf222e` (`#ffebe9`) |
+| 角色标识 | `ROLE_META`（`investigationUtils.ts`） | 监管方 `#0969da`（`#ddf4ff`）、机构方 `#1a7f37`（`#dafbe1`）、投资者 `#8250df`（`#fbefff`），与风险等级色隔离 |
+| 圆角与阴影 | `--ds-radius-small / button / panel / card`、`--ds-shadow-subtle` | `6px / 8px / 10px / 12px`；极轻描边阴影 `0 1px 3px rgb(31 35 40 / 4%)` |
+| 焦点与无障碍 | `[data-accessibility="enhanced"]`、`--ds-focus-color` | `2px solid #0969da` + `2px` offset（`:focus-visible`） |
+
+### 2.3 应用外壳与通用令牌（`packages/design-system/src/tokens.css`）
+
+真源位于 `packages/design-system/src/tokens.css`，并在 `apps/web/src/index.css` 的 `:root[data-theme="light"]` 中将浅色主题底色统一到 GitHub 浅色基线：
 
 | 类别 | 令牌 | 用法 |
 | --- | --- | --- |
-| 表面 | `--surface-sunken / base / elevated / inset / overlay` | 窗口底 / 内容面 / 浮起与 hover / 凹陷输入区 / 弹层 |
-| 描边 | `--border-subtle / default / strong` | 分区 / 控件 / 强调边界 |
-| 文字 | `--text-primary / secondary / tertiary` | 正文 / 次要 / 元信息 |
-| 主操作 | `--accent-primary / --accent-ink / --accent-hover` | 反相实心按钮，唯一强调 |
-| 状态 | `--{ok,info,warn,danger,idle}-{solid,ink,tint,border}` | solid 只给点/线/图标；ink 只给文字；tint/border 只给底与描边 |
-| 角色 | `--role-{regulator,institution,investor}-{ink,tint}` | 与状态色隔离，避免“谁”和“多严重”撞色 |
-| 层级 | `--shadow-e1 / e2 / e3` | 浮起卡 / 弹层 / 模态 |
-| 动效 | `--ease-out`、`--dur-fast 110ms / base 170ms / slow 240ms` | 反馈 ≤ 180ms |
-| 层级 | `--z-sticky 10 / overlay 40 / modal 50 / toast 60` | 禁止任意 z 值 |
+| 表面 | `--surface-sunken / base / elevated / inset / overlay` | 浅色：`#ffffff` / `#ffffff` / `#eaeef2` / `#f6f8fa` / `#ffffff`；深色：`#000000` / `#0a0a0a` / `#1f1f1f` / `#111111` / `#1f1f1f` |
+| 描边 | `--border-subtle / default / strong` | 浅色：`#d8dee4` / `#d1d9e0` / `#afb8c1`；深色：`#1f1f1f` / `#2e2e2e` / `#444444` |
+| 文字 | `--text-primary / secondary / tertiary` | 浅色：`#1f2328` / `#424a53` / `#59636e`；深色：`#fafafa` / `#a1a1a1` / `#8f8f8f` |
+| 动效与层级 | `--ease-out`、`--dur-fast 110ms / base 170ms / slow 240ms`、`--z-sticky 10 / overlay 40 / modal 50 / toast 60` | 状态反馈 ≤ 180ms，禁止任意 z 值 |
 
-字号只用六档，通过 Tailwind 工具类消费：`text-meta` 12（元信息）、`text-dense` 13（表格与密集区）、`text-body` 14（正文）、`text-subtitle` 16（区块标题）、`text-title` 20（页面标题）、`text-display` 30（仅引导页）。禁止 `text-[13px]` 这类任意值。
+## 3. 开放式页面布局模式
 
-字体：正文 Geist Sans，编号/时间/数值 Geist Mono。Inter 与 JetBrains Mono 已退役。
+### 3.1 统一结构骨架（`态势` / `研判` / `研究`）
+- **粘性单行顶栏（Sticky Header，最小高度 `56px`）**：`bg-[rgb(255_255_255/94%)] backdrop-blur-sm` + `border-b`，承载页面标题、上下文选择器/模式切换、以及唯一主操作 CTA。
+- **开放式纵向画布**：`max-w-[1440px]` 居中，区段间采用 `border-b border-[var(--ds-color-border-subtle)]` 或 `divide-x`/`divide-y` 细线分隔，不再包裹外层 `<Card>`。
+- **响应式栅格**：核心摘要采用 3 列或 4 列无框 `<dl>` 指标条；主分析区按内容权重采用 `7+5`、`6+6`、`5+7`、`8+4` 十二栅格，移动端自动单列堆叠。
 
-## 3. 组件词汇
+### 3.2 各空间信息架构
+- **态势（`SituationView`）**：3 列核心摘要条（CFSI 综合压力、当前主要压力源、最近一次研判） → `7+5` 主区（CFSI 走势+热力图 / 六大市场变化排行与雷达图，口径局限收进 `<Popover>`） → `6+6` 传导与记录区（风险传导路径+Top4 因素+数据/文本贡献比 / 历史研判记录，5 条以外折叠进 `<details>`）。
+- **研判（`InvestigationView`）**：顶部结论摘要 Hero（定级、`MD/JSON/JSONL/案卷` 单一导出栏、分区锚点导航、4 列无框概率条） → R0–R5 推演过程板（`协同泳道` / `阶段流水`） → 开放式追问与 A2UI 对话区 → 结构化决策档案（三方左色标观点列 → 平铺分歧对比 → 置信度与损失 + R5 质量核验清单 → 人工复核与备注），右侧按需滑出 `EvidenceDrawer`（`<Sheet>`）。
+- **研究（`ExperimentsView`）**：双标签页（`消融对比` / `历史危机回测`）+ 按需参考研判锚点条 → 配置条与指标口径 `<Popover>` → `8+4` 损失对比柱状图与达标率摘要 → 可排序对比主表 / 5 场历史危机 `+5/+10/+20天` 演进网格。
 
-全部从 `@cbr-maw/design-system` 导入。基元是 shadcn 结构（`src/ui/*`），领域组件（`RiskBadge`、`StatusDot`、`Metric`、`EmptyState`、`SegmentedControl`）在其上组合。键盘与焦点行为一律用 Radix 实现，**不允许手写 tabindex / Esc / 焦点陷阱**。业务页禁止直接引用 `radix-ui` 或 `ui/*`。
+## 4. 组件词汇
 
-| 场景 | 组件 |
-| --- | --- |
-| 操作 | `Button`（primary/secondary/ghost/danger/subtle，`loading`）、`IconButton`（必填 `label`） |
-| 状态 | `Badge`、`StatusDot`、`Alert`、`RiskBadge`（风险等级唯一口径 `RISK_META`） |
-| 容器 | `Surface`、`Card` 内容一律用 `Surface padding="sm"` |
-| 表单 | `Field`、`SelectField`、`Textarea`、`Label`、`Switch`（.field 基类已统一外观与 focus） |
-| 导航 | `Tabs / TabsList / TabsTrigger / TabsPanel`（Radix，方向键可用）、`SegmentedControl`（radiogroup） |
-| 弹层 | `Dialog` + `DialogContent`（`variant="fullscreen"` 用于阻塞式流程）、`Sheet`（右侧证据抽屉） |
-| 提示 | `Tooltip`（只补全图标与缩写，不重复可见文案） |
-| 数据 | `Table / TableHeader / TableBody / TableRow / TableHead / TableCell`、`Metric` |
-| 空/载 | `EmptyState`（必须给下一步）、`Skeleton`（结构化占位，不用转圈替代内容） |
+- **通用工作台基元**（`@cbr-maw/design-system`）：`IconButton`、`Kbd`、`Toaster`、`Tooltip`、`TooltipProvider` 及 A2UI 渲染层（`@cbr-maw/a2ui-catalog`、`@cbr-maw/a2ui-react`）。
+- **分析空间 UI 基元**（`apps/web/src/components/ui/*`，基于 `radix-ui` 封装并绑定 `--ds-*`）：`Alert`、`Badge`、`Button`、`Card`（仅用于独立内部容器或小卡，不作外墙）、`Checkbox`、`Input`、`Label`、`Popover`、`Progress`、`ScrollArea`、`Select`、`Separator`、`Sheet`、`Skeleton`、`Table`、`Tabs`、`Textarea`、`Tooltip`。
+- **可访问性与键盘**：所有下拉、弹出层、选项卡、抽屉均由 Radix 实现 Esc 关闭、方向键切换与焦点还原；图表（`EChartBox`）均提供 `role="img"` 与语义化 `aria-label`。
 
-业务页禁止出现第二套按钮、标签页、下拉或开关样式。
+## 5. 交互与反噪音约束
 
-## 4. 交互规则
+- **按下即反馈**：按钮 `:active` 缩放 `0.985`；焦点环统一 `2px solid #0969da` + `2px` offset，禁止无替代指示的 `outline-none`。
+- **空状态轻量化**：无运行数据时使用单行 `min-h-[44px]` 虚线提示条或直接提示主操作路径，不再渲染大块空白占位卡。
+- **避免重复信息与装饰噪音**：同一结论或操作不在顶部栏与底部重复摆设；不写渐变文字、毛玻璃花哨光晕或与业务无关的“技术感”等宽装饰（`font-mono` 只用于数字、日期、代码与 ID）。
+- **通俗自然文案**：UI 面向真实研判人员，优先使用自然直观的中文表达（如 `三方协同`、`警戒线`、`人工复核`、`历史研判记录`），不堆砌生硬内部术语。
 
-- **按下即反馈**：`:active` 缩放 0.985，`--dur-fast`；不做点击后的延迟动画。
-- **焦点可见**：全局 `:focus-visible` 统一 2px `--focus-ring` + 2px offset；输入框由 `.field` 或容器 `focus-within` 承担，不允许 `outline-none` 裸奔。
-- **键盘**：`Ctrl/⌘ K` 命令面板；Radix 对话框 Esc 关闭、焦点陷阱、关闭后焦点回到触发元素；Tabs 方向键切换。
-- **错误就地显示**：错误出现在触发它的控件旁；危险操作有撤销或确认。
-- **空状态教用法**：一句说明 + 一个明确下一步。
-- **动效**：只做遮罩淡入与侧板滑入两个 authored 动效；尊重 `prefers-reduced-motion`、`prefers-reduced-transparency`、`prefers-contrast`。
-
-### 禁止
-
-- 卡片套卡片；同屏三种圆角；每个块都加 hover 抬升。
-- 全大写/加字距的中文小标题（eyebrow）、`A · B · C` 式装饰性拼接、按钮文案后缀 `→`。
-- 渐变文字、彩色光晕、玻璃拟态、装饰性网格底（引导页的细网格是唯一例外，且不再叠加渐变光斑）。
-- 等宽字体当“技术感”装饰；等宽只用于编号、时间、数值。
-
-## 5. 桌面端窗口
+## 6. 桌面端窗口
 
 - macOS：`titleBarStyle: 'hiddenInset'` + `trafficLightPosition {x:14,y:14}`，保留系统红绿灯；内容区左侧留 80px。
-- Windows：`titleBarOverlay` 颜色 `#0a0a0a`、`symbolColor #fafafa`、高度 48；Linux：`hidden` + 自绘按钮。自绘按钮只在 `window.cbrDesktop` 存在且非 darwin 时渲染。
-- 顶栏 48px，是唯一 `-webkit-app-region: drag` 区域，内部交互元素逐个 `no-drag`。
-- 窗口 `backgroundColor` 与 `--surface-sunken` 一致，`ready-to-show` 后再显示，首帧前由 `index.html` 内联脚本定主题，避免闪白。
-- 默认 1600×1000，最小 1240×760；右侧决策面板 460px，窗口不足宽度时整栏隐藏，不压缩内容硬塞。
-- 布局用 `h-dvh` 与 `min-h-0` 滚动容器；禁止 `h-screen`。
+- Windows：`titleBarOverlay` 配合自绘 `WindowControls`（只在 `window.cbrDesktop` 存在且非 darwin 时渲染）；Linux：`hidden` + 自绘按钮。
+- 顶栏是唯一 `-webkit-app-region: drag` 区域，内部交互元素逐个标记 `no-drag`。
+- 首帧前由 `apps/web/public/theme-init.js` 外部脚本读取 `localStorage.cbr_theme` 或 `prefers-color-scheme` 设置 `data-theme`，避免闪白（遵循 CSP `'self'` 策略，禁止内联脚本）。
+- 布局使用 `h-full` / `h-dvh` 与 `min-h-0` 滚动容器；禁用外层滚动溢出。
 
-## 6. Tailwind v4 + monorepo 约束
+## 7. Tailwind v4 + monorepo 约束
 
-两条都踩过，别回退：
-
-1. `apps/web/src/index.css` 必须用 `@source` 登记 `packages/design-system`、`packages/a2ui-react`、`packages/a2ui-catalog`。否则这些包里的工具类根本不会生成 CSS，组件静默失效。
-2. `tokens.css` 的基类写在 `@layer base` 与 `@layer components` 内。写在 layer 外会排在 Tailwind 工具层之后，导致 `py-0`、`w-auto` 这类覆盖全部失效。
+1. `apps/web/src/index.css` 必须用 `@source` 登记 `packages/design-system`、`packages/a2ui-react`、`packages/a2ui-catalog`（以及 `streamdown` / `@openuidev/react-lang`），否则这些包里的工具类不会生成 CSS。
+2. `packages/design-system/src/tokens.css` 的基类写在 `@layer base` 与 `@layer components` 内，避免覆盖 Tailwind 工具类。
 
 ## 8. 导航与状态边界
 
-- 路由是唯一真源：TanStack Router + hash history，路径 `#/{space}`，`space` 只接受 `lib/spaces.ts` 白名单。
-- 可深链接参数：`run`（某次研判）、`campaign`（历史档案）、`panel`（card/data/history）、`asof`、`mode`。刷新与分享必须回到同一视图。
-- Zustand 拆三份，禁止混放：`store/ui.ts`（主题、侧栏、引导）、`store/case.ts`（当前案件与决策卡）、`store/run.ts`（流式事件与对话，rAF 合帧写入）。
-- 服务端数据一律归 React Query，不在 store 里缓存。
-- API 统一走 `lib/api.ts`：非 2xx 抛 `ApiError`，默认 20s 超时，外部 signal 与超时任一触发即中断；SSE 用 `eventsource-parser`。
+- 路由是唯一真源：TanStack Router + hash history，路径 `#/{space}`，`space` 只接受 `apps/web/src/lib/spaces.ts` 白名单（`ai`、`situation`、`investigation`、`experiments`、`library`、`doctor`、`settings`）。
+- 可深链接参数：`run`（某次研判）、`campaign`（历史档案）、`panel`（`card`/`data`/`history`）、`asof`、`mode`。
+- Zustand 拆三份，禁止混放：`store/ui.ts`（主题、侧栏、AiDock、6 步新手引导）、`store/case.ts`（当前时点、决策卡、证据抽屉）、`store/run.ts`（流式事件与对话）。
+- 服务端数据一律归 React Query；API 统一走 `apps/web/src/lib/api.ts`，SSE 使用 `eventsource-parser`。
 
-## 9. 工程约束
+## 9. 工程与桌面端安全基线
 
-- `pnpm lint`（Biome）与 `pnpm typecheck` 必须无 error；warning 允许存在但不新增。
-- `pnpm knip` 报告未使用导出与依赖，按需清理，不作为阻断门。
-- 渲染期异常由 `AppErrorBoundary` 兜底，不允许白屏。
-- TypeScript 7 不再自动加载 `@types/*`：Node 侧 tsconfig 显式 `"types": ["node"]`，Web 侧 `"types": ["vite/client"]`。
-- Vitest 5 默认不排除 `dist`：各包 test 脚本统一加 `--exclude '**/dist/**'`，避免构建产物中的测试被重复执行。
-- 依赖版本以各 `package.json` 为唯一真源；受 `minimumReleaseAge`（7 天）约束，只能取“最新成熟版”，不追刚发布的版本。
-
-## 10. 桌面端行为与安全基线
-
-- 视图一律同步加载：桌面端资源在本地，切换空间不允许出现「加载中」或骨架屏；首屏空闲时预取各视图首屏数据。
-- 禁用网页手势：正文外默认不可选中、不显示手型光标、禁用捏合缩放与链接拖拽；`main`、弹层、输入框与代码块仍可选中复制。
-- Electron：`sandbox` + `contextIsolation` 常开、`nodeIntegration` 关闭、权限请求全拒、导航按 URL 源精确比对（防前缀绕过）、`window.open` 仅 https 外链交给系统浏览器、右键菜单只保留编辑能力。
-- 本地 API 只接受 `cbr-app://local` 与 localhost 来源，并拒绝 `Sec-Fetch-Site: cross-site`；上传文件名取 basename 并过滤字符，单文件上限 50MB，ZIP 单成员解压上限 256MB。
-- 依赖安全以 `pnpm audit --prod` 为准，必须 0 漏洞；未使用且存在公告的依赖直接删除（如旧版 `xlsx`）。
-
-## 7. 验收
-
-- 对比度（`packages/design-system/src/contrast.test.ts` 锁定 Geist 基线）：深色正文、次要、最弱文字在 sunken/base/inset/elevated 四种表面上均 ≥ 4.5:1；浅色同测。语义色在面板底上均 ≥ 4.5:1。
-- 每个视图：唯一 `h1`、`main`/`nav`/`header` 地标齐全、无未命名按钮、无未标注表单控件、无重复 id。
-- 键盘可完成：切空间、开合命令面板、切换标签页、关闭弹层并回到原焦点。
-- 图表：每张图有 `role="img"` 与一句 `aria-label` 替代文本；入场动画 ≤ 420ms。
-- 主题持久化：`localStorage.cbr_theme`，首次按 `prefers-color-scheme` 决定。
+- 提交前门禁：`npx.cmd biome check`、`pnpm typecheck`、`pnpm test`、`pnpm --filter @cbr-maw/web build`、`pnpm verify:contracts` 均需通过，不得放宽 `biome.json` 或 `tsconfig` 规则。
+- Electron 安全基线不可回退：`sandbox` 与 `contextIsolation` 常开、`nodeIntegration: false`、权限请求全拒、导航按 URL 源精确比对、`window.open` 仅放行 `https` 外链。
+- 对比度回归：Shell/Geist 基线由 `packages/design-system/src/contrast.test.ts` 锁定（正文与语义色在四类表面均 ≥ 4.5:1）。

@@ -1,9 +1,26 @@
 import { A2uiSurfaceRenderer, useA2uiStore } from '@cbr-maw/a2ui-react';
-import { Alert, Button, Field, IconButton, riskMeta, Select, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { FileUp, Play, Send, ShieldAlert, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileUp,
+  MessageSquare,
+  Paperclip,
+  Play,
+  Send,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { Alert, AlertTitle } from '../../components/ui/alert';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Separator } from '../../components/ui/separator';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import {
   addAnnotation,
   addReview,
@@ -21,15 +38,19 @@ import type { Search } from '../../router';
 import { useCaseStore } from '../../store/case';
 import { useRegisterPageContext } from '../../store/pageContext';
 import { useRunStore } from '../../store/run';
-import { DecisionDossier } from './DecisionDossier';
+import '../situation/styles/situation-theme.css';
+import { DecisionDossier, DecisionHero } from './DecisionDossier';
 import { EvidenceDrawer } from './EvidenceDrawer';
+import { getRiskMeta } from './investigationUtils';
 import { ProcessBoard } from './ProcessBoard';
 
 const MODE_OPTIONS = [
-  { value: 'collaborative', label: '三主体协同 (R0–R5)' },
-  { value: 'independent', label: '三主体独立对照' },
-  { value: 'single', label: '单智能体基准' },
+  { value: 'collaborative', label: '三方协同分析 (R0–R5)' },
+  { value: 'independent', label: '三方独立对照' },
+  { value: 'single', label: '单视角基准' },
 ] as const;
+
+const PROMPT_CHIPS = ['主要分歧是什么？', '哪些证据最关键？', '接下来怎么应对？'] as const;
 
 export const InvestigationView: React.FC = () => {
   const setSpace = useSetSpace();
@@ -70,17 +91,21 @@ export const InvestigationView: React.FC = () => {
   const [reviewComment, setReviewComment] = useState('');
   const [hitlBusy, setHitlBusy] = useState(false);
   const [hitlMsg, setHitlMsg] = useState<string | null>(null);
+  const [chatCollapsed, setChatCollapsed] = useState(false);
+
   const runAbort = useRef<AbortController | null>(null);
   const chatAbort = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const runId = currentCard?.run_id;
+  const activeStage = isRunning ? runEvents[runEvents.length - 1]?.stage : undefined;
 
   useRegisterPageContext(
     'investigation',
     currentCard ? `研判 ${currentCard.run_id.slice(-8)}` : '协同研判',
     currentCard
       ? [
-          { label: '定级', value: riskMeta(currentCard.risk_level).short },
+          { label: '定级', value: getRiskMeta(currentCard.risk_level).short },
           {
             label: 'CFSI',
             value: typeof currentCard.cfsi_value === 'number' ? currentCard.cfsi_value.toFixed(1) : '—',
@@ -98,7 +123,6 @@ export const InvestigationView: React.FC = () => {
   });
   const annList = annData?.annotations ?? [];
 
-  // 深链接 ?run=xxx：直接打开某次研判。
   const { data: linkedCard } = useQuery({
     queryKey: ['investigation', search.run],
     queryFn: () => fetchInvestigation(search.run as string),
@@ -108,7 +132,6 @@ export const InvestigationView: React.FC = () => {
     if (linkedCard) setCurrentCard(linkedCard);
   }, [linkedCard, setCurrentCard]);
 
-  // 历史过程回放：打开旧研判时把服务端落盘的 RunEvent 重新装回过程板。
   const { data: historicalEvents } = useQuery({
     queryKey: ['run-events', search.run],
     queryFn: () => fetchRunEvents(search.run as string),
@@ -129,6 +152,10 @@ export const InvestigationView: React.FC = () => {
       replace: true,
     });
   }, [currentCard?.run_id, search.run, navigate]);
+
+  const jumpSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleRunInvestigation = async () => {
     const controller = new AbortController();
@@ -160,7 +187,7 @@ export const InvestigationView: React.FC = () => {
     runAbort.current?.abort();
     runAbort.current = null;
     setIsRunning(false);
-    setRunError('已取消本次研判（已产生的事件与证据保留）。');
+    setRunError('已停止本次研判（已生成的进度和证据已保留）。');
   };
 
   const handleAddAnnotation = async (text: string): Promise<boolean> => {
@@ -194,7 +221,7 @@ export const InvestigationView: React.FC = () => {
         setHitlMsg(res.error);
       } else {
         setCurrentCard(res);
-        setHitlMsg('裁决已写入审计链');
+        setHitlMsg('复核结果已保存');
       }
     } catch (err) {
       setHitlMsg(err instanceof Error ? err.message : String(err));
@@ -207,6 +234,7 @@ export const InvestigationView: React.FC = () => {
     const q = (questionText ?? input).trim();
     if (!q) return;
     if (!questionText) setInput('');
+    if (chatCollapsed) setChatCollapsed(false);
     addChatTurn({ id: `u_${Date.now()}`, role: 'user', content: q });
     addChatTurn({ id: `a_${Date.now()}`, role: 'assistant', content: '' });
 
@@ -236,11 +264,8 @@ export const InvestigationView: React.FC = () => {
     }
   };
 
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
+  const ingestFile = async (file: File) => {
+    if (chatCollapsed) setChatCollapsed(false);
     addChatTurn({ id: `u_file_${Date.now()}`, role: 'user', content: `上传资料：《${file.name}》` });
     const res = await uploadDroppedFile(file);
     addChatTurn({
@@ -250,140 +275,218 @@ export const InvestigationView: React.FC = () => {
     });
   };
 
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await ingestFile(file);
+  };
+
   return (
-    <section
-      aria-label="研判工作台"
-      className="relative flex h-full w-full flex-col overflow-hidden"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(e) => void handleDrop(e)}
-    >
-      {dragging && (
-        <div className="pointer-events-none absolute inset-0 z-[var(--z-overlay)] flex items-center justify-center border-2 border-dashed border-[var(--info-solid)] bg-[var(--surface-sunken)]/90">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <FileUp className="size-7 text-[var(--info-ink)]" strokeWidth={1.5} />
-            <span className="text-dense font-medium text-[var(--info-ink)]">
-              松开即可交由 Agent 清洗并入库
-            </span>
-            <span className="text-meta text-[var(--text-tertiary)]">CSV / Excel / PDF / 文本</span>
+    <TooltipProvider>
+      <section
+        aria-label="协同研判开放画布"
+        data-accessibility="enhanced"
+        className="light-web-theme relative h-full overflow-y-auto"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => void handleDrop(e)}
+      >
+        {/* 全屏拖放提示覆盖层 */}
+        {dragging ? (
+          <div className="pointer-events-none fixed inset-6 z-40 flex items-center justify-center rounded-[var(--ds-radius-card)] border-2 border-dashed border-[var(--ds-color-accent)] bg-[rgb(246_248_250/92%)]">
+            <div className="flex h-[120px] w-[320px] flex-col items-center justify-center gap-1.5 rounded-[var(--ds-radius-card)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-4 text-center shadow-[var(--ds-shadow-subtle)]">
+              <FileUp className="size-7 text-[var(--ds-color-accent)]" />
+              <span className="text-[13px] font-semibold text-[var(--ds-color-heading)]">
+                松开鼠标即可导入并整理资料
+              </span>
+              <span className="text-[11px] text-[var(--ds-color-text-muted)]">CSV / Excel / PDF / 文本</span>
+            </div>
           </div>
-        </div>
-      )}
+        ) : null}
 
-      {/* 上下文条：档案、时点、模式、唯一主动作 */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-base)] px-3 py-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-meta text-[var(--text-tertiary)]">时点</span>
-          <span className="text-dense tabular-nums text-[var(--text-secondary)]">
-            {new Date(asOf).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-meta"
-            onClick={() => setAsOf(new Date().toISOString())}
-          >
-            回到当前
-          </Button>
+        {/* Zone A: 粘性控制顶栏 (H: 56px) */}
+        <header className="sticky top-0 z-20 border-b border-[var(--ds-color-border-subtle)] bg-[rgb(255_255_255/94%)] backdrop-blur-sm">
+          <div className="mx-auto flex min-h-[56px] max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <h1 className="shrink-0 font-[family-name:var(--ds-font-ui)] text-[22px] leading-7 font-semibold tracking-[var(--ds-letter-spacing-heading)] text-[var(--ds-color-heading)]">
+                协同研判
+              </h1>
 
-          <span className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]" aria-hidden />
+              <div className="flex h-8 w-[180px] items-center gap-1.5 rounded-[var(--ds-radius-button)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-2.5 text-[12px] text-[var(--ds-color-text-secondary)] tabular-nums">
+                <Clock className="size-3.5 shrink-0 text-[var(--ds-color-accent)]" />
+                <span className="truncate">
+                  {new Date(asOf).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}
+                </span>
+              </div>
 
-          <span className="text-meta text-[var(--text-tertiary)]">协作模式</span>
-          <Select
-            value={analysisMode}
-            onValueChange={(v) => setAnalysisMode(v as typeof analysisMode)}
-            ariaLabel="协作模式"
-            size="sm"
-            options={MODE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-          />
-        </div>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="h-7 min-w-[68px]"
+                onClick={() => setAsOf(new Date().toISOString())}
+              >
+                切回当前
+              </Button>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {isRunning ? (
-            <Button variant="danger" size="md" onClick={handleCancelRun}>
-              <X className="size-3" strokeWidth={1.8} />
-              取消
-            </Button>
+              <Separator orientation="vertical" className="mx-0.5 hidden h-4 sm:block" />
+
+              <Select value={analysisMode} onValueChange={(v) => setAnalysisMode(v as typeof analysisMode)}>
+                <SelectTrigger aria-label="选择分析模式" className="h-8 w-[196px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="light-web-theme" data-accessibility="enhanced">
+                  {MODE_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {isRunning && activeStage ? (
+                <Badge variant="purple" className="h-6 min-w-[88px] justify-center">
+                  正在执行 {activeStage}
+                </Badge>
+              ) : null}
+
+              {isRunning ? (
+                <Button variant="destructive" className="h-[34px] min-w-[76px]" onClick={handleCancelRun}>
+                  <X className="size-3.5" />
+                  取消
+                </Button>
+              ) : null}
+
+              <Button
+                className="h-[34px] min-w-[136px]"
+                disabled={isRunning}
+                onClick={() => void handleRunInvestigation()}
+              >
+                <Play className="size-3.5" />
+                {isRunning ? '正在分析…' : '开始研判'}
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        {/* 开放式纵向画布 (max-w-1440px, 流畅单轴阅读与操作流) */}
+        <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-4 sm:px-6 sm:py-5">
+          {runError ? (
+            <Alert variant="warning" className="min-h-[44px] justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="size-4 shrink-0 text-[var(--ds-color-badge-orange)]" />
+                <AlertTitle className="text-[13px]">{runError}</AlertTitle>
+              </div>
+              <Button
+                variant="outline"
+                size="xs"
+                className="h-7 shrink-0"
+                onClick={() => setSpace('settings')}
+              >
+                前往设置
+              </Button>
+            </Alert>
           ) : null}
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => void handleRunInvestigation()}
-            loading={isRunning}
-          >
-            {!isRunning && <Play className="size-3" strokeWidth={1.8} />}
-            {isRunning ? '协同推演中' : '开始协同研判'}
-          </Button>
-        </div>
-      </div>
 
-      {runError ? (
-        <Alert
-          tone="danger"
-          className="mx-3 mt-2 shrink-0"
-          icon={<ShieldAlert className="size-4" strokeWidth={1.6} />}
-          title={runError}
-          action={
-            <Button variant="secondary" size="sm" onClick={() => setSpace('settings')}>
-              前往设置
-            </Button>
-          }
-        />
-      ) : null}
+          {/* Zone B: 核心结论 Hero 与快捷定位带 */}
+          <DecisionHero
+            card={currentCard}
+            onJumpSection={jumpSection}
+            onOpenResearch={() => setSpace('experiments')}
+          />
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_440px] xl:overflow-hidden">
-        <div className="flex min-h-0 flex-col xl:h-full">
-          <div className="h-[420px] shrink-0 p-3 xl:h-auto xl:min-h-0 xl:flex-1 xl:overflow-hidden">
+          {/* Zone C: R0–R5 协同推演过程板 (开放高度流) */}
+          <div id="investigation-process" className="scroll-mt-[72px]">
             <ProcessBoard events={runEvents} card={currentCard} isRunning={isRunning} />
           </div>
 
-          {/* 底部对话：追问与 A2UI 卡片 */}
-          <div className="flex h-[250px] shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--surface-base)]">
-            <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
-              <div className="flex items-center gap-2">
-                <span className="text-meta font-medium text-[var(--text-secondary)]">对话</span>
-                <span className="text-meta text-[var(--text-tertiary)]">
-                  追问结论与证据，回答会渲染成可交互卡片
+          {/* Zone D: 开放式追问与 A2UI 协作区 (随消息自然展开, 无外层卡片墙) */}
+          <section
+            id="investigation-chat"
+            aria-label="追问与 A2UI 对话"
+            className={`scroll-mt-[72px] space-y-3 ${
+              currentCard ? 'border-b border-[var(--ds-color-border-subtle)] pb-6' : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <MessageSquare className="size-4 shrink-0 text-[var(--ds-color-accent)]" />
+                <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
+                  追问与交互分析
+                </h2>
+                {chatTurns.length > 0 ? (
+                  <Badge variant="secondary" className="h-5 px-2 text-[11px]">
+                    {chatTurns.length} 条消息
+                  </Badge>
+                ) : null}
+                <span className="hidden truncate text-[12px] text-[var(--ds-color-text-muted)] md:inline">
+                  针对当前结论继续提问，或直接把 CSV / Excel / PDF 拖进页面补充资料
                 </span>
               </div>
-              {chatTurns.length === 0 ? (
-                <div className="flex max-w-[55%] flex-wrap justify-end gap-1">
-                  {['解释主要分歧', '哪些证据最关键', '给出下一步行动'].map((p) => (
-                    <Button
-                      key={p}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void handleSendChat(p)}
-                      className="h-6 rounded-full px-2 text-meta"
-                    >
-                      {p}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
+
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {PROMPT_CHIPS.map((p) => (
+                  <Button
+                    key={p}
+                    variant="secondary"
+                    size="xs"
+                    className="h-6 rounded-full px-2.5 text-[11px]"
+                    onClick={() => void handleSendChat(p)}
+                  >
+                    {p}
+                  </Button>
+                ))}
+
+                {chatTurns.length > 0 ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="h-7 px-2"
+                        aria-label={chatCollapsed ? '展开对话记录' : '收起对话记录'}
+                        onClick={() => setChatCollapsed((v) => !v)}
+                      >
+                        {chatCollapsed ? (
+                          <>
+                            <ChevronDown className="size-3.5" />
+                            展开对话
+                          </>
+                        ) : (
+                          <>
+                            <ChevronUp className="size-3.5" />
+                            收起对话
+                          </>
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent className="light-web-theme" data-accessibility="enhanced">
+                      {chatCollapsed ? '展开对话记录' : '折叠对话记录，只保留输入框'}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+              </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
-              {chatTurns.length === 0 ? (
-                <p className="text-dense leading-relaxed text-pretty text-[var(--text-tertiary)]">
-                  运行研判后，追问与可交互卡片会出现在这里。数字与结论都可以点开证据编号核对来源。
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {chatTurns.map((t) => (
-                    <div
-                      key={t.id}
-                      className={
-                        t.role === 'user'
-                          ? 'ml-10 rounded-lg border border-[var(--border-default)] bg-[var(--surface-elevated)] px-2.5 py-2 text-dense leading-relaxed text-[var(--text-primary)]'
-                          : 'mr-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2 text-dense leading-relaxed text-[var(--text-secondary)]'
-                      }
-                    >
-                      <div className="whitespace-pre-wrap text-pretty">{t.content || '…'}</div>
-                      {t.surfaceId ? (
+            {chatTurns.length > 0 && !chatCollapsed ? (
+              <div className="space-y-2.5">
+                {chatTurns.map((t) => (
+                  <div
+                    key={t.id}
+                    className={
+                      t.role === 'user'
+                        ? 'ml-auto max-w-[82%] rounded-[var(--ds-radius-panel)] border border-[rgb(9_105_218/24%)] bg-[var(--ds-color-accent-subtle)] px-3.5 py-2.5 text-[13px] leading-[21px] text-[var(--ds-color-heading)]'
+                        : 'max-w-[92%] rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3.5 py-2.5 text-[13px] leading-[21px] text-[var(--ds-color-text-secondary)]'
+                    }
+                  >
+                    <div className="whitespace-pre-wrap">{t.content || '…'}</div>
+                    {t.surfaceId ? (
+                      <div className="mt-2.5">
                         <A2uiSurfaceRenderer
                           surfaceId={t.surfaceId}
                           onAction={async (actionId, idempotencyKey) => {
@@ -392,21 +495,51 @@ export const InvestigationView: React.FC = () => {
                               id: `a_act_${Date.now()}`,
                               role: 'assistant',
                               content: res?.deduplicated
-                                ? `动作 ${actionId} 此前已执行（幂等键命中，未重复执行）。`
-                                : `动作 ${actionId} 已执行。`,
+                                ? `操作 ${actionId} 此前已执行过，本次未重复提交。`
+                                : `操作 ${actionId} 已完成。`,
                             });
                           }}
                         />
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
-            <div className="shrink-0 border-t border-[var(--border-subtle)] p-2">
-              <div className="flex items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--surface-inset)] py-1 pl-3 pr-1.5 transition-colors duration-[var(--dur-fast)] focus-within:border-[var(--border-strong)] focus-within:ring-1 focus-within:ring-[var(--focus-ring)]">
-                <Field
+            {/* 宽幅输入栏 (始终就绪) */}
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                aria-label="选择上传资料文件"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void ingestFile(file);
+                  e.target.value = '';
+                }}
+              />
+
+              <div className="flex h-11 w-full items-center gap-2 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-2.5 focus-within:border-[var(--ds-color-accent)] focus-within:bg-[var(--ds-color-surface)]">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 shrink-0"
+                      aria-label="上传资料文件"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Paperclip className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="light-web-theme" data-accessibility="enhanced">
+                    上传 CSV / Excel / PDF 资料
+                  </TooltipContent>
+                </Tooltip>
+
+                <Input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -416,43 +549,45 @@ export const InvestigationView: React.FC = () => {
                     }
                   }}
                   aria-label="追问研判结论"
-                  placeholder="追问结论与证据，或把 Excel / CSV / PDF 拖进窗口…"
-                  className="w-full border-0 bg-transparent px-0 py-1.5 focus-visible:outline-none"
+                  placeholder="就当前结论或证据继续提问，也可直接拖入 Excel / CSV / PDF 补充资料…"
+                  className="h-8 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:outline-none"
                 />
-                <Tooltip content="发送（Enter）" side="top">
-                  <IconButton
-                    label="发送"
-                    onClick={() => void handleSendChat()}
-                    disabled={!input.trim()}
-                    className="bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] hover:text-[var(--accent-ink)] disabled:opacity-40"
-                  >
-                    <Send className="size-3.5" strokeWidth={1.8} />
-                  </IconButton>
-                </Tooltip>
+
+                <Button
+                  size="sm"
+                  className="h-8 shrink-0 px-3"
+                  aria-label="发送追问"
+                  disabled={!input.trim()}
+                  onClick={() => void handleSendChat()}
+                >
+                  <Send className="size-3.5" />
+                  发送
+                </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <DecisionDossier
-          card={currentCard}
-          annotations={annList}
-          reviewComment={reviewComment}
-          setReviewComment={setReviewComment}
-          hitlBusy={hitlBusy}
-          hitlMsg={hitlMsg}
-          onHitl={(status) => void handleHitl(status)}
-          annBusy={annBusy}
-          onAddAnnotation={handleAddAnnotation}
-          onInspectEvidence={(item) => setInspectedEvidence(item)}
-          onRerun={() => void handleRunInvestigation()}
-          onGoLibrary={() => setSpace('library')}
-          onGoSettings={() => setSpace('settings')}
-          onOpenResearch={() => setSpace('experiments')}
-        />
-      </div>
+          {/* Zone E: 开放式结构化决策档案流 (三主体 → 分歧 → 置信度与核验 → HITL 与标注) */}
+          <DecisionDossier
+            card={currentCard}
+            annotations={annList}
+            reviewComment={reviewComment}
+            setReviewComment={setReviewComment}
+            hitlBusy={hitlBusy}
+            hitlMsg={hitlMsg}
+            onHitl={(status) => void handleHitl(status)}
+            annBusy={annBusy}
+            onAddAnnotation={handleAddAnnotation}
+            onInspectEvidence={(item) => setInspectedEvidence(item)}
+            onRerun={() => void handleRunInvestigation()}
+            onGoLibrary={() => setSpace('library')}
+            onGoSettings={() => setSpace('settings')}
+          />
+        </main>
 
-      <EvidenceDrawer evidence={inspectedEvidence} onClose={() => setInspectedEvidence(null)} />
-    </section>
+        {/* 右侧按需滑出证据溯源抽屉 */}
+        <EvidenceDrawer evidence={inspectedEvidence} onClose={() => setInspectedEvidence(null)} />
+      </section>
+    </TooltipProvider>
   );
 };
