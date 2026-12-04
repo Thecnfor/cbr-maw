@@ -163,28 +163,35 @@ export const PersonalSpace: React.FC<PersonalSpaceProps> = ({
       aria-haspopup="dialog"
       title={collapsed ? `个人空间 · 今日 ${formatTokens(todayTokens)} tokens` : undefined}
       className={cn(
-        'group flex h-9 w-full items-center rounded-md px-2.5 text-left transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+        // 收起时左内边距 6px，让 28px 头像在 40px 可用宽度内居中；
+        // 展开时 10px 与导航图标对齐。padding 与右侧标签用同一时长过渡，
+        // 图标是一段平滑漂移而非瞬跳，避免撕裂感。
+        'group flex h-9 w-full items-center overflow-hidden rounded-md text-left transition-[background-color,padding] duration-[var(--dur-base)] ease-[var(--ease-out)]',
         'hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]',
-        collapsed ? 'justify-center' : 'gap-2.5',
+        collapsed ? 'pl-1.5 pr-0' : 'px-2.5',
         open && 'bg-[var(--surface-elevated)]',
       )}
     >
       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--surface-base)] text-[var(--text-secondary)]">
         <UserRound className="size-3.5" strokeWidth={1.6} />
       </span>
-      {!collapsed ? (
-        <>
-          <span className="min-w-0 flex-1 truncate text-dense font-medium text-[var(--text-primary)]">
-            个人空间
-          </span>
-          <span className="shrink-0 text-meta text-[var(--text-tertiary)]">
+      <span
+        aria-hidden={collapsed || undefined}
+        className={cn(
+          'grid min-w-0 flex-1 overflow-hidden transition-[grid-template-columns,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)]',
+          collapsed ? 'grid-cols-[0fr] opacity-0' : 'grid-cols-[1fr] opacity-100',
+        )}
+      >
+        <span className="flex min-w-0 items-center justify-between gap-2 overflow-hidden pl-2.5">
+          <span className="min-w-0 truncate text-dense font-medium text-[var(--text-primary)]">个人空间</span>
+          <span className="shrink-0 whitespace-nowrap text-meta text-[var(--text-tertiary)]">
             今日{' '}
             <span className="font-mono-code tabular-nums text-[var(--text-secondary)]">
               {usage ? formatTokens(todayTokens) : '—'}
             </span>
           </span>
-        </>
-      ) : null}
+        </span>
+      </span>
     </button>
   );
 

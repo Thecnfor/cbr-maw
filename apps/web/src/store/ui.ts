@@ -39,6 +39,9 @@ interface UiState {
   /** 右侧 AI 侧舱。SPA 三栏里的第三栏，默认展开，开合状态跨会话保留。 */
   aiDockOpen: boolean;
   setAiDockOpen: (v: boolean) => void;
+  /** 全屏工作台右侧「过程」抽屉。默认打开，跨页面与重启保留。 */
+  processDrawerOpen: boolean;
+  setProcessDrawerOpen: (v: boolean) => void;
 
   welcomeOpen: boolean;
   setWelcomeOpen: (v: boolean) => void;
@@ -82,6 +85,21 @@ export const useUiStore = create<UiState>((set) => ({
       /* 隐私模式不可写，当前会话内仍然生效。 */
     }
     set({ aiDockOpen });
+  },
+  processDrawerOpen: (() => {
+    try {
+      return localStorage.getItem('cbr_process_drawer_open') !== '0';
+    } catch {
+      return true;
+    }
+  })(),
+  setProcessDrawerOpen: (processDrawerOpen) => {
+    try {
+      localStorage.setItem('cbr_process_drawer_open', processDrawerOpen ? '1' : '0');
+    } catch {
+      /* 隐私模式不可写，当前会话内仍然生效。 */
+    }
+    set({ processDrawerOpen });
   },
 
   welcomeOpen: !localStorage.getItem('cbr_onboarded'),

@@ -1,6 +1,7 @@
 import {
   Dialog as RDialog,
   DropdownMenu as RDropdownMenu,
+  HoverCard as RHoverCard,
   Popover as RPopover,
   Tooltip as RTooltip,
 } from 'radix-ui';
@@ -105,6 +106,38 @@ export const PopoverContent: React.FC<{
       {children}
     </RPopover.Content>
   </RPopover.Portal>
+);
+
+/**
+ * HoverCard —— 悬停即就地展开的富信息卡（如证据溯源）。
+ * 打开/关闭用与弹出面板一致的轻量显影，尊重 prefers-reduced-motion。
+ */
+export const HoverCard = RHoverCard.Root;
+export const HoverCardTrigger = RHoverCard.Trigger;
+
+export const HoverCardContent: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  align?: 'start' | 'center' | 'end';
+  sideOffset?: number;
+}> = ({ children, className, side = 'top', align = 'start', sideOffset = 6 }) => (
+  <RHoverCard.Portal>
+    <RHoverCard.Content
+      side={side}
+      align={align}
+      sideOffset={sideOffset}
+      className={cn(
+        'z-[var(--z-modal)] w-64 origin-[var(--radix-hover-card-content-transform-origin)] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-overlay)] p-2.5 text-[var(--text-primary)] shadow-[var(--shadow-e3)] outline-none',
+        'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-1',
+        'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+        'data-[side=bottom]:data-[state=open]:slide-in-from-top-1',
+        className,
+      )}
+    >
+      {children}
+    </RHoverCard.Content>
+  </RHoverCard.Portal>
 );
 
 export const Sheet: React.FC<{

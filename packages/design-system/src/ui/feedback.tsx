@@ -71,6 +71,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     <Comp
       ref={ref}
       data-slot="button"
+      data-variant={variant}
       {...(asChild ? {} : { type })}
       aria-busy={loading || undefined}
       disabled={asChild ? undefined : disabled || loading}

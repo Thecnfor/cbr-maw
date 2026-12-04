@@ -59,7 +59,10 @@
 | 表面 | `--surface-sunken / base / elevated / inset / overlay` | 浅色：`#ffffff` / `#ffffff` / `#eaeef2` / `#f6f8fa` / `#ffffff`；深色：`#000000` / `#0a0a0a` / `#1f1f1f` / `#111111` / `#1f1f1f` |
 | 描边 | `--border-subtle / default / strong` | 浅色：`#d8dee4` / `#d1d9e0` / `#afb8c1`；深色：`#1f1f1f` / `#2e2e2e` / `#444444` |
 | 文字 | `--text-primary / secondary / tertiary` | 浅色：`#1f2328` / `#424a53` / `#59636e`；深色：`#fafafa` / `#a1a1a1` / `#8f8f8f` |
-| 动效与层级 | `--ease-out`、`--dur-fast 110ms / base 170ms / slow 240ms`、`--z-sticky 10 / overlay 40 / modal 50 / toast 60` | 状态反馈 ≤ 180ms，禁止任意 z 值 |
+| 主操作与状态 | `--accent-primary`、`--{ok,info,warn,danger,idle}-{solid,ink,tint,border}` | `solid` 给点线图标；`ink` 给文字；`tint/border` 给底与描边 |
+| 角色色 | `--role-{regulator,institution,investor}-{ink,tint}` | 与状态色隔离，避免“谁”和“多严重”撞色 |
+| 阴影与动效 | `--shadow-e1 / e2 / e3`、`--ease-out`、`--dur-fast 140ms / base 180ms / slow 260ms` | 反馈 ≤ 180ms |
+| 层级 | `--z-sticky 10 / overlay 40 / modal 50 / toast 60` | 禁止任意 z 值 |
 
 ## 3. 开放式页面布局模式
 
@@ -75,16 +78,20 @@
 
 ## 4. 组件词汇
 
-- **通用工作台基元**（`@cbr-maw/design-system`）：`IconButton`、`Kbd`、`Toaster`、`Tooltip`、`TooltipProvider` 及 A2UI 渲染层（`@cbr-maw/a2ui-catalog`、`@cbr-maw/a2ui-react`）。
+- **通用工作台基元**（`@cbr-maw/design-system`）：`Button`、`IconButton`、`Badge`、`StatusDot`、`Alert`、`RiskBadge`、`Dialog`、`HoverCard`、`Kbd`、`Toaster`、`Tooltip`、`EmptyState`、`Skeleton` 及 A2UI 渲染层（`@cbr-maw/a2ui-catalog`、`@cbr-maw/a2ui-react`）。
 - **分析空间 UI 基元**（`apps/web/src/components/ui/*`，基于 `radix-ui` 封装并绑定 `--ds-*`）：`Alert`、`Badge`、`Button`、`Card`（仅用于独立内部容器或小卡，不作外墙）、`Checkbox`、`Input`、`Label`、`Popover`、`Progress`、`ScrollArea`、`Select`、`Separator`、`Sheet`、`Skeleton`、`Table`、`Tabs`、`Textarea`、`Tooltip`。
 - **可访问性与键盘**：所有下拉、弹出层、选项卡、抽屉均由 Radix 实现 Esc 关闭、方向键切换与焦点还原；图表（`EChartBox`）均提供 `role="img"` 与语义化 `aria-label`。
 
 ## 5. 交互与反噪音约束
 
-- **按下即反馈**：按钮 `:active` 缩放 `0.985`；焦点环统一 `2px solid #0969da` + `2px` offset，禁止无替代指示的 `outline-none`。
-- **空状态轻量化**：无运行数据时使用单行 `min-h-[44px]` 虚线提示条或直接提示主操作路径，不再渲染大块空白占位卡。
-- **避免重复信息与装饰噪音**：同一结论或操作不在顶部栏与底部重复摆设；不写渐变文字、毛玻璃花哨光晕或与业务无关的“技术感”等宽装饰（`font-mono` 只用于数字、日期、代码与 ID）。
-- **通俗自然文案**：UI 面向真实研判人员，优先使用自然直观的中文表达（如 `三方协同`、`警戒线`、`人工复核`、`历史研判记录`），不堆砌生硬内部术语。
+- **按下即反馈**：`:active` 缩放 `0.985`，`--dur-fast`；不做点击后延迟动画。
+- **焦点可见**：全局 `:focus-visible` 统一 `2px` 蓝环 + `2px` offset（浅色 `#0969da`），不允许无替代指示的 `outline-none`。
+- **动效只表达状态变化**，不做装饰，且默认无位移：
+  - 路由切换只做透明度显影，**禁止平移**；从全屏工作台返回不给侧栏加滑入。
+  - AI 侧舱宽度过渡走 `--dur-slow`；拖动改宽（`useResizableWidth.ts`）时关闭过渡并跟手。
+  - 切会话时先定位到记忆的滚动位置（`scrollMemory.ts`）再显影，带安全兜底，不长期停留在透明态。
+  - 聊天滚动条（`.scrollbar-on-hover`）默认隐藏、悬停显现且轨道占位，避免左右抖动；尊重 `prefers-reduced-motion` 等系统偏好。
+- **空状态轻量化与自然文案**：无运行数据时使用单行 `min-h-[44px]` 虚线提示条；避免重复按钮或说明，优先使用自然直观的中文表达（如 `三方协同`、`警戒线`、`人工复核`、`历史研判记录`）；`font-mono` 只用于数字、日期、代码与 ID。
 
 ## 6. 桌面端窗口
 
@@ -104,10 +111,18 @@
 - 路由是唯一真源：TanStack Router + hash history，路径 `#/{space}`，`space` 只接受 `apps/web/src/lib/spaces.ts` 白名单（`ai`、`situation`、`investigation`、`experiments`、`library`、`doctor`、`settings`）。
 - 可深链接参数：`run`（某次研判）、`campaign`（历史档案）、`panel`（`card`/`data`/`history`）、`asof`、`mode`。
 - Zustand 拆三份，禁止混放：`store/ui.ts`（主题、侧栏、AiDock、6 步新手引导）、`store/case.ts`（当前时点、决策卡、证据抽屉）、`store/run.ts`（流式事件与对话）。
+- 本地持久化只存界面偏好（如 `cbr_theme`、`cbr_sidebar_collapsed`、`cbr_ai_dock_open`、面板宽度与滚动记忆 `lib/scrollMemory.ts`），不缓存服务端业务数据。
 - 服务端数据一律归 React Query；API 统一走 `apps/web/src/lib/api.ts`，SSE 使用 `eventsource-parser`。
 
-## 9. 工程与桌面端安全基线
+## 9. 桌面端行为与安全基线
 
-- 提交前门禁：`npx.cmd biome check`、`pnpm typecheck`、`pnpm test`、`pnpm --filter @cbr-maw/web build`、`pnpm verify:contracts` 均需通过，不得放宽 `biome.json` 或 `tsconfig` 规则。
+- 视图同步加载并空闲预取；正文外默认禁止文本选择与链接拖拽，`main`、弹层、输入框与代码块仍可选中复制。
+- 光标策略（混合）：主操作按钮与链接为 `pointer`，其余密集按钮/菜单/选项卡保持箭头。
 - Electron 安全基线不可回退：`sandbox` 与 `contextIsolation` 常开、`nodeIntegration: false`、权限请求全拒、导航按 URL 源精确比对、`window.open` 仅放行 `https` 外链。
+- 本地 API 只接受 `cbr-app://local` 与 localhost 来源，拒绝 `Sec-Fetch-Site: cross-site`。
+
+## 10. 工程验证与验收
+
+- 门禁：`npx.cmd biome check`、`pnpm typecheck`、`pnpm test`、`pnpm --filter @cbr-maw/web build`、`pnpm verify:contracts` 均需通过，不得放宽 `biome.json` 或 `tsconfig` 规则。
 - 对比度回归：Shell/Geist 基线由 `packages/design-system/src/contrast.test.ts` 锁定（正文与语义色在四类表面均 ≥ 4.5:1）。
+- 可访问性与键盘：每个视图唯一 `h1`、`main`/`nav`/`header` 地标齐全；键盘可完成空间切换、命令面板开关、标签页切换与弹层焦点还原。

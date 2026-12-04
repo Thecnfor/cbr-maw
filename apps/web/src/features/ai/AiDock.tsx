@@ -3,9 +3,10 @@ import type { AgentMessage } from '@cbr-maw/contracts';
 import { Badge, IconButton, Spinner, Textarea, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { gsap } from 'gsap';
 import { ChevronDown, Maximize2, PanelRightClose, Send, Square, X } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchAgentSession,
   fetchMonitor,
@@ -15,7 +16,9 @@ import {
   triggerKbIndex,
   triggerSweep,
 } from '../../lib/api';
+import { getScrollTop, makeScrollKey, setScrollTop } from '../../lib/scrollMemory';
 import { isSpace, SPACE_META } from '../../lib/spaces';
+import { useResizableWidth } from '../../lib/useResizableWidth';
 import { useAgentSessionStore } from '../../store/agentSession';
 import { useCaseStore } from '../../store/case';
 import { usePageContextStore } from '../../store/pageContext';
@@ -62,12 +65,21 @@ export const AiDock: React.FC = () => {
   const [contextOpen, setContextOpen] = useState(false);
   const [dismissedEvent, setDismissedEvent] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [composerHeight, setComposerHeight] = useState(96);
   const applyA2ui = useA2uiStore((s) => s.applyMessage);
   const abortRef = useRef<AbortController | null>(null);
   const loadedRef = useRef<string | null>(null);
-  const composerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const eventRef = useRef<HTMLDivElement>(null);
+  const turnsCountRef = useRef(0);
+  const prevTurnsRef = useRef(0);
+  const hasRenderedRef = useRef(false);
+  const [listHidden, setListHidden] = useState(false);
+  const dockInnerRef = useRef<HTMLDivElement>(null);
+  const pendingRestoreRef = useRef<string | null>(null);
+  const displayedSessionRef = useRef<string | null>(null);
+  const saveFrameRef = useRef<number>(0);
+  const panel = useResizableWidth('cbr_ai_dock_width', { defaultWidth: 372, min: 320, max: 640 });
 
   const monitorQuery = useQuery({
     queryKey: ['monitor'],
@@ -115,6 +127,19 @@ export const AiDock: React.FC = () => {
     (event) => event.ts !== dismissedEvent && event.level !== 'info',
   );
 
+  // 系统提示（监测事件）出现时做一次克制的高层显影，不做位移堆叠。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 事件时间戳变化即视为“有新提示”。
+  useEffect(() => {
+    const el = eventRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gsap.fromTo(
+      el,
+      { opacity: 0, y: -3 },
+      { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out', clearProps: 'transform,opacity' },
+    );
+  }, [latestEvent?.ts]);
+
   // 跟随左侧会话栏的当前会话；切换后重新载入消息。
   useEffect(() => {
     if (!open || !sessionId) {
@@ -124,7 +149,18 @@ export const AiDock: React.FC = () => {
     if (loadedRef.current === sessionId) return;
     loadedRef.current = sessionId;
     void fetchAgentSession(sessionId)
-      .then((detail) => setTurns(detail.messages))
+      .then((detail) => {
+        // 切会话属于低优先级更新，用 transition 让输入与滚动保持跟手，减少掉帧。
+        displayedSessionRef.current = sessionId;
+        // 只在「屏幕上已有内容、且新会话也有内容」时才做换页显影；
+        // 首次打开或空会话不隐藏，避免空白与卡在透明的风险。
+        if (hasRenderedRef.current && detail.messages.length > 0) {
+          setListHidden(true);
+        }
+        startTransition(() => setTurns(detail.messages));
+        // 内容就位后的下一个 effect 负责把该会话上次的滚动位置还原。
+        pendingRestoreRef.current = sessionId;
+      })
       .catch(() => undefined);
   }, [open, sessionId]);
 
@@ -132,21 +168,84 @@ export const AiDock: React.FC = () => {
   // 从 /ai 返回时仍然保持用户上次的选择。
   const onAiStage = space === 'ai';
 
-  // 输入区高度参与滚动留白，避免最后一条消息被毛玻璃挡住。
+  // 记录是否已有内容渲染过：只有内容替换时才做换页显影。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 以条数变化作为“已有内容”的信号。
   useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setComposerHeight(el.offsetHeight));
-    observer.observe(el);
-    setComposerHeight(el.offsetHeight);
-    return () => observer.disconnect();
-  }, [open]);
+    if (turns.length > 0) hasRenderedRef.current = true;
+  }, [turns.length]);
 
+  // 安全兜底：列表不允许长期停在透明状态（否则新对话内容会消失到刷新）。
+  useEffect(() => {
+    if (!listHidden) return;
+    const timer = window.setTimeout(() => setListHidden(false), 800);
+    return () => window.clearTimeout(timer);
+  }, [listHidden]);
+
+  // 滚动策略：切会话时还原该会话上次的位置；同一会话内仅在
+  // 正在生成或本来就在底部时跟随新消息，避免每次切会话都被拽到底。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sessionId 只用于比对待还原会话。
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+    // 只有「条数确实变多」（新消息）才允许自动跟随；
+    // 切会话带来的整段替换、或卡片等引起的重渲染不再把视图拽到底。
+    const appended = turns.length > prevTurnsRef.current;
+    prevTurnsRef.current = turns.length;
+    if (pendingRestoreRef.current === sessionId) {
+      pendingRestoreRef.current = null;
+      const key = makeScrollKey('dock', sessionId);
+      const saved = key ? getScrollTop(key) : null;
+      requestAnimationFrame(() => {
+        el.scrollTop = saved ?? el.scrollHeight;
+        // 先定位、后显影：由隐藏状态切回可见，CSS 过渡完成淡入。
+        setListHidden(false);
+      });
+      return;
+    }
+    // 非换页路径下确保列表可见（自愈）。
+    setListHidden(false);
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    if (busy || (appended && nearBottom)) {
+      el.scrollTo({ top: el.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+    }
   }, [turns, busy]);
+
+  // 滚动时按帧节流写入该会话的位置。
+  const handleScroll = useCallback(() => {
+    const key = makeScrollKey('dock', sessionId);
+    // 内容还没切换到该会话前，旧内容产生的滚动事件不能写进新会话的记忆。
+    if (!key || displayedSessionRef.current !== sessionId || saveFrameRef.current) return;
+    saveFrameRef.current = requestAnimationFrame(() => {
+      saveFrameRef.current = 0;
+      const el = scrollRef.current;
+      if (el) setScrollTop(key, el.scrollTop);
+    });
+  }, [sessionId]);
+
+  useEffect(
+    () => () => {
+      if (saveFrameRef.current) cancelAnimationFrame(saveFrameRef.current);
+    },
+    [],
+  );
+
+  // 新消息入场：只在「逐条追加」时给最后一条做一次轻微显影；
+  // 切换会话是整段批量替换，不播放逐条动画，否则会闪。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 以长度变化作为“有新消息”的触发信号。
+  useEffect(() => {
+    const prev = turnsCountRef.current;
+    turnsCountRef.current = turns.length;
+    if (prev === 0 || turns.length - prev !== 1) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const list = messageListRef.current;
+    const last = list?.lastElementChild as HTMLElement | null;
+    if (!last) return;
+    gsap.fromTo(
+      last,
+      { opacity: 0, y: 6 },
+      { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out', clearProps: 'transform,opacity' },
+    );
+  }, [turns.length]);
 
   const appendDelta = (messageId: string, delta: string) =>
     setTurns((prev) => prev.map((m) => (m.id === messageId ? { ...m, content: m.content + delta } : m)));
@@ -243,7 +342,8 @@ export const AiDock: React.FC = () => {
   const stop = () => abortRef.current?.abort();
 
   const expand = () => {
-    setOpen(false);
+    // 不改侧舱开合状态：/ai 本来就会隐藏侧舱，返回时仍保持原样，
+    // 全屏页自带淡入，切过去不会像整块布局被硬替换。
     void navigate({ to: '/$space', params: { space: 'ai' }, search: {} });
   };
 
@@ -294,14 +394,29 @@ export const AiDock: React.FC = () => {
       aria-label="AI 工作台"
       aria-hidden={!open}
       inert={!open}
-      className={`relative flex shrink-0 flex-col overflow-hidden border-l border-[var(--border-subtle)] transition-[width] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
-        open ? 'w-[372px]' : 'w-0 border-transparent'
+      className={`relative flex shrink-0 flex-col overflow-hidden ${
+        panel.dragging
+          ? 'transition-none'
+          : 'transition-[width] duration-[var(--dur-slow)] ease-[var(--ease-out)]'
       }`}
+      style={{ width: open ? panel.width : 0 }}
     >
+      <hr
+        aria-label="调整工作台宽度"
+        aria-orientation="vertical"
+        {...panel.handleProps}
+        className={`absolute top-0 left-0 z-20 h-full w-3 cursor-col-resize touch-none border-y-0 border-r-0 border-l-2 transition-[border-color] duration-[var(--dur-fast)] ease-[var(--ease-out)] focus-visible:outline-none ${
+          panel.dragging
+            ? 'border-[var(--accent-primary)]'
+            : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+        }`}
+      />
       <div
-        className={`relative flex h-full w-[372px] flex-col transition-[opacity,transform] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
+        ref={dockInnerRef}
+        className={`relative flex h-full flex-col transition-[opacity,transform] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
           open ? 'translate-x-0 opacity-100' : 'translate-x-3 opacity-0'
         }`}
+        style={{ width: panel.width }}
       >
         <header className="shrink-0">
           <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
@@ -368,11 +483,11 @@ export const AiDock: React.FC = () => {
           </div>
         </header>
 
-        <div className="relative min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 flex-col">
           <div
             ref={scrollRef}
-            className="absolute inset-0 overflow-y-auto overscroll-contain px-3 pt-3"
-            style={{ paddingBottom: composerHeight + 12 }}
+            onScroll={handleScroll}
+            className="scrollbar-on-hover min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-3"
           >
             {turns.length === 0 ? (
               <div className="space-y-1.5 px-1 py-1">
@@ -390,7 +505,12 @@ export const AiDock: React.FC = () => {
                 </dl>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div
+                ref={messageListRef}
+                className={`space-y-3 transition-opacity duration-300 ease-[var(--ease-out)] ${
+                  listHidden ? 'opacity-0' : 'opacity-100'
+                }`}
+              >
                 {turns.map((turn, index) =>
                   turn.role === 'user' ? (
                     <div
@@ -443,12 +563,12 @@ export const AiDock: React.FC = () => {
             )}
           </div>
 
-          <div
-            ref={composerRef}
-            className="absolute inset-x-0 bottom-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)]/55 px-2 pb-2 pt-1.5 backdrop-blur-xl"
-          >
+          <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)]/55 px-2 pb-2 pt-1.5 backdrop-blur-xl">
             {latestEvent ? (
-              <div className="mb-1.5 flex items-start gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)]/70 px-2 py-1.5">
+              <div
+                ref={eventRef}
+                className="mb-1.5 flex items-start gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)]/70 px-2 py-1.5"
+              >
                 <span
                   aria-hidden
                   className={`mt-1.5 size-1.5 shrink-0 rounded-full ${eventTone(latestEvent.level)}`}
@@ -529,8 +649,20 @@ const A2uiSurfaces: React.FC<{ surfaceId: string; onDone: (label: string) => voi
   onDone,
 }) => {
   const [pending, setPending] = useState(false);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  // 结构化卡片是动态生成的，出现时做一次克制显影，避免整块硬切入。
+  useEffect(() => {
+    const el = surfaceRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gsap.fromTo(
+      el,
+      { opacity: 0, y: 6 },
+      { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform,opacity' },
+    );
+  }, []);
   return (
-    <>
+    <div ref={surfaceRef}>
       {pending ? <Spinner className="mb-1 size-3" /> : null}
       <A2uiRendererBridge
         surfaceId={surfaceId}
@@ -544,7 +676,7 @@ const A2uiSurfaces: React.FC<{ surfaceId: string; onDone: (label: string) => voi
           }
         }}
       />
-    </>
+    </div>
   );
 };
 

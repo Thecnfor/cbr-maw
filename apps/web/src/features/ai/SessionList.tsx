@@ -236,13 +236,13 @@ export const SessionList: React.FC<SessionListProps> = ({ variant, withSearch, f
             {pinned.length > 0 ? (
               <div className="mb-2">
                 <GroupLabel label="置顶" count={pinned.length} />
-                <div className="space-y-px">{pinned.map(renderRow)}</div>
+                <div className="space-y-1">{pinned.map(renderRow)}</div>
               </div>
             ) : null}
             {groups.map((group) => (
               <div key={group.label} className="mb-2 last:mb-0">
                 <GroupLabel label={group.label} count={group.items.length} />
-                <div className="space-y-px">{group.items.map(renderRow)}</div>
+                <div className="space-y-1">{group.items.map(renderRow)}</div>
               </div>
             ))}
           </>

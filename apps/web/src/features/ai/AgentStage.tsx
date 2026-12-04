@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { gsap } from 'gsap';
 import { Database, FileText, PanelRight, PanelRightClose, Send, Square } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AgentDreamResponse,
   fetchAgentMemory,
@@ -19,9 +19,12 @@ import {
   triggerKbIndex,
   triggerSweep,
 } from '../../lib/api';
+import { getScrollTop, makeScrollKey, setScrollTop } from '../../lib/scrollMemory';
+import { useResizableWidth } from '../../lib/useResizableWidth';
 import { useAgentSessionStore } from '../../store/agentSession';
 import { useCaseStore } from '../../store/case';
 import { usePageContextStore } from '../../store/pageContext';
+import { useUiStore } from '../../store/ui';
 import { AssistantContent } from './AssistantContent';
 import type { OpenUiAction } from './openui';
 import { SuggestionChips } from './SuggestionChips';
@@ -82,12 +85,24 @@ export const AgentStage: React.FC = () => {
   const [dream, setDream] = useState<AgentDreamResponse | null>(null);
   const [dreamBusy, setDreamBusy] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [composerHeight, setComposerHeight] = useState(104);
+  const drawerOpen = useUiStore((s) => s.processDrawerOpen);
+  const setDrawerOpen = useUiStore((s) => s.setProcessDrawerOpen);
   const abortRef = useRef<AbortController | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const composerRef = useRef<HTMLDivElement>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const lastCountRef = useRef(0);
+  const prevMessagesRef = useRef(0);
+  const hasRenderedRef = useRef(false);
+  const [listHidden, setListHidden] = useState(false);
+  const pendingRestoreRef = useRef<string | null>(null);
+  const displayedSessionRef = useRef<string | null>(null);
+  const saveFrameRef = useRef<number>(0);
+  const drawerPanel = useResizableWidth('cbr_process_drawer_width', {
+    defaultWidth: 300,
+    min: 260,
+    max: 560,
+  });
 
   const sessionsQuery = useQuery({ queryKey: ['agent-sessions'], queryFn: fetchAgentSessions });
   const detailQuery = useQuery({
@@ -142,40 +157,92 @@ export const AgentStage: React.FC = () => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: busy 刻意不加入依赖，避免打断流式回答。
   useEffect(() => {
     if (detailQuery.data && !busy) {
-      setMessages(detailQuery.data.messages);
+      // 切会话属于低优先级更新，用 transition 保持滚动与输入跟手，减少掉帧。
+      displayedSessionRef.current = sessionId;
+      // 只在「屏幕上已有内容、且新会话也有内容」时才做换页显影；
+      // 首次进入或空会话不隐藏，避免出现空白与卡在透明的风险。
+      if (hasRenderedRef.current && detailQuery.data.messages.length > 0) {
+        setListHidden(true);
+      }
+      startTransition(() => setMessages(detailQuery.data.messages));
       setLiveTools([]);
       setError(null);
+      // 内容就位后还原该会话上次的滚动位置。
+      pendingRestoreRef.current = sessionId;
     }
   }, [detailQuery.dataUpdatedAt]);
 
   useEffect(() => {
     if (!stageRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // 只做极轻微的缩放就位，不做透明度：进入全屏应立即看到内容，
+    // 不能先空白几百毫秒再淡入。
     const ctx = gsap.context(() => {
       gsap.fromTo(
         stageRef.current,
-        { opacity: 0, scale: 0.992 },
-        { opacity: 1, scale: 1, duration: 0.26, ease: 'power2.out', clearProps: 'transform' },
+        { scale: 0.996 },
+        { scale: 1, duration: 0.18, ease: 'power2.out', clearProps: 'transform' },
       );
     });
     return () => ctx.revert();
   }, []);
 
+  // 记录是否已有内容渲染过：只有内容替换时才做换页显影。
+  useEffect(() => {
+    if (messages.length > 0) hasRenderedRef.current = true;
+  }, [messages.length]);
+
+  // 安全兜底：任何情况下不允许列表长期停在透明状态。
+  useEffect(() => {
+    if (!listHidden) return;
+    const timer = window.setTimeout(() => setListHidden(false), 800);
+    return () => window.clearTimeout(timer);
+  }, [listHidden]);
+
+  // 滚动策略：切会话时还原该会话上次的位置；同一会话内仅在
+  // 正在生成或本来就在底部时跟随新消息。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sessionId 只用于比对待还原会话。
   useEffect(() => {
     const el = threadRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+    // 只有条数确实变多（新消息）才自动跟随；整段替换不拽到底。
+    const appended = messages.length > prevMessagesRef.current;
+    prevMessagesRef.current = messages.length;
+    if (pendingRestoreRef.current === sessionId) {
+      pendingRestoreRef.current = null;
+      const key = makeScrollKey('stage', sessionId);
+      const saved = key ? getScrollTop(key) : null;
+      requestAnimationFrame(() => {
+        el.scrollTop = saved ?? el.scrollHeight;
+        // 先定位、后显影：由隐藏状态切回可见，CSS 过渡完成淡入。
+        setListHidden(false);
+      });
+      return;
+    }
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    // 非换页路径下确保列表是可见的（自愈）。
+    setListHidden(false);
+    if (busy || (appended && nearBottom)) {
+      el.scrollTo({ top: el.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+    }
   }, [messages, busy]);
 
-  // 输入区高度参与滚动留白，最后一条消息不会被毛玻璃挡住。
+  // 新消息入场：只在「逐条追加」时给最后一条做轻微显影，
+  // 批量载入历史（长度跳跃）不逐条播动画，避免整屏乱动。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 以长度变化作为“有新消息”的触发信号。
   useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setComposerHeight(el.offsetHeight));
-    observer.observe(el);
-    setComposerHeight(el.offsetHeight);
-    return () => observer.disconnect();
-  }, []);
+    const prev = lastCountRef.current;
+    lastCountRef.current = messages.length;
+    if (prev === 0 || messages.length - prev !== 1) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const last = messageListRef.current?.lastElementChild as HTMLElement | null;
+    if (!last) return;
+    gsap.fromTo(
+      last,
+      { opacity: 0, y: 6 },
+      { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out', clearProps: 'transform,opacity' },
+    );
+  }, [messages.length]);
 
   const lastAssistant = useMemo(
     () => [...messages].reverse().find((m) => m.role === 'assistant' && m.content.trim()),
@@ -331,6 +398,25 @@ export const AgentStage: React.FC = () => {
 
   const stop = () => abortRef.current?.abort();
 
+  // 滚动时按帧节流写入该会话的位置。
+  const handleScroll = useCallback(() => {
+    const key = makeScrollKey('stage', sessionId);
+    // 内容还没切换到该会话前，旧内容产生的滚动事件不能写进新会话的记忆。
+    if (!key || displayedSessionRef.current !== sessionId || saveFrameRef.current) return;
+    saveFrameRef.current = requestAnimationFrame(() => {
+      saveFrameRef.current = 0;
+      const el = threadRef.current;
+      if (el) setScrollTop(key, el.scrollTop);
+    });
+  }, [sessionId]);
+
+  useEffect(
+    () => () => {
+      if (saveFrameRef.current) cancelAnimationFrame(saveFrameRef.current);
+    },
+    [],
+  );
+
   const memoryHits = memoryQuery.data?.res?.hits ?? [];
   const memoryStats = memoryQuery.data?.stats ?? {};
 
@@ -355,7 +441,7 @@ export const AgentStage: React.FC = () => {
           <Tooltip content={drawerOpen ? '收起过程' : '过程'} side="bottom">
             <IconButton
               label={drawerOpen ? '收起过程' : '过程'}
-              onClick={() => setDrawerOpen((value) => !value)}
+              onClick={() => setDrawerOpen(!drawerOpen)}
               className={drawerOpen ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)]' : ''}
             >
               <PanelRight className="size-4" strokeWidth={1.6} />
@@ -363,11 +449,11 @@ export const AgentStage: React.FC = () => {
           </Tooltip>
         </header>
 
-        <div className="relative min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 flex-col">
           <div
             ref={threadRef}
-            className="absolute inset-0 overflow-y-auto overscroll-contain px-6 pt-5"
-            style={{ paddingBottom: composerHeight + 16 }}
+            onScroll={handleScroll}
+            className="scrollbar-on-hover min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4 pt-5"
           >
             {messages.length === 0 ? (
               <div className="mx-auto max-w-[720px]">
@@ -387,7 +473,12 @@ export const AgentStage: React.FC = () => {
                 ) : null}
               </div>
             ) : (
-              <div className="mx-auto max-w-[760px] space-y-4">
+              <div
+                ref={messageListRef}
+                className={`mx-auto max-w-[760px] space-y-4 transition-opacity duration-300 ease-[var(--ease-out)] ${
+                  listHidden ? 'opacity-0' : 'opacity-100'
+                }`}
+              >
                 {messages.map((message, index) => (
                   <MessageBubble
                     key={message.id}
@@ -407,10 +498,7 @@ export const AgentStage: React.FC = () => {
             )}
           </div>
 
-          <div
-            ref={composerRef}
-            className="absolute inset-x-0 bottom-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)]/55 px-6 pb-3 pt-2 backdrop-blur-xl"
-          >
+          <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)]/55 px-6 pb-3 pt-2 backdrop-blur-xl">
             <div className="mx-auto max-w-[760px]">
               {messages.length === 0 ? (
                 <SuggestionChips
@@ -460,14 +548,28 @@ export const AgentStage: React.FC = () => {
         aria-label="过程"
         aria-hidden={!drawerOpen}
         inert={!drawerOpen}
-        className={`flex shrink-0 flex-col overflow-hidden border-l bg-[var(--surface-base)] transition-[width,border-color] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
-          drawerOpen ? 'w-[300px] border-[var(--border-subtle)]' : 'w-0 border-transparent'
+        className={`relative flex shrink-0 flex-col overflow-hidden bg-[var(--surface-base)] ${
+          drawerPanel.dragging
+            ? 'transition-none'
+            : 'transition-[width] duration-[var(--dur-slow)] ease-[var(--ease-out)]'
         }`}
+        style={{ width: drawerOpen ? drawerPanel.width : 0 }}
       >
+        <hr
+          aria-label="调整过程面板宽度"
+          aria-orientation="vertical"
+          {...drawerPanel.handleProps}
+          className={`absolute top-0 left-0 z-20 h-full w-3 cursor-col-resize touch-none border-y-0 border-r-0 border-l-2 transition-[border-color] duration-[var(--dur-fast)] ease-[var(--ease-out)] focus-visible:outline-none ${
+            drawerPanel.dragging
+              ? 'border-[var(--accent-primary)]'
+              : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+          }`}
+        />
         <div
-          className={`flex h-full w-[300px] flex-col transition-[opacity,transform] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
+          className={`relative flex h-full flex-col transition-[opacity,transform] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
             drawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-3 opacity-0'
           }`}
+          style={{ width: drawerPanel.width }}
         >
           <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3">
             <span className="text-dense font-medium text-[var(--text-primary)]">过程</span>

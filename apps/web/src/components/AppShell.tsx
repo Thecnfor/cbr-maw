@@ -159,8 +159,6 @@ export const AppShell: React.FC = () => {
   const queryClient = useQueryClient();
   const mainRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const sessionsRef = useRef<HTMLDivElement>(null);
-  const sessionsInnerRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const indicatorPlaced = useRef(false);
 
@@ -194,15 +192,16 @@ export const AppShell: React.FC = () => {
     };
   }, [queryClient, asOf]);
 
-  // 单页切换：主舞台做一次很短的位移淡入，避免整页硬切。
+  // 单页切换：只做极短的透明度淡入，去掉任何位移，
+  // 桌面应用应是内容就位、仅一次轻微显影。
   useEffect(() => {
     if (!mainRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = gsap.context(() => {
       gsap.fromTo(
         mainRef.current,
-        { opacity: 0.65, y: 6 },
-        { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out', clearProps: 'transform' },
+        { opacity: 0.82 },
+        { opacity: 1, duration: 0.12, ease: 'power1.out', clearProps: 'opacity' },
       );
     });
     return () => ctx.revert();
@@ -340,7 +339,7 @@ export const AppShell: React.FC = () => {
     { dependencies: [space, sidebarCollapsed], scope: navRef },
   );
 
-  // 展开侧栏时文字依次归位；收起时不拖泥带水。
+  // 展开时文字依次归位；收起时不拖泥带水。
   useGSAP(
     () => {
       if (sidebarCollapsed) {
@@ -356,22 +355,6 @@ export const AppShell: React.FC = () => {
         ease: 'power2.out',
         clearProps: 'all',
       });
-    },
-    { dependencies: [sidebarCollapsed], scope: navRef },
-  );
-
-  // 会话列表只在展开态出现：展开时从导航下方轻微上浮淡入，收起时淡出，
-  // 高度始终占位，底部「知识」与个人空间保持贴底。
-  useGSAP(
-    () => {
-      const el = sessionsInnerRef.current;
-      if (!el || sidebarCollapsed) return;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      gsap.fromTo(
-        el,
-        { autoAlpha: 0, y: 6 },
-        { autoAlpha: 1, y: 0, duration: 0.28, ease: 'power2.out', clearProps: 'transform' },
-      );
     },
     { dependencies: [sidebarCollapsed], scope: navRef },
   );
@@ -517,7 +500,7 @@ export const AppShell: React.FC = () => {
             />
             <div className="shrink-0 p-2 pb-1">{aiButton}</div>
 
-            <div className="shrink-0 overflow-x-hidden px-2">
+            <div className="shrink-0 overflow-x-hidden px-2 pb-1">
               {SPACE_GROUPS.filter((group) => group.id === 'analysis').map((group) => {
                 // AI 工作台固定在侧栏顶部，不重复出现在分组里。
                 const items = (Object.keys(SPACE_META) as SpaceId[]).filter(
@@ -536,7 +519,7 @@ export const AppShell: React.FC = () => {
                         {group.label}
                       </h2>
                     </div>
-                    <div className="flex flex-col gap-0.5">
+                    <div className="flex flex-col gap-1">
                       {items.map((id) => (
                         <NavItem
                           key={id}
@@ -553,12 +536,15 @@ export const AppShell: React.FC = () => {
             </div>
 
             {/* 会话列表：始终占据剩余高度，保证「知识」与个人空间贴底。
-                收起侧栏时内容淡出而不是塌陷，底部两个区块不会上浮。 */}
-            <div ref={sessionsRef} className="min-h-0 flex-1 overflow-hidden">
+                收起侧栏时整段内容淡出、只做占位，分隔线同步隐形，窄轨里不留孤线。 */}
+            <div
+              className={`min-h-0 flex-1 overflow-hidden border-t transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] ${
+                sidebarCollapsed ? 'border-transparent' : 'border-[var(--border-subtle)]'
+              }`}
+            >
               <section
-                ref={sessionsInnerRef}
                 aria-hidden={sidebarCollapsed || undefined}
-                className={`flex h-full min-h-0 flex-col border-t border-[var(--border-subtle)] px-2 pb-1 pt-2 transition-opacity duration-[var(--dur-base)] ease-[var(--ease-out)] ${
+                className={`flex h-full min-h-0 flex-col px-2 pb-1 pt-3 transition-opacity duration-[var(--dur-base)] ease-[var(--ease-out)] ${
                   sidebarCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
                 }`}
               >
@@ -566,14 +552,20 @@ export const AppShell: React.FC = () => {
               </section>
             </div>
 
-            {/* 知识分组下移到会话之后，和系统入口一起收在底部。 */}
-            <div className="shrink-0 overflow-x-hidden px-2">
+            {/* 知识分组下移到会话之后，和系统入口一起收在底部。
+                分区线放在外层容器上，展开时是一条贯通整栏的发丝线；
+                收起时隐形，窄栏里不再出现居中的短横，也就没有「两条短线」的冗余。 */}
+            <div
+              className={`shrink-0 overflow-x-hidden border-t px-2 transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] ${
+                sidebarCollapsed ? 'border-transparent' : 'border-[var(--border-subtle)]'
+              }`}
+            >
               {SPACE_GROUPS.filter((group) => group.id === 'knowledge').map((group) => {
                 const items = (Object.keys(SPACE_META) as SpaceId[]).filter(
                   (id) => id !== 'ai' && SPACE_META[id].group === group.id,
                 );
                 return (
-                  <section key={group.id} className="border-t border-[var(--border-subtle)] pt-1.5">
+                  <section key={group.id} className="pt-1.5">
                     <div data-nav-fade className="relative h-[22px]">
                       <h2
                         className={`absolute bottom-1 left-2 right-2 text-meta font-normal text-[var(--text-tertiary)] transition-opacity duration-[var(--dur-base)] ease-[var(--ease-out)] ${
@@ -582,12 +574,6 @@ export const AppShell: React.FC = () => {
                       >
                         {group.label}
                       </h2>
-                      <span
-                        aria-hidden
-                        className={`absolute left-1/2 top-1/2 h-px w-5 -translate-x-1/2 -translate-y-1/2 bg-[var(--border-subtle)] transition-opacity duration-[var(--dur-base)] ease-[var(--ease-out)] ${
-                          sidebarCollapsed ? 'opacity-100' : 'opacity-0'
-                        }`}
-                      />
                     </div>
                     <div className="flex flex-col gap-0.5 pb-1.5">
                       {items.map((id) => (
@@ -633,10 +619,10 @@ export const AppShell: React.FC = () => {
           onOpenChange={setCmdkOpen}
           label="命令面板"
           loop
-          overlayClassName="fixed inset-0 z-[var(--z-overlay)] bg-[var(--surface-scrim)]"
-          contentClassName="fixed left-1/2 top-[14vh] z-[var(--z-modal)] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface-overlay)] shadow-[var(--shadow-e3)]"
+          overlayClassName="fixed inset-0 z-[var(--z-overlay)] bg-[var(--surface-scrim)] cmdk-overlay-enter"
+          contentClassName="cmdk-content-enter fixed inset-x-0 top-[12vh] z-[var(--z-modal)] mx-auto w-[calc(100vw-2rem)] max-w-xl overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface-overlay)] shadow-[var(--shadow-e3)]"
         >
-          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4">
+          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4">
             <Search className="size-4 shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.6} />
             <Command.Input
               placeholder="输入指令、切换空间或执行动作…"
@@ -644,8 +630,8 @@ export const AppShell: React.FC = () => {
             />
             <Kbd className="shrink-0">Esc</Kbd>
           </div>
-          <Command.List className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain p-2">
-            <Command.Empty className="py-8 text-center text-dense text-[var(--text-tertiary)]">
+          <Command.List className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain p-1.5">
+            <Command.Empty className="py-10 text-center text-dense text-[var(--text-tertiary)]">
               没有匹配项。
             </Command.Empty>
             <Command.Group
@@ -662,11 +648,16 @@ export const AppShell: React.FC = () => {
                       setSpace(id);
                       setCmdkOpen(false);
                     }}
-                    className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)] aria-selected:bg-[var(--surface-elevated)] aria-selected:text-[var(--text-primary)]"
+                    className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
                   >
-                    <Icon className="size-4" strokeWidth={1.6} />
+                    <Icon
+                      className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                      strokeWidth={1.6}
+                    />
                     <span>前往 {meta.label}</span>
-                    <span className="ml-auto text-meta text-[var(--text-tertiary)]">{meta.hint}</span>
+                    <span className="ml-auto text-meta text-[var(--text-tertiary)] transition-opacity duration-[var(--dur-fast)] opacity-70 group-aria-selected:opacity-100">
+                      {meta.hint}
+                    </span>
                   </Command.Item>
                 );
               })}
@@ -680,9 +671,12 @@ export const AppShell: React.FC = () => {
                   setCmdkOpen(false);
                   newInvestigation();
                 }}
-                className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)] aria-selected:bg-[var(--surface-elevated)] aria-selected:text-[var(--text-primary)]"
+                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
               >
-                <MessageSquarePlus className="size-4" strokeWidth={1.6} />
+                <MessageSquarePlus
+                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                  strokeWidth={1.6}
+                />
                 <span>新建研判</span>
               </Command.Item>
               <Command.Item
@@ -690,9 +684,12 @@ export const AppShell: React.FC = () => {
                   setCmdkOpen(false);
                   setSpace('ai');
                 }}
-                className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)] aria-selected:bg-[var(--surface-elevated)] aria-selected:text-[var(--text-primary)]"
+                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
               >
-                <MessagesSquare className="size-4" strokeWidth={1.6} />
+                <MessagesSquare
+                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                  strokeWidth={1.6}
+                />
                 <span>打开 AI 工作台</span>
               </Command.Item>
               <Command.Item
@@ -700,9 +697,12 @@ export const AppShell: React.FC = () => {
                   setCmdkOpen(false);
                   goNow();
                 }}
-                className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)] aria-selected:bg-[var(--surface-elevated)] aria-selected:text-[var(--text-primary)]"
+                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
               >
-                <RefreshCw className="size-4" strokeWidth={1.6} />
+                <RefreshCw
+                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                  strokeWidth={1.6}
+                />
                 <span>回到现在</span>
               </Command.Item>
               <Command.Item
@@ -710,9 +710,12 @@ export const AppShell: React.FC = () => {
                   setCmdkOpen(false);
                   openDoctor();
                 }}
-                className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)] aria-selected:bg-[var(--surface-elevated)] aria-selected:text-[var(--text-primary)]"
+                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
               >
-                <Stethoscope className="size-4" strokeWidth={1.6} />
+                <Stethoscope
+                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                  strokeWidth={1.6}
+                />
                 <span>运行诊断</span>
               </Command.Item>
             </Command.Group>
