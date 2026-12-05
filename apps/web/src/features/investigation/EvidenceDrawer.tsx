@@ -118,9 +118,7 @@ export const EvidenceDrawer: React.FC<{
 
               {/* 2. 来源与参数键值表 */}
               <section>
-                <h3 className="mb-1.5 text-[13px] font-semibold text-[var(--ds-color-heading)]">
-                  来源与计算参数
-                </h3>
+                <h3 className="mb-1.5 text-[13px] font-semibold text-[var(--ds-color-heading)]">计算参数</h3>
                 <dl className="divide-y divide-[var(--ds-color-border-subtle)] rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] px-3">
                   {evidence.source ? <Row label="数据来源">{evidence.source}</Row> : null}
                   {evidence.published_at ? (
@@ -184,9 +182,6 @@ export const EvidenceDrawer: React.FC<{
                     </Row>
                   ) : null}
                 </dl>
-                <p className="mt-2 text-[12px] text-[var(--ds-color-text-muted)]">
-                  原始参数与摘录内容已一并归档，可在页面顶部点击「案卷」导出核对。
-                </p>
               </section>
             </div>
           </ScrollArea>

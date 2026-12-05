@@ -219,3 +219,23 @@
   outline: var(--ds-focus-width, 2px) solid var(--ds-focus-color, var(--ds-color-accent, #0969da));
   outline-offset: var(--ds-focus-offset, 2px);
 }
+
+@keyframes transmission-flow {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.transmission-flow-edge {
+  animation: transmission-flow 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transmission-flow-edge {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}

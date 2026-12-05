@@ -242,19 +242,11 @@ export const LibraryView: React.FC = () => {
             <Metric
               label="覆盖维度"
               value={coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal}` : '—'}
-              subtext={coverage?.alertEligible ? '可产生正式告警' : '仅展示，不告警'}
+              subtext={coverage?.alertEligible ? '可告警' : '仅展示'}
             />
-            <Metric label="可用维度" value={availableDims.size} subtext="来自当前时点 CFSI" />
-            <Metric
-              label="数据源健康"
-              value={`${reachable}/${healthEntries.length || sources.length}`}
-              subtext="已获取 / 已登记"
-            />
-            <Metric
-              label="缺口动作"
-              value={coverage?.gaps.length ?? 0}
-              subtext={coverage?.gaps.length ? '可在下方补齐' : '当前无缺口'}
-            />
+            <Metric label="可用维度" value={availableDims.size} />
+            <Metric label="数据源健康" value={`${reachable}/${healthEntries.length || sources.length}`} />
+            <Metric label="待补缺口" value={coverage?.gaps.length ?? 0} />
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -371,10 +363,6 @@ export const LibraryView: React.FC = () => {
             }}
           />
           {uploadMsg ? <p className="text-dense text-[var(--ok-ink)]">{uploadMsg}</p> : null}
-          <p className="max-w-[70ch] text-dense leading-relaxed text-pretty text-[var(--text-tertiary)]">
-            表格会先预览列映射再入库；文本与 PDF
-            会切分索引到知识记忆库，可在研判追问中引用。入库后的序列立即进入 CFSI 与各工具的计算范围。
-          </p>
         </TabsPanel>
 
         <TabsPanel value="memory" className="space-y-2.5">
@@ -405,8 +393,8 @@ export const LibraryView: React.FC = () => {
           ) : hits.length === 0 ? (
             <EmptyState
               icon={<FileUp className="size-6" strokeWidth={1.5} />}
-              title="当前时点前没有匹配的记忆片段"
-              description="换一个关键词，或先在「上传解析」里导入 PDF 与文本，让系统建立索引。"
+              title="无匹配记忆"
+              description="换个关键词，或在「上传解析」导入文本资料"
             />
           ) : (
             <div className="space-y-2">

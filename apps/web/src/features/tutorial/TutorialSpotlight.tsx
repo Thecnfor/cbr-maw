@@ -1,4 +1,4 @@
-import { IconButton, Kbd } from '@cbr-maw/design-system';
+import { IconButton } from '@cbr-maw/design-system';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { ArrowRight, Compass, X } from 'lucide-react';
 import type React from 'react';
@@ -21,7 +21,7 @@ const TUTORIAL_STEPS = [
   {
     target: 'situation',
     title: '发现异常',
-    body: '右栏按压力值排序：主导维度、较上一观测恶化/缓和的维度，以及缺失维度都会直接标出。缺失不会被填成 0。',
+    body: '右栏按压力排序展示主导市场、相邻变化及缺失维度。',
   },
   {
     target: 'investigation',
@@ -114,9 +114,6 @@ export const TutorialSpotlight: React.FC = () => {
             <ArrowRight className="size-3" strokeWidth={1.8} />
           </SituationSpecularButton>
         </div>
-        <p className="mt-1.5 text-right text-meta text-[var(--text-tertiary)]">
-          进度会自动保存 · 可随时重看 <Kbd>Esc</Kbd>
-        </p>
       </div>
     </div>
   );

@@ -170,9 +170,6 @@ export const UploadWizard: React.FC<{
           <X className="size-3.5" strokeWidth={1.6} />
         </IconButton>
       </div>
-      <p className="mt-1.5 text-dense leading-relaxed text-pretty text-[var(--text-tertiary)]">
-        系统已推断每份数据的归属序列。推断不正确时，在右侧选择正确序列，或保持「不入库」。
-      </p>
 
       <div className="mt-2.5 space-y-1.5">
         {accepted.map((item) => {
@@ -239,9 +236,7 @@ export const UploadWizard: React.FC<{
       ) : null}
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="meta">
-          {needsReview.length > 0 ? `${needsReview.length} 项建议复核` : '全部为精确命中'}
-        </span>
+        <span className="meta">{needsReview.length > 0 ? `${needsReview.length} 项待确认` : '全部匹配'}</span>
         <div className="flex items-center gap-1.5">
           <SituationSpecularButton size="sm" variant="ghost" onClick={reset}>
             取消

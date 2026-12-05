@@ -98,7 +98,7 @@ export const BacktestPanel: React.FC = () => {
       ) : !data ? (
         <div className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-3.5 py-2 text-[12px] text-[var(--ds-color-text-muted)]">
           <History className="size-4 shrink-0 text-[var(--ds-color-accent)]" />
-          <span>点击右上方「开始回测」，即可查看模型在历史危机当天及随后 5 / 10 / 20 天的预警表现。</span>
+          <span>暂无回测结果</span>
         </div>
       ) : (
         <div className="space-y-4">

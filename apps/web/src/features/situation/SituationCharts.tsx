@@ -7,7 +7,10 @@ import { DIM_LABEL, DIM_ORDER, DIM_SHORT_LABEL, type HistoryPoint, toScore } fro
 export const CfsiTrendChart: React.FC<{
   points: HistoryPoint[];
   tau: number | null;
-}> = ({ points, tau }) => {
+  group?: string;
+  pinnedDate?: string | null;
+  onSelectDate?: (date: string) => void;
+}> = ({ points, tau, group, pinnedDate, onSelectDate }) => {
   const isDark = useUiStore((s) => s.theme === 'dark');
 
   const option = useMemo<ChartOption>(() => {
@@ -15,14 +18,45 @@ export const CfsiTrendChart: React.FC<{
     const values = points.map((p) => (typeof p.cfsi === 'number' ? Number(p.cfsi.toFixed(1)) : null));
     const accent = isDark ? '#58a6ff' : '#0969da';
     const danger = isDark ? '#f85149' : '#cf222e';
+    const pinColor = isDark ? '#a371f7' : '#8250df';
     const axisLineColor = isDark ? '#1f1f1f' : '#d8dee4';
     const axisLabelColor = isDark ? '#8f8f8f' : '#59636e';
+
+    const markLineData: Array<Record<string, unknown>> = [];
+    if (typeof tau === 'number') {
+      markLineData.push({
+        yAxis: tau,
+        lineStyle: { color: danger, type: 'dashed', width: 1.2 },
+        label: {
+          formatter: `警戒线 ${tau.toFixed(1)}`,
+          position: 'insideEndTop',
+          color: danger,
+          fontSize: 11,
+        },
+      });
+    }
+    if (pinnedDate && dates.includes(pinnedDate)) {
+      markLineData.push({
+        xAxis: pinnedDate,
+        lineStyle: { color: pinColor, type: 'solid', width: 1.5 },
+        label: {
+          formatter: `截面 ${pinnedDate.slice(5)}`,
+          position: 'insideStartTop',
+          color: pinColor,
+          fontSize: 11,
+        },
+      });
+    }
 
     return {
       backgroundColor: 'transparent',
       grid: { top: 14, right: 14, bottom: 22, left: 36 },
       tooltip: {
         trigger: 'axis',
+        axisPointer: {
+          type: 'line',
+          lineStyle: { color: accent, width: 1, type: 'dashed' },
+        },
         backgroundColor: isDark ? '#111111' : '#1f2328',
         borderColor: isDark ? '#2e2e2e' : '#30363d',
         textStyle: { color: '#fafafa', fontSize: 12 },
@@ -68,41 +102,49 @@ export const CfsiTrendChart: React.FC<{
             },
           },
           markLine:
-            typeof tau === 'number'
+            markLineData.length > 0
               ? {
                   symbol: 'none',
                   silent: true,
-                  lineStyle: { color: danger, type: 'dashed', width: 1.2 },
-                  label: {
-                    formatter: `警戒线 ${tau.toFixed(1)}`,
-                    position: 'insideEndTop',
-                    color: danger,
-                    fontSize: 11,
-                  },
-                  data: [{ yAxis: tau }],
+                  data: markLineData,
                 }
               : undefined,
         },
       ],
     };
-  }, [points, tau, isDark]);
+  }, [points, tau, isDark, pinnedDate]);
 
   return (
     <EChartBox
-      label={`CFSI 压力走势图，共 ${points.length} 个时间点`}
+      label={`CFSI 压力走势图，共 ${points.length} 个时间点，点击任意日期可回看当日截面`}
       className="h-[208px] w-full"
+      group={group}
+      onAxisClick={
+        onSelectDate
+          ? (index) => {
+              const hit = points[index];
+              if (hit) onSelectDate(hit.date);
+            }
+          : undefined
+      }
       option={option}
     />
   );
 };
 
-export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points }) => {
+export const DimsHeatmapStrip: React.FC<{
+  points: HistoryPoint[];
+  group?: string;
+  pinnedDate?: string | null;
+  onSelectDate?: (date: string) => void;
+}> = ({ points, group, pinnedDate, onSelectDate }) => {
   const isDark = useUiStore((s) => s.theme === 'dark');
 
   const option = useMemo<ChartOption>(() => {
     const dates = points.map((p) => p.date);
     const data: Array<[number, number, number]> = [];
     const reversedDims = [...DIM_ORDER].reverse();
+    const pinColor = isDark ? '#a371f7' : '#8250df';
 
     points.forEach((pt, xIdx) => {
       reversedDims.forEach((dimKey, yIdx) => {
@@ -115,19 +157,31 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
 
     return {
       backgroundColor: 'transparent',
-      grid: { top: 2, right: 8, bottom: 2, left: 52 },
+      grid: { top: 4, right: 14, bottom: 2, left: 52 },
       tooltip: {
+        trigger: 'axis',
+        axisPointer: {
+          type: 'shadow',
+          shadowStyle: {
+            color: isDark ? 'rgba(88, 166, 255, 0.14)' : 'rgba(9, 105, 218, 0.10)',
+          },
+        },
         position: 'top',
         backgroundColor: isDark ? '#111111' : '#1f2328',
         borderColor: isDark ? '#2e2e2e' : '#30363d',
         textStyle: { color: '#fafafa', fontSize: 12 },
         formatter: (params: unknown) => {
-          const item = params as { value?: [number, number, number] };
-          const val = item.value;
-          if (!val) return '';
-          const date = dates[val[0]] ?? '';
-          const dimKey = reversedDims[val[1]] ?? '';
-          return `${date}<br/>${DIM_LABEL[dimKey] ?? dimKey}: ${val[2].toFixed(1)}`;
+          const list = Array.isArray(params) ? params : [params];
+          const first = list[0] as { dataIndex?: number; axisValue?: string } | undefined;
+          const xIdx = typeof first?.dataIndex === 'number' ? first.dataIndex : -1;
+          const pt = xIdx >= 0 ? points[xIdx] : undefined;
+          if (!pt) return '';
+          const lines = DIM_ORDER.map((key) => {
+            const raw = pt.dims[key];
+            const valText = typeof raw === 'number' && Number.isFinite(raw) ? toScore(raw).toFixed(1) : '—';
+            return `${DIM_SHORT_LABEL[key] ?? key}: ${valText}`;
+          });
+          return `<div style="font-weight:600;margin-bottom:4px">${pt.date}</div>${lines.join('<br/>')}`;
         },
       },
       xAxis: {
@@ -162,15 +216,34 @@ export const DimsHeatmapStrip: React.FC<{ points: HistoryPoint[] }> = ({ points 
             borderWidth: 1,
             borderRadius: 2,
           },
+          markLine:
+            pinnedDate && dates.includes(pinnedDate)
+              ? {
+                  symbol: 'none',
+                  silent: true,
+                  lineStyle: { color: pinColor, type: 'solid', width: 1.5 },
+                  label: { show: false },
+                  data: [{ xAxis: pinnedDate }],
+                }
+              : undefined,
         },
       ],
     };
-  }, [points, isDark]);
+  }, [points, isDark, pinnedDate]);
 
   return (
     <EChartBox
-      label={`各市场压力热力图，展示 ${points.length} 期的强弱变化`}
+      label={`各市场压力热力图，展示 ${points.length} 期的强弱变化，点击日期列可同步回看`}
       className="h-[84px] w-full"
+      group={group}
+      onAxisClick={
+        onSelectDate
+          ? (index) => {
+              const hit = points[index];
+              if (hit) onSelectDate(hit.date);
+            }
+          : undefined
+      }
       option={option}
     />
   );
@@ -235,5 +308,99 @@ export const DimsStructureChart: React.FC<{
       className="h-[272px] w-full"
       option={option}
     />
+  );
+};
+
+/**
+ * 维度行内迷你走势线（Sparkline）：仅连接连续真实点，缺失点自然断开不填 0。
+ */
+export const DimSparkline: React.FC<{
+  values: Array<number | null>;
+  pinnedIndex?: number | null;
+  strokeColor: string;
+  label: string;
+}> = ({ values, pinnedIndex = null, strokeColor, label }) => {
+  const geometry = useMemo(() => {
+    const valid = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (valid.length < 2) return null;
+
+    const width = 68;
+    const height = 20;
+    const padX = 3;
+    const padY = 3;
+    const min = Math.min(...valid);
+    const max = Math.max(...valid);
+    const span = Math.max(max - min, 4);
+
+    const coords: Array<{ x: number; y: number } | null> = values.map((v, idx) => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+      const x = values.length <= 1 ? width / 2 : padX + (idx / (values.length - 1)) * (width - padX * 2);
+      const y = height - padY - ((v - min) / span) * (height - padY * 2);
+      return { x, y };
+    });
+
+    const segments: string[] = [];
+    let current = '';
+    for (const pt of coords) {
+      if (!pt) {
+        if (current) {
+          segments.push(current);
+          current = '';
+        }
+        continue;
+      }
+      current += `${current ? ' L' : 'M'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+    }
+    if (current) segments.push(current);
+
+    let lastDot: { x: number; y: number } | null = null;
+    for (let i = coords.length - 1; i >= 0; i -= 1) {
+      if (coords[i]) {
+        lastDot = coords[i];
+        break;
+      }
+    }
+
+    const focusDot =
+      typeof pinnedIndex === 'number' && pinnedIndex >= 0 && pinnedIndex < coords.length
+        ? coords[pinnedIndex]
+        : lastDot;
+
+    return { width, height, segments, focusDot };
+  }, [values, pinnedIndex]);
+
+  if (!geometry) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block w-[68px] text-center text-[10px] text-[var(--ds-color-text-muted)]"
+      >
+        —
+      </span>
+    );
+  }
+
+  return (
+    <svg
+      role="img"
+      aria-label={`${label} 近期走势`}
+      viewBox={`0 0 ${geometry.width} ${geometry.height}`}
+      className="h-5 w-[68px] shrink-0 overflow-visible"
+    >
+      {geometry.segments.map((d) => (
+        <path
+          key={d}
+          d={d}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+      {geometry.focusDot ? (
+        <circle cx={geometry.focusDot.x} cy={geometry.focusDot.y} r="2.3" fill={strokeColor} />
+      ) : null}
+    </svg>
   );
 };

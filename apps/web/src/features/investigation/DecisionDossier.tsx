@@ -272,7 +272,7 @@ export const DecisionHero: React.FC<{
                   : 'text-[var(--ds-color-accent)]'
               }`}
             >
-              {card.hitl_status === 'pending' ? '立即人工复核' : '复核与备注'}
+              {card.hitl_status === 'pending' ? '立即复核' : '复核备注'}
               <ChevronRight className="size-3.5" />
             </button>
           </nav>
@@ -373,17 +373,9 @@ export const DecisionDossier: React.FC<{
         className="scroll-mt-[72px] space-y-3 border-b border-[var(--ds-color-border-subtle)] pb-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] leading-6 font-semibold text-[var(--ds-color-heading)]">
-              各方观点与依据
-            </h2>
-            <Badge variant="secondary" className="h-5 px-2 text-[11px]">
-              {card.role_cards.length} 方
-            </Badge>
-          </div>
-          <span className="text-[12px] text-[var(--ds-color-text-muted)]">
-            点击蓝色证据编号，即可查看数据来源与核验详情
-          </span>
+          <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] leading-6 font-semibold text-[var(--ds-color-heading)]">
+            各方观点
+          </h2>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -455,7 +447,7 @@ export const DecisionDossier: React.FC<{
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] leading-6 font-semibold text-[var(--ds-color-heading)]">
-              各方分歧与处理结果
+              各方分歧
             </h2>
             <span className="text-[12px] text-[var(--ds-color-text-muted)]">
               {card.conflicts.filter((c) => c.resolved).length}/{card.conflicts.length} 已处理
@@ -592,7 +584,7 @@ export const DecisionDossier: React.FC<{
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
-                质量与合规检查 (R5)
+                质量检查 (R5)
               </h2>
               <Badge variant={failedChecks.length === 0 ? 'green' : 'orange'} className="h-5 text-[11px]">
                 {failedChecks.length === 0 ? '全部通过' : `${failedChecks.length} 项未通过`}
@@ -648,9 +640,6 @@ export const DecisionDossier: React.FC<{
             >
               <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-medium text-[var(--ds-color-heading)]">
                 <span>观点语义核对明细（{card.semantic_checks.length} 条）</span>
-                <span className="text-[11px] font-normal text-[var(--ds-color-text-muted)]">
-                  点击展开或收起
-                </span>
               </summary>
               <ul className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2">
                 {card.semantic_checks.slice(0, 8).map((s) => {
@@ -703,7 +692,7 @@ export const DecisionDossier: React.FC<{
               <Textarea
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="填写复核说明（选填，提交后将保存至本地记录）"
+                placeholder="复核说明（选填）"
                 aria-label="复核说明"
                 className="h-[80px] bg-[var(--ds-color-surface)]"
               />
@@ -737,7 +726,7 @@ export const DecisionDossier: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
-                复核与分析备注
+                复核备注
               </h2>
               {!pendingHitl ? (
                 <Badge
@@ -754,7 +743,6 @@ export const DecisionDossier: React.FC<{
                 </Badge>
               ) : null}
             </div>
-            <span className="text-[11px] text-[var(--ds-color-text-muted)]">{annotations.length} 条备注</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -771,7 +759,7 @@ export const DecisionDossier: React.FC<{
                 }
               }}
               aria-label="添加分析备注"
-              placeholder="写下你的判断、疑问或后续跟进要点…"
+              placeholder="添加研判备注…"
               className="h-9 flex-1"
             />
             <SituationSpecularButton
@@ -805,11 +793,7 @@ export const DecisionDossier: React.FC<{
                   </li>
                 ))}
             </ul>
-          ) : (
-            <div className="rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-canvas)] px-3 py-3 text-center text-[12px] text-[var(--ds-color-text-muted)]">
-              暂无备注，添加后会自动关联到当前研判记录。
-            </div>
-          )}
+          ) : null}
         </div>
       </section>
     </div>

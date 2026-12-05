@@ -31,13 +31,13 @@ const SECTIONS: Array<{ id: Section; label: string; hint: string; icon: React.Re
   },
   {
     id: 'model',
-    label: '模型与密钥',
-    hint: '连接、密钥与连通性',
+    label: '模型密钥',
+    hint: '连接与连通性',
     icon: <KeyRound className="size-4" strokeWidth={1.6} />,
   },
   {
     id: 'data',
-    label: '数据与采集',
+    label: '数据采集',
     hint: '巡检节奏与告警',
     icon: <Database className="size-4" strokeWidth={1.6} />,
   },
@@ -129,7 +129,6 @@ export const SettingsView: React.FC = () => {
       <aside className="flex w-[204px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-base)]">
         <div className="shrink-0 px-4 pb-3 pt-5">
           <h1 className="text-title font-semibold tracking-[-0.01em] text-[var(--text-primary)]">设置</h1>
-          <p className="mt-1 text-meta text-[var(--text-tertiary)]">偏好、模型与数据策略</p>
         </div>
         <nav aria-label="设置分区" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {SECTIONS.map((s) => {
@@ -173,15 +172,15 @@ export const SettingsView: React.FC = () => {
         <div className="max-w-[680px]">
           {section === 'preferences' ? (
             <>
-              <SectionHeader title="偏好" description="只影响当前桌面端的显示方式，不改变任何数据口径。" />
+              <SectionHeader title="偏好" description="界面显示与引导" />
               <Surface>
-                <Row label="外观主题" hint="深色适合盯盘长时段，浅色适合投屏与打印">
+                <Row label="外观主题" hint="深色或浅色界面">
                   <SituationSpecularButton variant="secondary" size="sm" onClick={toggleTheme}>
                     {theme === 'dark' ? '深色' : '浅色'}
                     <span className="text-meta text-[var(--text-tertiary)]">切换</span>
                   </SituationSpecularButton>
                 </Row>
-                <Row label="涨跌配色" hint="色觉障碍或黑白打印时选单色">
+                <Row label="涨跌配色" hint="行情涨跌颜色约定">
                   <Select
                     value={colorConvention}
                     onValueChange={(v) => setColorConvention(v as typeof colorConvention)}
@@ -194,7 +193,7 @@ export const SettingsView: React.FC = () => {
                     ]}
                   />
                 </Row>
-                <Row label="新手引导" hint="首次启动为完整引导，之后可随时重看">
+                <Row label="新手引导">
                   <SituationSpecularButton
                     variant="secondary"
                     size="sm"
@@ -211,8 +210,8 @@ export const SettingsView: React.FC = () => {
           {section === 'model' ? (
             <>
               <SectionHeader
-                title="模型与密钥"
-                description="密钥经系统钥匙串加密后只存在本地；校验只做一次最小请求。"
+                title="模型密钥"
+                description="密钥仅加密保存于本地。"
                 action={
                   <StatusDot
                     tone={status?.llm_configured ? 'ok' : 'warn'}
@@ -230,9 +229,7 @@ export const SettingsView: React.FC = () => {
                 </div>
 
                 <form className="mt-3 space-y-1.5" onSubmit={onSubmitKey} noValidate>
-                  <Label htmlFor="api-key" hint="仅存本地，经系统钥匙串加密">
-                    API 密钥
-                  </Label>
+                  <Label htmlFor="api-key">API 密钥</Label>
                   <div className="flex gap-1.5">
                     <Field
                       id="api-key"
@@ -283,8 +280,8 @@ export const SettingsView: React.FC = () => {
           {section === 'data' ? (
             <>
               <SectionHeader
-                title="数据与采集"
-                description="巡检节奏、差异阈值与告警通道。资料库的探测与入库策略由 Data Steward 执行。"
+                title="数据采集"
+                description="巡检节奏与告警通道"
                 action={
                   <SituationSpecularButton variant="secondary" size="sm" onClick={() => setSpace('library')}>
                     打开资料库
@@ -299,7 +296,7 @@ export const SettingsView: React.FC = () => {
             <>
               <SectionHeader
                 title="演练场"
-                description="历史危机是教学关卡，只在这里出现。练完即可清理演练数据，不会进入正式研判。"
+                description="历史危机教学关卡，与正式研判数据隔离"
                 action={
                   <SituationSpecularButton variant="secondary" size="sm" onClick={startChapter}>
                     <Sparkles className="size-3" strokeWidth={1.8} />
@@ -342,9 +339,6 @@ export const SettingsView: React.FC = () => {
                   ))
                 )}
               </div>
-              <p className="mt-3 text-meta text-[var(--text-tertiary)]">
-                关卡数据只用于教学；正式工作区不会出现历史危机选择器。
-              </p>
             </>
           ) : null}
 
@@ -352,7 +346,7 @@ export const SettingsView: React.FC = () => {
             <>
               <SectionHeader
                 title="高级"
-                description="本地引擎与数据目录。需要逐项排查时，打开诊断页。"
+                description="本地引擎与运行目录状态"
                 action={
                   <SituationSpecularButton variant="primary" size="sm" onClick={() => setSpace('doctor')}>
                     <Stethoscope className="size-3" strokeWidth={1.8} />
@@ -380,11 +374,6 @@ export const SettingsView: React.FC = () => {
                   </dd>
                 </dl>
               </Surface>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <Badge tone="neutral">数据目录 ~/.cbr</Badge>
-                <Badge tone="neutral">密钥本地加密</Badge>
-                <Badge tone="neutral">渲染进程无 Node 权限</Badge>
-              </div>
             </>
           ) : null}
         </div>

@@ -322,14 +322,11 @@ export const ExperimentsView: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-[11px] text-[var(--ds-color-text-muted)]">
-                      所有方案使用同一批数据、预算与截止日期，结果差异不显著也会如实显示
-                    </span>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="ghost" size="xs" className="h-6 px-2 text-[11px]">
                           <Info className="size-3" />
-                          指标口径说明
+                          指标口径
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent
@@ -359,7 +356,6 @@ export const ExperimentsView: React.FC = () => {
               <section aria-label="详细对比数据" className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[15px] font-semibold text-[var(--ds-color-heading)]">详细对比数据</h2>
-                  <span className="text-[12px] text-[var(--ds-color-text-muted)]">点击表头可按列排序</span>
                 </div>
 
                 <div className="w-full overflow-x-auto rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)]">

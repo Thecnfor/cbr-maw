@@ -183,8 +183,8 @@ export const WelcomeOverlay: React.FC = () => {
                   variants={item}
                   className="mt-3.5 max-w-[46ch] text-body leading-relaxed text-pretty text-[var(--text-secondary)]"
                 >
-                  三主体协同研判，量化内核给出可追溯的证据。系统每天固定时刻巡检，只有出现
-                  <strong className="font-medium text-[var(--text-primary)]">实质变化</strong>时才提醒你。
+                  三主体协同研判与确定性量化内核，所有数据与计算留在本地，仅在出现
+                  <strong className="font-medium text-[var(--text-primary)]">实质变化</strong>时推送告警。
                 </motion.p>
 
                 <motion.div variants={item} className="mt-6 flex flex-wrap items-center gap-2.5">
@@ -192,7 +192,7 @@ export const WelcomeOverlay: React.FC = () => {
                     开始配置
                     <ArrowRight className="size-3.5" strokeWidth={1.8} />
                   </SituationSpecularButton>
-                  <span className="meta">数据全部保存在本地 ~/.cbr</span>
+                  <span className="meta">本地目录 ~/.cbr</span>
                 </motion.div>
 
                 <motion.div variants={item} className="mt-9">
@@ -201,7 +201,7 @@ export const WelcomeOverlay: React.FC = () => {
                     {[
                       { k: '内核', v: 'DuckDB + 9 个确定性工具' },
                       { k: '协同', v: '监管 / 机构 / 投资者' },
-                      { k: '成本', v: '1 秒闸门，跨档才跑完整协同' },
+                      { k: '机制', v: '跨档时触发完整协同' },
                     ].map((x) => (
                       <div key={x.k}>
                         <dt className="text-meta font-medium text-[var(--text-tertiary)]">{x.k}</dt>
@@ -227,7 +227,7 @@ export const WelcomeOverlay: React.FC = () => {
                   variants={item}
                   className="mt-1.5 max-w-[48ch] text-body leading-relaxed text-pretty text-[var(--text-secondary)]"
                 >
-                  研判结论由三主体模型生成，需要你的密钥授权。密钥经系统钥匙串加密后只存在本地。
+                  密钥经系统钥匙串加密，仅存本地。
                 </motion.p>
 
                 <motion.form
@@ -276,7 +276,7 @@ export const WelcomeOverlay: React.FC = () => {
                     返回
                   </SituationSpecularButton>
                   <SituationSpecularButton variant="ghost" size="sm" onClick={() => setPhase('branch')}>
-                    稍后配置，先看看界面
+                    跳过配置
                   </SituationSpecularButton>
                 </motion.div>
               </>
@@ -288,25 +288,25 @@ export const WelcomeOverlay: React.FC = () => {
                   variants={item}
                   className="mt-8 text-display font-semibold tracking-[-0.02em] text-[var(--text-primary)]"
                 >
-                  怎么开始？
+                  选择进入方式
                 </motion.h2>
                 <motion.p variants={item} className="mt-1.5 text-body text-[var(--text-secondary)]">
-                  两种方式都会进入同一个工作台，区别只在数据来源。
+                  可从引导熟悉流程，或直接查看实时态势。
                 </motion.p>
 
                 <motion.div variants={item} className="mt-4 grid gap-2.5 sm:grid-cols-2">
                   <BranchCard
                     icon={<Sparkles className="size-3.5" strokeWidth={1.8} />}
-                    title="任务闭环引导"
+                    title="任务引导"
                     badge={<Badge tone="info">推荐</Badge>}
-                    description="六步完成一次完整研判：看六维、发现异常、发起研判、看过程板、核对证据、给出结论。"
+                    description="按步骤走完六维分析、研判与证据核验"
                     onClick={startTutorial}
                   />
                   <BranchCard
                     icon={<Play className="size-3.5" strokeWidth={1.8} />}
                     title="直接开始"
                     badge={<Badge tone="neutral">真实数据</Badge>}
-                    description="直接进入市场态势。覆盖不全时标为参考级，不出正式告警。"
+                    description="直接进入市场态势面板"
                     onClick={skipToReal}
                   />
                 </motion.div>

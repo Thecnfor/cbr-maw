@@ -137,11 +137,7 @@ export const AblationCharts: React.FC<{
     return (
       <div className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-3.5 py-2 text-[12px] text-[var(--ds-color-text-muted)]">
         <FlaskConical className="size-4 shrink-0 text-[var(--ds-color-accent)]" />
-        <span>
-          {running
-            ? '正在跑三组对比实验，完成后这里会展示损失分布和证据达标率…'
-            : '还没有实验结果，点击右上角「开始对照实验」即可对比三种方案的表现。'}
-        </span>
+        <span>{running ? '实验运行中…' : '暂无实验结果'}</span>
       </div>
     );
   }
@@ -184,7 +180,7 @@ export const AblationCharts: React.FC<{
       {/* 右翼 (4 cols): 最优臂摘要与门槛完成率对比 */}
       <div className="min-w-0 space-y-3 xl:col-span-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[15px] font-semibold text-[var(--ds-color-heading)]">达标率与显著性</h2>
+          <h2 className="text-[15px] font-semibold text-[var(--ds-color-heading)]">统计摘要</h2>
           <Badge variant="default" className="h-5 px-2 text-[11px]">
             {rows.length} 组
           </Badge>

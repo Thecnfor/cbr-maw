@@ -1,8 +1,7 @@
-import { Badge, IconButton, PageHeader, Spinner, StatusDot, Surface, Tooltip } from '@cbr-maw/design-system';
+import { Badge, PageHeader, Spinner, StatusDot, Surface } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
-  CheckCircle2,
   ChevronDown,
   Cpu,
   Database,
@@ -393,7 +392,7 @@ export const DoctorView: React.FC = () => {
       },
       {
         id: 'mcp',
-        title: 'MCP 与工具注册',
+        title: '外部工具',
         group: 'Agent 能力',
         state: 'pending',
         summary: 'MCP 服务端与外部工具白名单随 Harness 一并接入，暂未注册任何外部工具。',
@@ -405,7 +404,7 @@ export const DoctorView: React.FC = () => {
       },
       {
         id: 'sandbox',
-        title: '进程与权限边界',
+        title: '权限边界',
         group: 'Agent 能力',
         state: 'ok',
         summary: '渲染进程没有 Node 权限；文件、密钥与磁盘写入都必须经主进程 IPC。',
@@ -451,11 +450,7 @@ export const DoctorView: React.FC = () => {
       <div className="shrink-0 px-6 pt-5">
         <PageHeader
           title="诊断"
-          description={
-            <>
-              逐项检查内核、采集、模型、数据和 Agent 运行时。每项都给出当前值或具体错误，不用猜哪里出了问题。
-            </>
-          }
+          description="内核、采集、模型与运行时检查"
           badges={
             <StatusDot
               tone={overallTone}
@@ -516,16 +511,6 @@ export const DoctorView: React.FC = () => {
                 </section>
               );
             })}
-
-            <footer className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3 text-meta text-[var(--text-tertiary)]">
-              <CheckCircle2 className="size-3" strokeWidth={1.8} />
-              诊断只读，不会修改任何配置。
-              <Tooltip content="重新读取 /api/diagnostics 与 /api/init/status">
-                <IconButton label="查看接口" onClick={() => void recheck()}>
-                  <RefreshCw className="size-3.5" strokeWidth={1.6} />
-                </IconButton>
-              </Tooltip>
-            </footer>
           </div>
         )}
       </div>

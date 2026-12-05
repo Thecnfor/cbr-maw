@@ -657,7 +657,7 @@ export const AgentStage: React.FC = () => {
                 }}
               />
               <AgentPromptBar
-                placeholder="问当前页面… 输入 @ 引用上下文，/ 使用快捷指令"
+                placeholder="提问或输入指令（@ 引用，/ 快捷指令）"
                 sources={sources}
                 commands={PROMPT_COMMANDS}
                 models={models}

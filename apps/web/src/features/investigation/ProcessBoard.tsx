@@ -146,7 +146,7 @@ export const ProcessBoard: React.FC<{
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <GitBranch className="size-4 shrink-0 text-[var(--ds-color-accent)]" />
           <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] leading-6 font-semibold text-[var(--ds-color-heading)]">
-            推演与核验过程 (R0–R5)
+            推演过程 (R0–R5)
           </h2>
           {hasLiveEvents ? (
             <Badge variant="default" className="h-5 px-2 text-[11px]">
@@ -217,9 +217,7 @@ export const ProcessBoard: React.FC<{
       {!hasLiveEvents && !card ? (
         <div className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--ds-radius-panel)] border border-dashed border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-3.5 py-2 text-[12px] text-[var(--ds-color-text-muted)]">
           <Users className="size-4 shrink-0 text-[var(--ds-color-accent)]" />
-          <span>
-            点击右上角「开始研判」，监管、机构与投资者三方将并行查找证据、互相核对并梳理出最终结论。
-          </span>
+          <span>尚未开始研判</span>
         </div>
       ) : viewMode === 'timeline' ? (
         <div className="space-y-2.5">

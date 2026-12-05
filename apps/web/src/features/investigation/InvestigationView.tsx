@@ -53,7 +53,7 @@ const PROMPT_CHIPS = ['主要分歧是什么？', '哪些证据最关键？', '�
 const INVESTIGATION_COMMANDS: PromptBarCommand[] = [
   { key: 'divergence', name: '/分歧', description: '梳理监管、机构与投资者三方主要分歧' },
   { key: 'evidence', name: '/证据', description: '提炼当前结论最关键的量化与文献证据' },
-  { key: 'action', name: '/应对', description: '给出下一步监测与风控应对建议' },
+  { key: 'action', name: '/应对', description: '下一步监测与风控应对' },
 ];
 
 export const InvestigationView: React.FC = () => {
@@ -383,7 +383,7 @@ export const InvestigationView: React.FC = () => {
       }
     }
     const attachNote = detail.attachments.length > 0 ? `[已附资料: ${detail.attachments.join(', ')}]\n` : '';
-    const body = trimmed || '请解析并结合我刚刚上传的资料对当前研判进行分析。';
+    const body = trimmed || '结合附件分析当前研判。';
     void handleSendChat(`${attachNote}${body}`);
   };
 
@@ -424,9 +424,7 @@ export const InvestigationView: React.FC = () => {
           <div className="pointer-events-none fixed inset-6 z-40 flex items-center justify-center rounded-[var(--ds-radius-card)] border-2 border-dashed border-[var(--ds-color-accent)] bg-[var(--ds-color-drag-scrim)]">
             <div className="flex h-[120px] w-[320px] flex-col items-center justify-center gap-1.5 rounded-[var(--ds-radius-card)] border border-[var(--ds-color-border-subtle)] bg-[var(--ds-color-surface)] px-4 text-center shadow-[var(--ds-shadow-subtle)]">
               <FileUp className="size-7 text-[var(--ds-color-accent)]" />
-              <span className="text-[13px] font-semibold text-[var(--ds-color-heading)]">
-                松开鼠标即可导入并整理资料
-              </span>
+              <span className="text-[13px] font-semibold text-[var(--ds-color-heading)]">松开导入资料</span>
               <span className="text-[11px] text-[var(--ds-color-text-muted)]">CSV / Excel / PDF / 文本</span>
             </div>
           </div>
@@ -545,16 +543,13 @@ export const InvestigationView: React.FC = () => {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <MessageSquare className="size-4 shrink-0 text-[var(--ds-color-accent)]" />
                 <h2 className="font-[family-name:var(--ds-font-ui)] text-[15px] font-semibold text-[var(--ds-color-heading)]">
-                  追问与交互分析
+                  追问分析
                 </h2>
                 {chatTurns.length > 0 ? (
                   <Badge variant="secondary" className="h-5 px-2 text-[11px]">
                     {chatTurns.length} 条消息
                   </Badge>
                 ) : null}
-                <span className="hidden truncate text-[12px] text-[var(--ds-color-text-muted)] md:inline">
-                  针对当前结论继续提问，或直接把 CSV / Excel / PDF 拖进页面补充资料
-                </span>
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -651,7 +646,7 @@ export const InvestigationView: React.FC = () => {
               />
 
               <AgentPromptBar
-                placeholder="就当前结论或证据继续提问… 输入 @ 引用上下文，/ 使用快捷指令"
+                placeholder="继续追问（@ 引用上下文，/ 快捷指令）"
                 sources={promptSources}
                 commands={INVESTIGATION_COMMANDS}
                 models={models}
