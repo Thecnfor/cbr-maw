@@ -19,6 +19,12 @@
     "check": "biome check .",
     "knip": "knip",
     "verify:contracts": "node tools/verify_contracts.mjs",
+    "eval:gates": "node tools/eval_gates.mjs",
+    "smoke:gateway": "node tools/smoke_gateway_tools.mjs",
+    "smoke:aci": "node tools/smoke_aci.mjs",
+    "smoke:desktop": "node tools/smoke_desktop_bridge.mjs",
+    "prompts:lint": "node tools/prompts_lint.mjs",
+    "prompts:test": "node tools/prompts_test.mjs",
     "build:campaigns": "node tools/build_campaigns.mjs",
     "seed:workspace": "node tools/seed_workspace.mjs",
     "build:demo": "node tools/build_demo_db.mjs"
@@ -27,6 +33,7 @@
     "@biomejs/biome": "^2.6.9",
     "knip": "^6.48.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

@@ -95,7 +95,7 @@
 - 路由是唯一真源：TanStack Router + hash history，路径 `#/{space}`，`space` 只接受 `lib/spaces.ts` 白名单。
 - 可深链接参数：`run`（某次研判）、`campaign`（历史档案）、`panel`（card/data/history）、`asof`、`mode`。刷新与分享必须回到同一视图。
 - Zustand 拆三份，禁止混放：`store/ui.ts`（主题、侧栏、引导、过程抽屉开合）、`store/case.ts`（当前案件与决策卡）、`store/run.ts`（流式事件与对话，rAF 合帧写入）。
-- 本地持久化只存界面偏好：`cbr_theme`、`cbr_sidebar_collapsed`、`cbr_ai_dock_open`、`cbr_process_drawer_open`、面板宽度，以及按「面板 + 会话」记录的滚动位置（`lib/scrollMemory.ts`）。服务端数据不落这些键。
+- 本地持久化只存界面偏好：`cbr_theme`、`cbr_color_convention`、`cbr_sidebar_collapsed`、`cbr_ai_dock_open`、`cbr_process_drawer_open`、面板宽度，以及按「面板 + 会话」记录的滚动位置（`lib/scrollMemory.ts`）。服务端数据不落这些键。
 - 服务端数据一律归 React Query，不在 store 里缓存。
 - API 统一走 `lib/api.ts`：非 2xx 抛 `ApiError`，默认 20s 超时，外部 signal 与超时任一触发即中断；SSE 用 `eventsource-parser`。
 
@@ -124,4 +124,6 @@
 - 每个视图：唯一 `h1`、`main`/`nav`/`header` 地标齐全、无未命名按钮、无未标注表单控件、无重复 id。
 - 键盘可完成：切空间、开合命令面板、切换标签页、关闭弹层并回到原焦点。
 - 图表：每张图有 `role="img"` 与一句 `aria-label` 替代文本；入场动画 ≤ 420ms。
-- 主题持久化：`localStorage.cbr_theme`，首次按 `prefers-color-scheme` 决定。
+- 首次启动向导按欢迎、主题与涨跌配色、模型接入、进入方式四步组织；设置可重新打开，重开时允许关闭。
+- 主题持久化：`localStorage.cbr_theme` 保存显式的明暗选择；选择跟随系统时移除此键并按 `prefers-color-scheme` 解析。涨跌配色以 `cbr_color_convention` 保存 `cn / intl / mono`。
+- 主题预览缩略图使用设计系统的 `data-theme-preview="dark|light"` 作用域，与应用主题复用同一套令牌。

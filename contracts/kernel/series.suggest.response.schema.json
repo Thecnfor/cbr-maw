@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/kernel/series.suggest.response.schema.json",
+  "title": "series.suggest 响应",
+  "description": "按相似度降序返回候选序列；无命中时返回空数组，不伪造占位条目。",
+  "type": "object",
+  "required": ["jsonrpc", "id", "result"],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": { "const": "2.0" },
+    "id": { "type": "string" },
+    "result": {
+      "type": "object",
+      "required": ["suggestions"],
+      "additionalProperties": false,
+      "properties": {
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["series_id", "name", "score"],
+            "additionalProperties": false,
+            "properties": {
+              "series_id": { "type": "string" },
+              "name": { "type": "string" },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "归一化相似度（子串命中为 1）"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -57,8 +57,7 @@ export const BacktestPanel: React.FC = () => {
               历史危机回测
             </div>
             <p className="mt-1 max-w-[62ch] text-dense leading-relaxed text-pretty text-[var(--text-tertiary)]">
-              对 5 份历史危机档案，在危机当日计算压力定级，再看 5/10/20
-              日后是否真的进入高压力。全程确定性计算、零 token，可随时重跑。
+              计算 5 场历史危机的压力指数，核对后续 5 / 10 / 20 日变化。
             </p>
           </div>
           <Button

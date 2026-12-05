@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AblationFlags,
-  AnalysisMode,
   Claim,
   ConflictRecord,
   DecisionCard,
   EvidenceItem,
+  HarnessFingerprint,
   LossBreakdown,
   RiskLevel,
   RoleId,
@@ -16,8 +16,12 @@ import type {
   SemanticCheck,
   SubjectAction,
 } from '@cbr-maw/contracts';
+import { JsonlCheckpointSaver } from '../harness/jsonl-checkpointer.js';
+import type { DecisionPort } from '../llm/decision-port.js';
+import { verifyClaims } from '../llm/decision-port.js';
 import type { JevJudgeClient } from '../llm/jev.js';
 import type { SlotRouter } from '../llm/slot-router.js';
+import { loadRegistry, type PromptRegistry } from '../prompts/registry.js';
 import {
   assessCoverage,
   type CoverageAssessment,
@@ -25,7 +29,9 @@ import {
   factorsFromCard,
 } from '../research/coverage.js';
 import type { SidecarSupervisor } from '../sidecar/supervisor.js';
+import { classifyConflicts } from './conflict-classifier.js';
 import { PermissionGate, type RolePolicy } from './gate/permission-gate.js';
+import { type HorizonProbs, type PaperGraphHost, type PaperRunState, runPaperGraph } from './paper-graph.js';
 
 export interface OrchestratorDeps {
   kernel: SidecarSupervisor;
@@ -34,6 +40,12 @@ export interface OrchestratorDeps {
   rolesConfig: { roles: Record<string, RolePolicy>; orchestration: Record<string, number> };
   promptsDir: string;
   dataHome: string;
+  /** 可选：JEV 统一决策层，用于 R3 冲突精细化分类；缺省走确定性规则。 */
+  decisionPort?: DecisionPort;
+  /** 可选：可复现指纹（由服务端计算注入）；缺省则卡片不带指纹。 */
+  fingerprint?: HarnessFingerprint;
+  /** 可选：轨迹录制器，记录 R0 LLM 调用以便离线重放（§13.1）。 */
+  trajectory?: import('../evaluation/trajectory.js').TrajectoryRecorder;
 }
 
 export interface RunInvestigationInput {
@@ -41,9 +53,37 @@ export interface RunInvestigationInput {
   campaignId?: string;
   flags: AblationFlags;
   onEvent?: (ev: RunEvent) => void;
+  /**
+   * 断点续跑线程 ID。仅当调用方显式传入时才启用 JSONL Checkpointer；
+   * 普通研判不落检查点，避免无意义地累积线程文件。
+   */
+  threadId?: string;
 }
 
 const ROLE_ORDER: Array<'regulator' | 'institution' | 'investor'> = ['regulator', 'institution', 'investor'];
+
+/**
+ * claim 级置信度确定性推导（harness-redesign §8.2 第 3 条）。
+ *
+ * 不再采信 LLM 自评的 `confidence`，改为由语义核验结论与工具证据绑定情况决定：
+ * - 工具证据 + 语义 confirmed：0.9
+ * - 工具证据 + 语义 uncertain：0.6
+ * - 工具证据 + 裁判 undecided/不可用：0.5（可展示，但需人工复核）
+ * - 无工具证据：0.35（FR-05 上限以下）
+ * - 语义 refuted：0.1
+ */
+function deriveClaimConfidence(input: {
+  verdict: 'confirmed' | 'refuted' | 'uncertain' | 'undecided' | undefined;
+  judgeAvailable: boolean;
+  toolBacked: boolean;
+}): number {
+  const { verdict, judgeAvailable, toolBacked } = input;
+  if (verdict === 'refuted') return 0.1;
+  if (!toolBacked) return 0.35;
+  if (verdict === 'confirmed' && judgeAvailable) return 0.9;
+  if (verdict === 'uncertain') return 0.6;
+  return 0.5;
+}
 
 const DEFAULT_ACTIONS: Record<'regulator' | 'institution' | 'investor', SubjectAction> = {
   regulator: 'Watch',
@@ -63,11 +103,46 @@ const ACTION_ZH: Record<SubjectAction, string> = {
   Sell: '减仓避险',
 };
 
-export class InvestigationOrchestrator {
+/**
+ * 论文与风控轨道编排器。
+ *
+ * 自 R0–R5 迁移到 LangGraph `StateGraph`（harness-redesign §6.2）后，本类只负责
+ * 实现图节点（`stageMi` … `stageR5`），`run()` 直接驱动图执行；阶段语义与迁移前完全一致。
+ */
+export class InvestigationOrchestrator implements PaperGraphHost {
   private readonly gate: PermissionGate;
+  private readonly registry: PromptRegistry;
+  private paperCheckpointer: JsonlCheckpointSaver | null = null;
 
   constructor(private readonly deps: OrchestratorDeps) {
     this.gate = new PermissionGate(deps.rolesConfig.roles);
+    this.registry = loadRegistry(deps.promptsDir);
+  }
+
+  /** 惰性创建：只有显式请求断点续跑时才加载/创建检查点目录。 */
+  private getPaperCheckpointer(): JsonlCheckpointSaver {
+    this.paperCheckpointer ??= new JsonlCheckpointSaver({
+      dir: path.join(this.deps.dataHome, 'agent', 'checkpoints', 'paper'),
+    });
+    return this.paperCheckpointer;
+  }
+
+  /** 角色模板变量：全部来自 roles.json，占位符在组合时强制渲染。 */
+  private roleVars(policy: RolePolicy): Record<string, string> {
+    const list = (v: unknown) => (Array.isArray(v) ? v.join('、') : String(v ?? ''));
+    return {
+      objective:
+        String(policy.display_name ? `${policy.display_name}：` : '') + list(policy.tool_permissions),
+      focus: Array.isArray((policy as unknown as { focus?: string[] }).focus)
+        ? ((policy as unknown as { focus?: string[] }).focus as string[]).join('、')
+        : '',
+      info_permissions: list(policy.info_permissions),
+      tool_permissions: list(policy.tool_permissions),
+      thresholds: JSON.stringify(policy.thresholds ?? {}),
+      decision_loss_weights: JSON.stringify(policy.decision_loss_weights ?? {}),
+      forbidden_actions: '',
+      output_style: '',
+    };
   }
 
   private emit(
@@ -90,35 +165,31 @@ export class InvestigationOrchestrator {
     });
   }
 
-  private loadPrompt(file: string): string {
-    const p = path.join(this.deps.promptsDir, file);
-    if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8');
-    return '';
+  async run(input: RunInvestigationInput): Promise<DecisionCard> {
+    // 论文轨道已迁移为 R0–R5 StateGraph（§6.2）；编排器只提供阶段节点实现。
+    if (!input.threadId) return runPaperGraph(this, input);
+    return runPaperGraph(this, input, {
+      checkpointer: this.getPaperCheckpointer(),
+      threadId: input.threadId,
+    });
   }
 
-  async run(input: RunInvestigationInput): Promise<DecisionCard> {
-    const started = Date.now();
-    const runId = `run_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    const { asOf, flags, onEvent } = input;
-    const mode: AnalysisMode = flags.mode;
-    const evidencePool = new Map<string, EvidenceItem>();
-    const limitations: string[] = [];
-    let permissionViolations = 0;
-
-    // 1. 外环 MI 感知与时点锁定
-    this.emit(onEvent, runId, 'MI', 'stage_start', `锁定分析时点 ${asOf.slice(0, 10)}，计算共同风险基础信号`);
+  /** MI 节点：外环感知与时点锁定。 */
+  async stageMi(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, asOf, onEvent } = state;
+    const limitations = [...state.limitations];
+    const evidencePool = new Map(state.evidencePool);
     let cfsiValue: number | null = null;
     let cfsiPercentile: number | null = null;
     let cfsiLevel: RiskLevel | null = null;
     let coverage: CoverageAssessment | null = null;
-    const horizonProbs: { h5: number | null; h10: number | null; h20: number | null } = {
-      h5: null,
-      h10: null,
-      h20: null,
-    };
+    const horizonProbs: HorizonProbs = { h5: null, h10: null, h20: null };
     // 驱动因素与模态贡献直接取自 kernel 的 forecast 输出；缺失时如实留空。
     let drivers: Array<Record<string, unknown>> = [];
     let modalityContrib: Record<string, unknown> = {};
+
+    // 1. 外环 MI 感知与时点锁定
+    this.emit(onEvent, runId, 'MI', 'stage_start', `锁定分析时点 ${asOf.slice(0, 10)}，计算共同风险基础信号`);
 
     try {
       const cfsiRes = await this.deps.kernel.request<{
@@ -223,9 +294,28 @@ export class InvestigationOrchestrator {
       horizon_probs: horizonProbs,
     });
 
-    // 2. 记忆召回（MI / LLR / HLR，强 PIT available_at <= as_of）
+    return {
+      ...state,
+      limitations,
+      evidencePool,
+      cfsiValue,
+      cfsiPercentile,
+      cfsiLevel,
+      coverage,
+      horizonProbs,
+      drivers,
+      modalityContrib,
+    };
+  }
+
+  /** 记忆召回节点（MI / LLR / HLR，强 PIT `available_at <= as_of`）。 */
+  async stageMemory(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, asOf, onEvent, flags } = state;
+    const limitations = [...state.limitations];
+    let memoryHits = 0;
+
+    // 2. 记忆召回
     this.emit(onEvent, runId, 'MEMORY', 'stage_start', '检索时点前历史危机案例与反思记忆');
-    let memoryHitsCount = 0;
     if (flags.enable_mi_memory || flags.enable_llr_reflection) {
       try {
         const memRes = await this.deps.kernel.request<{ hits?: Array<Record<string, unknown>> }>(
@@ -236,17 +326,25 @@ export class InvestigationOrchestrator {
             top_k: 4,
           },
         );
-        memoryHitsCount = Array.isArray(memRes?.hits) ? memRes.hits.length : 0;
+        memoryHits = Array.isArray(memRes?.hits) ? memRes.hits.length : 0;
       } catch {
         limitations.push('记忆检索降级：当前工作区尚未索引历史案例向量。');
       }
     }
-    this.emit(onEvent, runId, 'MEMORY', 'stage_end', `召回 ${memoryHitsCount} 条时点前历史案例记忆`);
+    this.emit(onEvent, runId, 'MEMORY', 'stage_end', `召回 ${memoryHits} 条时点前历史案例记忆`);
+
+    return { ...state, limitations, memoryHits };
+  }
+
+  /** R0 节点：三主体各自取证并形成初始风险卡。 */
+  async stageR0(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, asOf, onEvent, mode, flags, cfsiValue, cfsiPercentile } = state;
+    const evidencePool = new Map(state.evidencePool);
+    let permissionViolations = state.permissionViolations;
+    const roleCards: RoleRiskCard[] = [];
 
     // 3. R0 独立分析（三主体各自取证并形成初始风险卡）
     this.emit(onEvent, runId, 'R0', 'stage_start', `启动 R0 独立分析（模式：${mode}）`);
-    const commonRules = this.loadPrompt('common_rules.md');
-    const roleCards: RoleRiskCard[] = [];
 
     for (const role of ROLE_ORDER) {
       const policy = this.deps.rolesConfig.roles[role] ?? this.deps.rolesConfig.roles.financing;
@@ -350,8 +448,8 @@ export class InvestigationOrchestrator {
         }
       }
 
-      const rolePromptFile = role === 'institution' ? 'institution.md' : `${role}.md`;
-      const rolePrompt = this.loadPrompt(rolePromptFile);
+      const rolePromptId = role === 'institution' ? 'r0_institution' : `r0_${role}`;
+      const roleSystemPrompt = this.registry.compose(rolePromptId, this.roleVars(policy));
       const evidenceSummary = roleEvidence
         .map((e) =>
           e.kind === 'tool'
@@ -368,16 +466,19 @@ export class InvestigationOrchestrator {
       let degradedReason: string | undefined;
 
       try {
+        const slot =
+          role === 'regulator'
+            ? 'long_context_causal'
+            : role === 'institution'
+              ? 'strict_tool_call'
+              : 'multimodal_fast';
         const res = await this.deps.router.generateJson({
-          slot:
-            role === 'regulator'
-              ? 'long_context_causal'
-              : role === 'institution'
-                ? 'strict_tool_call'
-                : 'multimodal_fast',
-          system: `${commonRules}\n\n${rolePrompt}`,
+          slot,
+          system: roleSystemPrompt,
           user: userPrompt,
         });
+        // 轨迹留痕：按 (slot, system, user) 录制 LLM 输出，供离线重放（§13.1）。
+        this.deps.trajectory?.record('llm', { slot, system: roleSystemPrompt, user: userPrompt }, res.json);
         llmOut = res.json;
         tokensUsed = res.promptTokens + res.completionTokens;
       } catch (err) {
@@ -442,7 +543,8 @@ export class InvestigationOrchestrator {
           unit: finalUnit,
           direction: (rc.direction as Claim['direction']) ?? null,
           evidence_ids: validIds,
-          confidence: typeof rc.confidence === 'number' ? Math.min(1, Math.max(0, rc.confidence)) : 0.6,
+          // 置信度不由 LLM 自评：先占位，R2 结束后按「证据覆盖 + 语义核验」确定性推导。
+          confidence: 0,
           status: 'verified',
         });
       }
@@ -478,86 +580,164 @@ export class InvestigationOrchestrator {
     }
     this.emit(onEvent, runId, 'R0', 'stage_end', '三主体独立风险卡已生成');
 
-    // 4. R1 证据共享 & R2 交叉验证（含 JEV 语义核验）
-    this.emit(onEvent, runId, 'R1', 'stage_start', '汇总证据池并执行 R2 双轨交叉核验');
+    return { ...state, roleCards, evidencePool, permissionViolations };
+  }
+
+  /** R1 节点：显式证据共享——把共享证据包固定下来，供 R2 交叉核验。 */
+  async stageR1(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, onEvent } = state;
+    this.emit(onEvent, runId, 'R1', 'stage_start', '汇总证据池，形成共享证据包');
+    const sharedEvidence = [...state.evidencePool.values()];
+    this.emit(onEvent, runId, 'R1', 'stage_end', `共享证据包 ${sharedEvidence.length} 条`);
+    return { ...state, sharedEvidence };
+  }
+
+  /** R2 节点：双轨交叉验证（规则 + JEV 语义核验）与 claim 置信度推导。 */
+  async stageR2(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, onEvent, evidencePool } = state;
+    // 深拷贝角色卡：本节点对 claim 的写回（status / confidence）不污染上游状态。
+    const roleCards = state.roleCards.map((card) => ({
+      ...card,
+      claims: card.claims.map((claim) => ({ ...claim })),
+    }));
     const allClaims = roleCards.flatMap((c) => c.claims);
     const semanticChecks: SemanticCheck[] = [];
-    for (const c of allClaims.slice(0, 20)) {
-      const evText = c.evidence_ids
-        .map((id) => evidencePool.get(id))
-        .filter(Boolean)
-        .map((e) => `${e!.tool ?? e!.title ?? ''}: ${e!.value ?? e!.excerpt ?? ''}`)
-        .join('; ');
-      const verdict = await this.deps.jev.verifyClaim(c.text, evText);
-      if (verdict.choice === 'refuted') c.status = 'conflicted';
-      semanticChecks.push({
-        claim_id: c.claim_id,
-        verdict: verdict.choice,
-        confidence: verdict.confidence,
-        rationale: verdict.rationale,
-        judge_available: verdict.judge_available,
-      });
+    const claimsToCheck = allClaims.slice(0, 20);
+
+    this.emit(onEvent, runId, 'R2', 'stage_start', '执行双轨交叉核验（规则 + JEV 语义核验）');
+    if (this.deps.decisionPort && claimsToCheck.length > 0) {
+      // R2 统一走 DecisionPort：一次 decide 批量核验，缓存/重放/消融共用一条路径。
+      const verdicts = await verifyClaims(
+        this.deps.decisionPort,
+        claimsToCheck.map((c) => ({
+          claimId: c.claim_id,
+          claimText: c.text,
+          evidenceText: c.evidence_ids
+            .map((id) => evidencePool.get(id))
+            .filter(Boolean)
+            .map((e) => `${e!.tool ?? e!.title ?? ''}: ${e!.value ?? e!.excerpt ?? ''}`)
+            .join('; '),
+        })),
+      );
+      const byId = new Map(verdicts.map((v) => [v.claim_id, v]));
+      for (const c of claimsToCheck) {
+        const v = byId.get(c.claim_id);
+        if (!v) continue;
+        if (v.choice === 'refuted') c.status = 'conflicted';
+        semanticChecks.push({
+          claim_id: c.claim_id,
+          verdict: v.choice,
+          confidence: v.confidence,
+          rationale: v.rationale,
+          judge_available: v.judge_available,
+        });
+      }
+    } else {
+      for (const c of claimsToCheck) {
+        const evText = c.evidence_ids
+          .map((id) => evidencePool.get(id))
+          .filter(Boolean)
+          .map((e) => `${e!.tool ?? e!.title ?? ''}: ${e!.value ?? e!.excerpt ?? ''}`)
+          .join('; ');
+        const verdict = await this.deps.jev.verifyClaim(c.text, evText);
+        if (verdict.choice === 'refuted') c.status = 'conflicted';
+        semanticChecks.push({
+          claim_id: c.claim_id,
+          verdict: verdict.choice,
+          confidence: verdict.confidence,
+          rationale: verdict.rationale,
+          judge_available: verdict.judge_available,
+        });
+      }
     }
     this.emit(onEvent, runId, 'R2', 'stage_end', `完成 ${semanticChecks.length} 条主张双轨交叉核验`);
 
-    // 5. R3 分歧识别 & R4 冲突仲裁（仅在 collaborative 模式下跨主体协调）
-    this.emit(onEvent, runId, 'R3', 'stage_start', '识别跨主体事实/方向/偏好分歧');
-    const conflicts: ConflictRecord[] = [];
-    if (mode === 'collaborative') {
-      const levels = new Set(roleCards.map((c) => c.risk_level));
-      if (levels.size > 1) {
-        conflicts.push({
-          conflict_id: `conf_pref_${runId.slice(-4)}`,
-          kind: 'preference',
-          topic: '主体风险定级与损失偏好差异',
-          roles_involved: ROLE_ORDER,
-          positions: Object.fromEntries(
-            roleCards.map((c) => [c.role, `${c.risk_level} (${c.action_label_zh})`]),
+    // claim 级置信度同样不由 LLM 自评：由「语义核验结论 + 是否绑定工具证据」确定性推导。
+    const checkById = new Map(semanticChecks.map((s) => [s.claim_id, s]));
+    for (const card of roleCards) {
+      for (const claim of card.claims) {
+        const check = checkById.get(claim.claim_id);
+        claim.confidence = deriveClaimConfidence({
+          verdict: check?.verdict,
+          judgeAvailable: check?.judge_available ?? false,
+          toolBacked: claim.evidence_ids.some(
+            (id) => evidencePool.get(id)?.kind === 'tool' && typeof evidencePool.get(id)?.value === 'number',
           ),
-          resolved: true,
-          resolved_by: 'preserved_preference',
-          resolution_note:
-            '三主体损失函数与预测窗口（5/10/20日）存在实质差异，按规范保留各自观点不强行统一。',
         });
       }
+    }
 
-      const conflictedClaims = allClaims.filter((c) => c.status === 'conflicted');
-      if (conflictedClaims.length > 0) {
-        for (const cc of conflictedClaims) {
-          conflicts.push({
-            conflict_id: `conf_fact_${cc.claim_id}`,
-            kind: 'fact',
-            topic: cc.subject,
-            roles_involved: [cc.role],
-            positions: { [cc.role]: cc.text },
-            resolved: true,
-            resolved_by: 'tool_recompute',
-            resolution_note: 'R4 工具重算与证据等级仲裁已完成覆盖修正，并触发主体离散行动重估。',
-          });
-          // FR-11: 事实冲突裁决触发主体离散行动修正
-          const targetCard = roleCards.find((rc) => rc.role === cc.role);
-          if (targetCard && !targetCard.action_revised) {
-            const prev = targetCard.recommended_action;
-            const nextAction: SubjectAction =
-              targetCard.role === 'regulator'
-                ? 'Watch'
-                : targetCard.role === 'institution'
-                  ? 'Hedge'
-                  : 'Hold';
-            if (prev !== nextAction) {
-              targetCard.action_revised = {
-                from: prev,
-                to: nextAction,
-                reason: `R4 仲裁修正事实主张 ${cc.subject} 后重估行动`,
-              };
-              targetCard.recommended_action = nextAction;
-              targetCard.action_label_zh = ACTION_ZH[nextAction];
-            }
+    return { ...state, roleCards, semanticChecks };
+  }
+
+  /** R3 节点：分歧识别（确定性规则优先，注入决策层时由 JEV 精细化分类）。 */
+  async stageR3(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, onEvent, mode } = state;
+    this.emit(onEvent, runId, 'R3', 'stage_start', '识别跨主体事实/方向/偏好分歧');
+    const allClaims = state.roleCards.flatMap((c) => c.claims);
+    const conflicts: ConflictRecord[] = await classifyConflicts(
+      { runId, mode, roleCards: state.roleCards, allClaims },
+      this.deps.decisionPort,
+    );
+    return { ...state, conflicts };
+  }
+
+  /** R4 节点：冲突仲裁（仅 collaborative 模式触发主体离散行动修正）。 */
+  async stageR4(state: PaperRunState): Promise<PaperRunState> {
+    const { runId, onEvent, mode } = state;
+    let roleCards = state.roleCards;
+    if (mode === 'collaborative') {
+      roleCards = state.roleCards.map((card) => ({
+        ...card,
+        action_revised: card.action_revised ? { ...card.action_revised } : card.action_revised,
+      }));
+      // FR-11: 事实/方向冲突裁决触发主体离散行动修正（偏好差异并列保留，不修正）。
+      for (const cc of roleCards.flatMap((c) => c.claims).filter((c) => c.status === 'conflicted')) {
+        const targetCard = roleCards.find((rc) => rc.role === cc.role);
+        if (targetCard && !targetCard.action_revised) {
+          const prev = targetCard.recommended_action;
+          const nextAction: SubjectAction =
+            targetCard.role === 'regulator' ? 'Watch' : targetCard.role === 'institution' ? 'Hedge' : 'Hold';
+          if (prev !== nextAction) {
+            targetCard.action_revised = {
+              from: prev,
+              to: nextAction,
+              reason: `R4 仲裁修正事实主张 ${cc.subject} 后重估行动`,
+            };
+            targetCard.recommended_action = nextAction;
+            targetCard.action_label_zh = ACTION_ZH[nextAction];
           }
         }
       }
     }
-    this.emit(onEvent, runId, 'R4', 'stage_end', `识别并处理 ${conflicts.length} 项分歧`);
+    this.emit(onEvent, runId, 'R4', 'stage_end', `识别并处理 ${state.conflicts.length} 项分歧`);
+
+    return { ...state, roleCards };
+  }
+
+  /** R5 节点：交付核验、FR-05 定量封顶与 FR-11 行动映射损失，产出决策卡。 */
+  async stageR5(state: PaperRunState): Promise<PaperRunState> {
+    const {
+      runId,
+      asOf,
+      onEvent,
+      mode,
+      campaignId,
+      started,
+      evidencePool,
+      semanticChecks,
+      conflicts,
+      roleCards,
+      cfsiValue,
+      cfsiLevel,
+      cfsiPercentile,
+      horizonProbs,
+      drivers,
+      modalityContrib,
+      coverage,
+      permissionViolations,
+    } = state;
+    const limitations = [...state.limitations];
 
     // 6. R5 交付核验、FR-05 定量封顶与 FR-11 行动映射损失
     const quantVerified = [...evidencePool.values()].some(
@@ -585,7 +765,13 @@ export class InvestigationOrchestrator {
       limitations.push('FR-05 约束：缺少定量工具计算支撑，置信度已封顶 ≤ 0.45 且不产出高风险定级。');
     }
     if (!semanticChecks.some((s) => s.judge_available)) {
-      limitations.push('JEV 裁判未配置或不可达，语义核验已按规则门卫回退（无模型置信度）。');
+      limitations.push(
+        'JEV 裁判未配置或不可达：语义核验统一回退 undecided（需人工审核），不计入置信度加分。',
+      );
+    }
+    const undecidedCount = semanticChecks.filter((s) => s.verdict === 'undecided').length;
+    if (undecidedCount > 0) {
+      limitations.push(`${undecidedCount} 条主张的语义核验为 undecided，需人工复核后方可视为成立。`);
     }
     // 覆盖度不足时必须说清楚后果：参考级不产生正式告警、不进命中台账。
     if (coverage && coverage.tier !== 'official') {
@@ -649,7 +835,7 @@ export class InvestigationOrchestrator {
     const card: DecisionCard = {
       run_id: runId,
       as_of: asOf,
-      campaign_id: input.campaignId,
+      campaign_id: campaignId,
       mode,
       risk_level: overallLevel,
       confidence: Number(confidence.toFixed(2)),
@@ -696,6 +882,7 @@ export class InvestigationOrchestrator {
       hitl_required: hitlReasons.length > 0,
       hitl_reasons: hitlReasons,
       hitl_status: hitlReasons.length > 0 ? 'pending' : 'none',
+      harness_fingerprint: this.deps.fingerprint ?? null,
       limitations: limitations.slice(0, 8),
       total_tokens: totalTokens,
       total_latency_ms: totalLatency,
@@ -708,7 +895,7 @@ export class InvestigationOrchestrator {
     fs.writeFileSync(path.join(tracesDir, `${runId}.json`), JSON.stringify(card, null, 2), 'utf8');
 
     this.emit(onEvent, runId, 'R5', 'done', 'R5 综合决策卡核验完成', undefined, { run_id: runId });
-    return card;
+    return { ...state, card, limitations };
   }
 }
 

@@ -1,0 +1,164 @@
+# Prompt Registry（唯一真源）
+#
+# 约定（见 docs/architecture/harness-redesign.md D5）：
+# - Prompt 是数据，不是代码；组合顺序固定为 base → domain → role → task → output。
+# - 片段路径相对本文件所在目录。
+# - `variables` 必须与该 prompt 全部片段中出现的 {{变量}} 完全一致；
+#   缺变量直接失败（PromptVariableMissing），不做空串兜底。
+# - 改完跑 `pnpm prompts:lint` 与 `pnpm prompts:test`。
+
+version: "1"
+
+fragments:
+  base:
+    common_rules: fragments/base/common_rules.md
+  domain:
+    cross_border_finance: fragments/domain/cross_border_finance.md
+  output:
+    claim_schema: fragments/output/claim_schema.md
+
+prompts:
+  - id: r0_regulator
+    version: "1"
+    owner: risk-research
+    target: orchestrator.r0.regulator
+    variables:
+      - objective
+      - focus
+      - info_permissions
+      - tool_permissions
+      - thresholds
+      - decision_loss_weights
+      - forbidden_actions
+      - output_style
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - role:regulator
+      - task:r0_analysis
+      - output:claim_schema
+
+  - id: r0_institution
+    version: "1"
+    owner: risk-research
+    target: orchestrator.r0.institution
+    variables:
+      - objective
+      - focus
+      - info_permissions
+      - tool_permissions
+      - thresholds
+      - decision_loss_weights
+      - forbidden_actions
+      - output_style
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - role:financing
+      - task:r0_analysis
+      - output:claim_schema
+
+  - id: r0_investor
+    version: "1"
+    owner: risk-research
+    target: orchestrator.r0.investor
+    variables:
+      - objective
+      - focus
+      - info_permissions
+      - tool_permissions
+      - thresholds
+      - decision_loss_weights
+      - forbidden_actions
+      - output_style
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - role:investor
+      - task:r0_analysis
+      - output:claim_schema
+
+  - id: r0_single
+    version: "1"
+    owner: risk-research
+    target: orchestrator.r0.single
+    variables:
+      - regulator_objective
+      - investor_objective
+      - financing_objective
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - role:single_agent
+      - task:r0_analysis
+      - output:claim_schema
+
+  - id: r2_cross_validation
+    version: "1"
+    owner: risk-research
+    target: orchestrator.r2
+    variables:
+      - display_name
+      - tool_permissions
+      - forbidden_actions
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - task:cross_validation
+
+  - id: r2_verify
+    version: "1"
+    owner: risk-research
+    target: decision.r2_verify
+    variables: []
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - task:r2_verify
+
+  - id: r4_arbitrate
+    version: "1"
+    owner: risk-research
+    target: decision.r4_arbitrate
+    variables: []
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - task:r4_arbitrate
+
+  - id: suggest
+    version: "1"
+    owner: copilot
+    target: server.agent.suggestions
+    variables: []
+    compose:
+      - task:suggest
+
+  - id: summarize
+    version: "1"
+    owner: copilot
+    target: harness.summarize
+    variables: []
+    compose:
+      - base:common_rules
+      - task:summarize
+
+  - id: consolidate
+    version: "1"
+    owner: memory-steward
+    target: harness.consolidate
+    variables: []
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - task:consolidate
+
+  - id: brainstorm
+    version: "1"
+    owner: copilot
+    target: brainstorm.speaker
+    variables: []
+    compose:
+      - base:common_rules
+      - domain:cross_border_finance
+      - task:brainstorm

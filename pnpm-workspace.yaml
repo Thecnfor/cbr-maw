@@ -12,8 +12,5 @@ allowBuilds:
   electron-winstaller: true
   '@openuidev/lang-core': false
   protobufjs: false
-
-# Pi Agent 由本项目直接集成，版本锁定在 1.7.0；其发布节奏快于默认的
-# minimumReleaseAge 窗口，放行该 scope 的已锁定版本。
-minimumReleaseAgeExclude:
-  - '@earendil-works/*'
+  # GEPA 只使用 JS 运行时，不需要该依赖的 postinstall。
+  '@ax-llm/ax': false

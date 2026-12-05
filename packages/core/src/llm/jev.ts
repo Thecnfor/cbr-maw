@@ -1,7 +1,7 @@
 import type { SecretStore } from '../secrets/secret-store.js';
 
 export interface JevVerdict {
-  choice: 'confirmed' | 'refuted' | 'uncertain';
+  choice: 'confirmed' | 'refuted' | 'uncertain' | 'undecided';
   confidence: number | null;
   judge_available: boolean;
   rationale: string;
@@ -69,20 +69,22 @@ export class JevJudgeClient {
     }
   }
 
-  private ruleFallback(claimText: string, evidenceText: string): JevVerdict {
+  private ruleFallback(_claimText: string, evidenceText: string): JevVerdict {
+    // 治理硬约束（harness-redesign §8.2）：裁判不可用一律 undecided，
+    // 交人工审核或走保守默认分支。绝不因为「证据非空」就判 confirmed。
     if (!evidenceText || evidenceText.trim().length === 0) {
       return {
-        choice: 'uncertain',
+        choice: 'undecided',
         confidence: null,
         judge_available: false,
-        rationale: '规则门卫回退（未使用模型判断，无置信度）：缺少可核验证据。',
+        rationale: '裁判不可用（未使用模型判断，无置信度）：缺少可核验证据，需人工审核。',
       };
     }
     return {
-      choice: claimText.length > 0 ? 'confirmed' : 'uncertain',
+      choice: 'undecided',
       confidence: null,
       judge_available: false,
-      rationale: '规则门卫回退（未使用模型判断，无置信度）：已核对非空证据绑定。',
+      rationale: '裁判不可用（未使用模型判断，无置信度）：证据非空但未做语义核验，需人工审核。',
     };
   }
 }

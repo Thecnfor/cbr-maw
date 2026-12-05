@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import type { LanguageModel } from 'ai';
 import { generateText, streamText } from 'ai';
 import type { SecretStore } from '../secrets/secret-store.js';
 
@@ -96,6 +97,14 @@ export class SlotRouter {
 
   getConfig(): SlotRouterConfig {
     return this.config;
+  }
+
+  /** 供 ACI / ToolLoopAgent 复用同一套槽位解析与密钥读取。 */
+  async resolveLanguageModel(
+    slot: ModelSlot,
+  ): Promise<{ model: LanguageModel; modelId: string; baseUrl: string }> {
+    const { model, modelId, baseUrl } = await this.resolveModel(slot);
+    return { model, modelId, baseUrl };
   }
 
   private async resolveModel(slot: ModelSlot) {

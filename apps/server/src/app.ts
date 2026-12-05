@@ -11,17 +11,24 @@ import {
   type InitStatus,
 } from '@cbr-maw/contracts';
 import {
+  AciGate,
   AnnotationStore,
   assessCoverage,
+  BrainstormSandbox,
   buildCaseFile,
+  computeHarnessFingerprint,
   computeHlrWeightUpdate,
   computeLedgerStats,
   computeMediaToneSeries,
+  consolidate,
+  createDecisionPort,
+  createGatewayModel,
   DataPipeline,
   DEFAULT_NOTIFY_CONFIG,
   dispatchAlert,
   type ExperimentReport,
   ensureDataLayout,
+  evaluateCards,
   evaluateMoeExperts,
   exportDecisionBriefMarkdown,
   exportExperimentReport,
@@ -29,23 +36,28 @@ import {
   handleDroppedFile,
   InvestigationOrchestrator,
   JevJudgeClient,
+  loadRegistry,
   MonitorService,
   maskSecret,
   type NotifyConfig,
+  ProposalInbox,
   parseOfflineFeaturePack,
   readJsonState,
+  recall,
+  resolveResearchUnit,
   runAblationExperiment,
-  ScholarChatAgent,
+  runExploreTurn,
   type SecretStore,
   SidecarSupervisor,
   SlotRouter,
   semanticize8Dimensions,
+  ThreadStore,
+  TrajectoryRecorder,
   writeJsonState,
 } from '@cbr-maw/core';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
-import { PiHarness } from './agent/pi-harness.js';
 import { AgentStore, newMessageId } from './agent/store.js';
 
 /**
@@ -141,22 +153,51 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
   const jev = new JevJudgeClient(secrets);
 
   const rolesConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, 'configs/roles.json'), 'utf8'));
+  const promptsDir = path.join(repoRoot, 'configs/prompts');
+  const promptRegistry = loadRegistry(promptsDir);
+
+  // JEV 统一决策层：把实验性 DecisionModel 隔离在 DecisionPort 内，业务层只依赖自有接口。
+  const decisionPort = createDecisionPort({
+    secrets,
+    baseUrl: process.env.JEV_BASE_URL,
+    model: process.env.JEV_MODEL,
+    cacheDir: path.join(dataHome, 'state', 'jev'),
+    tracePath: path.join(dataHome, 'traces', 'jev-decisions.jsonl'),
+  });
+
+  // 论文可复现指纹：提示词注册表 + 模型槽位 + JEV 版本 + 工具注册表版本。
+  const routerCfg = router.getConfig();
+  const harnessFingerprint = computeHarnessFingerprint({
+    promptsDir,
+    modelSlots: {
+      long_context_causal: { provider: routerCfg.provider, model: routerCfg.model },
+      strict_tool_call: { provider: routerCfg.provider, model: routerCfg.model },
+      multimodal_fast: { provider: routerCfg.provider, model: routerCfg.model },
+      reflection: { provider: routerCfg.provider, model: routerCfg.model },
+    },
+    jevVersion: decisionPort.model,
+    toolRegistryVersion: 'tools-v1',
+    pitStrict: true,
+  });
+
   const orchestrator = new InvestigationOrchestrator({
     kernel,
     router,
     jev,
     rolesConfig,
-    promptsDir: path.join(repoRoot, 'configs/prompts'),
+    promptsDir,
     dataHome,
+    decisionPort,
+    fingerprint: harnessFingerprint,
+    trajectory: new TrajectoryRecorder({
+      filePath: path.join(dataHome, 'traces', 'r0-trajectory.jsonl'),
+    }),
   });
-  const chatAgent = new ScholarChatAgent(router);
   const agentStore = new AgentStore(dataHome);
-  const piHarness = new PiHarness({
-    dataHome,
-    kernel,
-    getApiKey: async () => (await secrets.get('DEEPSEEK_API_KEY')) ?? (await secrets.get('CBR_API_KEY')),
-    model: router.getConfig().model,
-  });
+  const threads = new ThreadStore(dataHome);
+  const aciGate = new AciGate({ roles: rolesConfig.roles });
+  const inbox = new ProposalInbox({ dataHome, port: decisionPort });
+  const brainstorm = new BrainstormSandbox({ inbox });
   const pipeline = new DataPipeline({ kernel, collector, dataHome, repoRoot });
   ensureDataLayout(dataHome);
 
@@ -518,13 +559,20 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
   });
 
   app.post('/api/investigations/run', async (c) => {
-    const body = (await c.req.json()) as { asOf: string; campaignId?: string; flags?: unknown };
+    const body = (await c.req.json()) as {
+      asOf: string;
+      campaignId?: string;
+      /** 断点续跑线程：同一 threadId 再次提交时从最近检查点继续。 */
+      threadId?: string;
+      flags?: unknown;
+    };
     const flags = AblationFlagsSchema.parse(body.flags ?? {});
     return streamSSE(c, async (stream) => {
       try {
         const card = await orchestrator.run({
           asOf: body.asOf,
           campaignId: body.campaignId,
+          threadId: body.threadId,
           flags,
           onEvent: async (ev) => {
             // 先落盘再推送：桌面端崩溃/关窗后仍能回放整条过程链。
@@ -605,38 +653,8 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
     return c.json(card);
   });
 
-  app.post('/api/chat/stream', async (c) => {
-    const body = (await c.req.json()) as {
-      question: string;
-      contextCard?: DecisionCard | null;
-      history?: Array<{ role: 'user' | 'assistant'; content: string }>;
-    };
-    return streamSSE(c, async (stream) => {
-      try {
-        await chatAgent.streamReply({
-          question: body.question,
-          contextCard: body.contextCard,
-          history: body.history,
-          abortSignal: c.req.raw.signal,
-          onTextDelta: async (delta) => {
-            await stream.writeSSE({ event: 'text_delta', data: JSON.stringify({ delta }) });
-          },
-          onA2ui: async (msg) => {
-            await stream.writeSSE({ event: 'a2ui', data: JSON.stringify(msg) });
-          },
-        });
-        await stream.writeSSE({ event: 'done', data: '{}' });
-      } catch (err) {
-        await stream.writeSSE({
-          event: 'error',
-          data: JSON.stringify({ message: err instanceof Error ? err.message : String(err) }),
-        });
-      }
-    });
-  });
-
   // -------------------------------------------------------------------------
-  // Agent 工作台：会话持久化 + 真实记忆/知识检索 + 可观测工具轨迹
+  // Agent 工作台：会话持久化 + 研究单元 + ACI 双轨编排
   // -------------------------------------------------------------------------
 
   app.get('/api/agent/sessions', (c) => c.json({ sessions: agentStore.list() }));
@@ -663,15 +681,311 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
   app.delete('/api/agent/sessions/:id', (c) => {
     const id = c.req.param('id');
     const ok = agentStore.remove(id);
-    piHarness.dispose(id);
     if (!ok) return c.json({ error: '未找到该会话' }, 404);
     return c.json({ ok: true });
   });
 
-  /** 当前实际生效的 Agent 运行时（Pi / 内置），Doctor 按真实结果展示。 */
+  /** 当前 Agent 运行时。v2 起统一走 ai@7 ToolLoopAgent（无 Pi）。 */
   app.get('/api/agent/runtime', async (c) => {
-    await piHarness.ensureReady();
-    return c.json(piHarness.status());
+    return c.json({
+      harness: 'ai-sdk',
+      ready: true,
+      error: null,
+      model: router.getConfig().model,
+      active_sessions: agentStore.list().length,
+    });
+  });
+
+  /** 研究单元：读取 / 更新会话的 scope、as_of、pit_strict 等字段。 */
+  app.get('/api/agent/sessions/:id/research-unit', (c) => {
+    const session = agentStore.get(c.req.param('id'));
+    if (!session) return c.json({ error: '未找到该会话' }, 404);
+    return c.json({ unit: resolveResearchUnit({ session, dataHome }) });
+  });
+
+  app.patch('/api/agent/sessions/:id/research-unit', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      as_of?: string;
+      pit_strict?: boolean;
+      recall_scope?: 'session' | 'domain' | 'global';
+      scope?: { kind?: 'domain' | 'asset' | 'region' | 'topic'; subjects?: string[]; tags?: string[] };
+      situation_snapshot_ref?: string | null;
+    };
+    const session = agentStore.updateResearchUnit(c.req.param('id'), body);
+    if (!session) return c.json({ error: '未找到该会话' }, 404);
+    return c.json({ session, unit: resolveResearchUnit({ session, dataHome }) });
+  });
+
+  /** 全局唯一只读态势快照。 */
+  app.get('/api/situation/snapshot', async (c) => {
+    const asOf = c.req.query('as_of') || new Date().toISOString();
+    try {
+      const cfsi = (await kernel.request('cfsi.compute', { as_of: asOf })) as {
+        cfsi?: number | null;
+        dims?: Record<string, unknown>;
+        missing_dims?: string[];
+        level?: string | null;
+      };
+      const coverage = assessCoverage({
+        availableDims: Object.keys(cfsi?.dims ?? {}),
+        missingDims: Array.isArray(cfsi?.missing_dims) ? cfsi.missing_dims : [],
+      });
+      const snapshot = {
+        snapshot_id: `snap_${asOf.slice(0, 10)}_${String(cfsi?.cfsi ?? 'na')}`,
+        as_of: asOf,
+        data_version: String(
+          ((await kernel.request('kernel.hash', {
+            payload: { as_of: asOf },
+            kind: 'evidence_hash',
+          })) as unknown as string) ?? '',
+        ),
+        cfsi: typeof cfsi?.cfsi === 'number' ? cfsi.cfsi : null,
+        dims: cfsi?.dims ?? {},
+        missing_dims: cfsi?.missing_dims ?? [],
+        coverage,
+        level: cfsi?.level ?? null,
+        computed_at: new Date().toISOString(),
+      };
+      return c.json({ snapshot });
+    } catch (err) {
+      return c.json(
+        {
+          snapshot: null,
+          error: err instanceof Error ? err.message : String(err),
+        },
+        200,
+      );
+    }
+  });
+
+  /** 会话细化切面：确定性只读派生，强制写 derived_from。 */
+  app.post('/api/situation/focus', async (c) => {
+    const body = (await c.req.json()) as {
+      session_id?: string;
+      subjects?: string[];
+      indicators?: string[];
+      horizons?: number[];
+      baseline?: string | null;
+    };
+    const session = body.session_id ? agentStore.get(body.session_id) : null;
+    if (!session) return c.json({ error: '缺少有效会话' }, 400);
+    const unit = resolveResearchUnit({ session, dataHome });
+    const snapshotId = unit.situationSnapshotRef ?? `snap_${unit.asOf.slice(0, 10)}`;
+    return c.json({
+      focus: {
+        subjects: body.subjects ?? unit.scope.subjects,
+        indicators: body.indicators ?? [],
+        horizons: body.horizons ?? [],
+        baseline: body.baseline ?? null,
+        derived_from: snapshotId,
+      },
+    });
+  });
+
+  /** 统一召回：Cmd+K、资料库、ACI find 共用同一条路径。 */
+  app.post('/api/knowledge/recall', async (c) => {
+    const body = (await c.req.json()) as {
+      query?: string;
+      scope?: 'session' | 'domain' | 'global';
+      as_of?: string;
+      pit_strict?: boolean;
+      sources?: Array<
+        'session' | 'memory' | 'kb' | 'wiki' | 'skills' | 'blackboard' | 'situation' | 'series'
+      >;
+      mode?: 'hybrid' | 'semantic' | 'keyword';
+      limit?: number;
+    };
+    const query = (body.query ?? '').trim();
+    if (!query) return c.json({ error: '缺少 query' }, 400);
+    const hits = await recall(
+      { kernel },
+      {
+        query,
+        scope: body.scope ?? 'session',
+        as_of: body.as_of ?? new Date().toISOString(),
+        pit_strict: body.pit_strict ?? false,
+        sources: body.sources ?? ['memory', 'kb', 'series'],
+        mode: body.mode ?? 'hybrid',
+        limit: Math.min(Math.max(body.limit ?? 10, 1), 50),
+      },
+    );
+    return c.json({ hits });
+  });
+
+  /** ACI 动词直调（UI 侧如 read("view://current")）。 */
+  app.post('/api/aci/invoke', async (c) => {
+    const body = (await c.req.json()) as {
+      verb?: string;
+      session_id?: string;
+      input?: Record<string, unknown>;
+    };
+    const session = body.session_id ? agentStore.get(body.session_id) : null;
+    if (!session) return c.json({ error: '缺少有效会话' }, 400);
+    const unit = resolveResearchUnit({ session, dataHome });
+    const ctx = {
+      sessionId: unit.sessionId,
+      roleId: 'single',
+      asOf: unit.asOf,
+      pitStrict: unit.pitStrict,
+      tainted: false,
+      workspaceDir: unit.workspaceDir,
+    };
+    if (body.verb === 'read') {
+      const { verbRead } = await import('@cbr-maw/core');
+      const out = await verbRead({ kernel, gate: aciGate, workspaceDir: unit.workspaceDir, inbox }, ctx, {
+        uri: String(body.input?.uri ?? ''),
+        offset: Number(body.input?.offset ?? 0),
+        limit: Number(body.input?.limit ?? 40),
+      });
+      return c.json(out.payload);
+    }
+    if (body.verb === 'propose') {
+      const { verbPropose } = await import('@cbr-maw/core');
+      const out = await verbPropose({ kernel, gate: aciGate, workspaceDir: unit.workspaceDir, inbox }, ctx, {
+        target: String(body.input?.target ?? 'wiki') as 'blackboard' | 'wiki' | 'skill',
+        kind: String(body.input?.kind ?? 'note'),
+        payload: body.input?.payload ?? {},
+        evidence_uris: Array.isArray(body.input?.evidence_uris)
+          ? (body.input?.evidence_uris as string[])
+          : [],
+      });
+      return c.json(out.payload);
+    }
+    return c.json(
+      {
+        ok: false,
+        kind: 'E_INVALID_PARAMS',
+        reason: `不支持的直调动词 ${body.verb}`,
+        hint: '当前仅开放 read / propose。',
+        retryable: false,
+      },
+      400,
+    );
+  });
+
+  /** 本地待审收件箱：列表 / JEV 预分拣 / 批量审批 / 驳回 / 回滚。 */
+  app.get('/api/inbox', (c) => {
+    const status = c.req.query('status') as
+      | 'candidate'
+      | 'promoted'
+      | 'conflict_kept'
+      | 'rejected'
+      | undefined;
+    const target = c.req.query('target') as 'blackboard' | 'wiki' | 'skill' | undefined;
+    return c.json({ proposals: inbox.list({ status, target }) });
+  });
+
+  app.post('/api/inbox/:id/triage', async (c) => {
+    const proposal = await inbox.triage(c.req.param('id'));
+    if (!proposal) return c.json({ error: '提案不存在' }, 404);
+    return c.json(proposal);
+  });
+
+  app.post('/api/inbox/action', async (c) => {
+    const body = (await c.req.json()) as {
+      action?: 'approve' | 'reject' | 'rollback';
+      ids?: string[];
+      actor?: string;
+    };
+    const ids = Array.isArray(body.ids) ? body.ids : [];
+    if (ids.length === 0) return c.json({ error: '缺少 ids' }, 400);
+    const actor = body.actor ?? 'local-user';
+    const changed =
+      body.action === 'approve'
+        ? inbox.approve(ids, actor)
+        : body.action === 'rollback'
+          ? inbox.rollback(ids, actor)
+          : inbox.reject(ids, actor);
+    return c.json({ changed });
+  });
+
+  /** 跨会话沉淀 consolidate：把候选结论提炼为待审提案（绝不直接写正式知识库）。 */
+  app.post('/api/consolidate', async (c) => {
+    const body = (await c.req.json()) as {
+      session_id?: string;
+      role?: string;
+      as_of?: string;
+      pit_strict?: boolean;
+      triage?: boolean;
+      candidates?: Array<{
+        target?: 'blackboard' | 'wiki' | 'skill';
+        kind?: string;
+        content?: string;
+        evidence_uris?: string[];
+        max_source_as_of?: string;
+      }>;
+    };
+    const session = body.session_id ? agentStore.get(body.session_id) : null;
+    if (!session) return c.json({ error: '缺少有效会话' }, 400);
+    const unit = resolveResearchUnit({ session, dataHome });
+    const candidates = (body.candidates ?? [])
+      .filter((x) => typeof x.content === 'string' && x.content.trim().length > 0)
+      .map((x) => ({
+        target: (x.target ?? 'wiki') as 'blackboard' | 'wiki' | 'skill',
+        kind: x.kind ?? 'note',
+        content: String(x.content),
+        evidence_uris: Array.isArray(x.evidence_uris) ? x.evidence_uris : [],
+        max_source_as_of: x.max_source_as_of ?? unit.asOf,
+      }));
+    const result = await consolidate(
+      { inbox, triage: body.triage ?? true },
+      {
+        session_id: unit.sessionId,
+        role: body.role ?? 'single',
+        scope: unit.scope,
+        as_of: unit.asOf,
+        pit_strict: unit.pitStrict,
+        candidates,
+      },
+    );
+    return c.json(result);
+  });
+
+  /** Brainstorm 群聊：读共享、写沙箱（§9.2）。 */
+  app.post('/api/brainstorm/threads', async (c) => {
+    const body = (await c.req.json()) as {
+      session_id?: string;
+      topic?: string;
+      max_turns?: number;
+      max_tokens?: number;
+    };
+    const session = body.session_id ? agentStore.get(body.session_id) : null;
+    if (!session) return c.json({ error: '缺少有效会话' }, 400);
+    const unit = resolveResearchUnit({ session, dataHome });
+    const thread = brainstorm.open({
+      topic: (body.topic ?? '头脑风暴').slice(0, 120),
+      scope: unit.scope,
+      as_of: unit.asOf,
+      pit_strict: unit.pitStrict,
+      max_turns: body.max_turns,
+      max_tokens: body.max_tokens,
+    });
+    return c.json({ thread });
+  });
+
+  app.post('/api/brainstorm/threads/:id/post', async (c) => {
+    const body = (await c.req.json()) as {
+      role?: string;
+      source_session?: string;
+      content?: string;
+      evidence_uris?: string[];
+    };
+    const res = brainstorm.post(c.req.param('id'), {
+      role: (body.role ?? 'proposer') as 'proposer' | 'challenger' | 'devils_advocate' | 'moderator',
+      source_session: body.source_session ?? 'unknown',
+      content: String(body.content ?? ''),
+      evidence_uris: Array.isArray(body.evidence_uris) ? body.evidence_uris : [],
+    });
+    // 统一 200：`ok` 表达业务结果，避免把「沙箱收敛关闭」错当 HTTP 错误。
+    return c.json(res, 200);
+  });
+
+  app.post('/api/brainstorm/threads/:id/promote', async (c) => {
+    const body = (await c.req.json()) as { message_id?: string; role?: string };
+    const res = brainstorm.promoteToProposal(c.req.param('id'), String(body.message_id ?? ''), {
+      role: body.role ?? 'single',
+    });
+    return c.json(res, 200);
   });
 
   /** 记忆检索：与资料库共用同一份 kernel 记忆，单独接口便于工作台按会话时点查询。 */
@@ -851,13 +1165,8 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
     const cardLine = card
       ? `当前研判：等级=${card.risk_level}，CFSI=${card.cfsi_value ?? 'N/A'}，未裁决冲突=${card.verification?.unresolved_conflicts ?? 0}，主题=${card.headline}`
       : '';
-    const system = `你是 CBR-MAW 跨境金融风险研究台的问题建议器。根据用户当前页面的事实，生成 3 个最值得继续追问的问题。
-只输出 JSON：{"questions":["…","…","…"]}。
-要求：
-- 每条 10–30 个汉字，是具体问题，不是短语标签。
-- 至少指向一个给定事实或当前研判；不得编造未提供的数字。
-- 不要“有什么风险”“怎么看”“如何应对”这类空泛问题。
-- 三条角度不同，不重复，不寒暄，不解释。`;
+    // Prompt 是数据：统一走 Registry，禁止在此内联 system prompt。
+    const system = promptRegistry.compose('suggest');
     const user = [
       title ? `页面：${title}` : '',
       `时点：${asOf.slice(0, 10)}`,
@@ -918,18 +1227,18 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
     };
     const question = (body.question ?? '').trim();
     if (!question) return c.json({ error: '缺少问题内容' }, 400);
-    const asOf = body.asOf ?? new Date().toISOString();
     const session = body.sessionId ? agentStore.get(body.sessionId) : null;
     const active = session ?? agentStore.create(question.slice(0, 28));
+    // 研究单元：时点优先取会话自身，其次请求显式传入（不默认「现在」，避免历史回放漂移）。
+    const unit = resolveResearchUnit({ session: active, dataHome });
 
     return streamSSE(c, async (stream) => {
       const started = Date.now();
-      const citations: AgentCitation[] = [];
       const tools: AgentToolTrace[] = [];
-      let recallHits = 0;
-      const memoryWrites = 0;
-      let totalTokens = 0;
+      const citations: AgentCitation[] = [];
       let toolSeq = 0;
+      const totalTokens = 0;
+
       const emitTool = async (trace: AgentToolTrace) => {
         tools.push(trace);
         agentStore.appendEvent({
@@ -946,121 +1255,15 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
 
       await stream.writeSSE({ event: 'session', data: JSON.stringify({ session: active }) });
 
-      // Pi 运行时负责工具调用；不可用时才在这里预召回，避免重复检索。
-      const piReady = await piHarness.ensureReady();
-
-      if (!piReady) {
-        // 1) 记忆召回：强 PIT（available_at <= as_of），失败时如实降级。
-        const memStarted = Date.now();
-        try {
-          const mem = await kernel.request<{ hits?: Array<Record<string, unknown>> }>(
-            'memory.search',
-            { query: question, as_of: asOf, top_k: 6 },
-            20_000,
-          );
-          const hits = Array.isArray(mem?.hits) ? mem.hits : [];
-          recallHits = hits.length;
-          for (const hit of hits.slice(0, 6)) {
-            const text = String(hit.text ?? '').trim();
-            citations.push({
-              id: String(hit.id ?? `mem_${citations.length}`),
-              kind: 'memory',
-              title: String(hit.subject ?? hit.kind ?? '记忆条目').slice(0, 60),
-              excerpt: text.slice(0, 220) || undefined,
-              source: `memory/${String(hit.store ?? 'mi')}`,
-              score: typeof hit.score === 'number' ? hit.score : null,
-              available_at: typeof hit.available_at === 'string' ? hit.available_at : undefined,
-            });
-          }
-          await emitTool({
-            id: `t_${++toolSeq}`,
-            name: 'memory.search',
-            label: '记忆召回',
-            status: 'ok',
-            latency_ms: Date.now() - memStarted,
-            summary: hits.length ? `命中 ${hits.length} 条时点前记忆` : '无历史记忆命中',
-            detail: { top_k: 6, as_of: asOf },
-          });
-        } catch (err) {
-          await emitTool({
-            id: `t_${++toolSeq}`,
-            name: 'memory.search',
-            label: '记忆召回',
-            status: 'error',
-            latency_ms: Date.now() - memStarted,
-            summary: err instanceof Error ? err.message : '记忆检索失败',
-          });
-        }
-
-        // 2) 知识库检索：索引未建时是 E_DATA_MISSING，属预期降级。
-        const kbStarted = Date.now();
-        try {
-          const kb = await kernel.request<{ hits?: Array<Record<string, unknown>> }>(
-            'kb.search',
-            { query: question, top_k: 5 },
-            20_000,
-          );
-          const hits = Array.isArray(kb?.hits) ? kb.hits : [];
-          for (const hit of hits.slice(0, 5)) {
-            const text = String(hit.text ?? '').trim();
-            citations.push({
-              id: String(hit.chunk_id ?? `kb_${citations.length}`),
-              kind: 'kb',
-              title: String(hit.document_id ?? '知识库片段').slice(0, 60),
-              excerpt: text.slice(0, 220) || undefined,
-              source: String(hit.source_id ?? 'kb'),
-              score: typeof hit.score === 'number' ? hit.score : null,
-              available_at: typeof hit.published_at === 'string' ? hit.published_at : undefined,
-            });
-          }
-          await emitTool({
-            id: `t_${++toolSeq}`,
-            name: 'kb.search',
-            label: '知识库检索',
-            status: hits.length ? 'ok' : 'skipped',
-            latency_ms: Date.now() - kbStarted,
-            summary: hits.length ? `命中 ${hits.length} 个文档片段` : '知识库为空或未建索引',
-          });
-        } catch (err) {
-          await emitTool({
-            id: `t_${++toolSeq}`,
-            name: 'kb.search',
-            label: '知识库检索',
-            status: 'error',
-            latency_ms: Date.now() - kbStarted,
-            summary: err instanceof Error ? err.message : '知识库检索失败',
-          });
-        }
-      }
-
-      const pageFacts = (body.pageContext?.facts ?? [])
-        .filter((fact) => fact?.label && fact?.value)
-        .slice(0, 5);
-      const pageNote = body.pageContext
-        ? [body.pageContext.title, ...pageFacts.map((fact) => `${fact.label} ${fact.value}`)]
-            .filter(Boolean)
-            .join(' · ')
-        : '';
-
-      const memoryContext = [
-        pageNote ? `页面上下文：${pageNote}` : '',
-        citations.map((cite) => `- [${cite.kind}] ${cite.title}: ${cite.excerpt ?? ''}`).join('\n'),
-      ]
-        .filter(Boolean)
-        .join('\n')
-        .slice(0, 6000);
-
       const contextNote =
         [
-          pageNote,
-          body.contextCard
-            ? `run_${body.contextCard.run_id.slice(-8)} · ${body.contextCard.as_of.slice(0, 10)}`
-            : '',
+          body.pageContext?.title,
+          body.contextCard ? `run_${body.contextCard.run_id.slice(-8)}` : '',
+          `时点 ${unit.asOf.slice(0, 10)}`,
         ]
           .filter(Boolean)
-          .join('；') || `时点 ${asOf.slice(0, 10)}`;
+          .join('；') || `时点 ${unit.asOf.slice(0, 10)}`;
 
-      // 3) 用户消息落库（先落库，断流也不丢提问）。
       agentStore.append({
         id: newMessageId(),
         session_id: active.id,
@@ -1073,120 +1276,68 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
         context_note: contextNote,
       });
 
-      // 4) 首选 Pi 运行时：模型自行调用 memory_search / kb_search。
-      if (piReady) {
-        const persistAssistant = async (
-          content: string,
-          result: { tools: AgentToolTrace[]; citations: AgentCitation[]; tokens: number },
-        ) => {
-          const assistant: AgentMessage = {
-            id: newMessageId(),
-            session_id: active.id,
-            role: 'assistant',
-            content,
-            created_at: new Date().toISOString(),
-            citations: result.citations,
-            tools: result.tools,
-            usage: {
-              tool_calls: result.tools.length,
-              recall_hits: result.citations.length,
-              memory_writes: 0,
-              latency_ms: Date.now() - started,
-              total_tokens: result.tokens,
-            },
-            surface_ids: [],
-            context_note: contextNote,
-          };
-          const updated = agentStore.append(assistant);
-          agentStore.appendEvent({
-            ts: new Date().toISOString(),
-            session_id: active.id,
-            kind: 'message',
-            name: 'assistant.reply',
-            status: 'ok',
-            latency_ms: assistant.usage?.latency_ms,
-            detail: { runtime: 'pi', tokens: result.tokens, citations: result.citations.length },
-          });
-          await stream.writeSSE({
-            event: 'done',
-            data: JSON.stringify({ message: assistant, session: updated }),
-          });
-        };
-
-        const piContextSummary = body.contextCard
-          ? `等级=${body.contextCard.risk_level}, CFSI=${body.contextCard.cfsi_value ?? 'N/A'}, ${body.contextCard.headline}`
-          : undefined;
-        let piText = '';
-        try {
-          const result = await piHarness.run({
-            sessionId: active.id,
-            question,
-            history: body.history ?? [],
-            asOf,
-            contextNote,
-            contextCardSummary: piContextSummary,
-            signal: c.req.raw.signal,
-            handlers: {
-              onDelta: async (delta) => {
-                piText += delta;
-                await stream.writeSSE({ event: 'text_delta', data: JSON.stringify({ delta }) });
-              },
-              onTool: async (trace) => {
-                tools.push(trace);
-                agentStore.appendEvent({
-                  ts: new Date().toISOString(),
-                  session_id: active.id,
-                  kind: 'tool',
-                  name: trace.name,
-                  status: trace.status,
-                  latency_ms: trace.latency_ms,
-                  detail: trace.detail,
-                });
-                await stream.writeSSE({ event: 'tool', data: JSON.stringify(trace) });
-              },
-            },
-          });
-          await persistAssistant(result.text, result);
-          return;
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          await emitTool({
-            id: `t_${++toolSeq}`,
-            name: 'pi.runtime',
-            label: 'Pi 运行时',
-            status: 'skipped',
-            latency_ms: 0,
-            summary: `回退到内置编排器：${message}`,
-          });
-          if (piText.trim()) {
-            // 已经流给用户的内容不能丢，也不再让内置编排器重复回答。
-            await persistAssistant(piText, { tools, citations, tokens: totalTokens });
-            return;
-          }
-        }
-      }
-
-      const surfaceIds: string[] = [];
       let fullText = '';
       try {
-        await chatAgent.streamReply({
-          question,
-          contextCard: body.contextCard,
-          history: body.history,
-          memoryContext,
-          abortSignal: c.req.raw.signal,
-          onTextDelta: async (delta) => {
-            fullText += delta;
-            await stream.writeSSE({ event: 'text_delta', data: JSON.stringify({ delta }) });
+        const model = await createGatewayModel(router, 'long_context_causal');
+        const pageLine = body.pageContext
+          ? `当前页面：${body.pageContext.title ?? ''} ${(body.pageContext.facts ?? [])
+              .slice(0, 5)
+              .map((f) => `${f.label ?? ''} ${f.value ?? ''}`)
+              .join(' · ')}`
+          : '';
+        const cardLine = body.contextCard
+          ? `当前研判：等级=${body.contextCard.risk_level}，CFSI=${body.contextCard.cfsi_value ?? 'N/A'}，${body.contextCard.headline}`
+          : '';
+        const prompt = [pageLine, cardLine, question].filter(Boolean).join('\n\n');
+
+        const out = await runExploreTurn(
+          {
+            model,
+            kernel,
+            gate: aciGate,
+            registry: promptRegistry,
+            threads,
+            repoRoot,
+            promptId: 'summarize',
+            decisionPort,
           },
-          onA2ui: async (msg) => {
-            if (msg.type === 'createSurface') surfaceIds.push(msg.surfaceId);
-            await stream.writeSSE({ event: 'a2ui', data: JSON.stringify(msg) });
+          {
+            unit,
+            roleId: 'single',
+            question: prompt,
+            abortSignal: c.req.raw.signal,
+            onToolCall: async (name, args) => {
+              await emitTool({
+                id: `t_${++toolSeq}`,
+                name,
+                label: name,
+                status: 'ok',
+                latency_ms: 0,
+                summary: `${name} 已调用`,
+                detail: { input: args },
+              });
+            },
+            onToolResult: async (name, result) => {
+              const r = result as { handle?: string; summary?: string } | undefined;
+              if (r?.handle && typeof r.handle === 'string') {
+                citations.push({
+                  id: r.handle,
+                  kind: r.handle.startsWith('kb://') ? 'kb' : 'memory',
+                  title: r.summary?.slice(0, 60) ?? name,
+                  excerpt: r.summary?.slice(0, 220),
+                  source: r.handle,
+                  score: null,
+                });
+              }
+            },
           },
-          onUsage: (usage) => {
-            totalTokens = usage.inputTokens + usage.outputTokens;
-          },
-        });
+        );
+
+        fullText = out.text;
+        if (fullText) {
+          // 逐段回放已生成文本，保持前端打字机体验。
+          await stream.writeSSE({ event: 'text_delta', data: JSON.stringify({ delta: fullText }) });
+        }
 
         const assistant: AgentMessage = {
           id: newMessageId(),
@@ -1198,12 +1349,12 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
           tools,
           usage: {
             tool_calls: tools.length,
-            recall_hits: recallHits,
-            memory_writes: memoryWrites,
+            recall_hits: citations.length,
+            memory_writes: 0,
             latency_ms: Date.now() - started,
             total_tokens: totalTokens,
           },
-          surface_ids: surfaceIds,
+          surface_ids: [],
           context_note: contextNote,
         };
         const updated = agentStore.append(assistant);
@@ -1214,7 +1365,13 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
           name: 'assistant.reply',
           status: 'ok',
           latency_ms: assistant.usage?.latency_ms,
-          detail: { tokens: totalTokens, citations: citations.length },
+          detail: {
+            runtime: 'ai-sdk',
+            tools: tools.length,
+            citations: citations.length,
+            ui_template: out.uiTemplate,
+            stop: out.stop,
+          },
         });
         await stream.writeSSE({
           event: 'done',
@@ -1474,6 +1631,39 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
     return c.text(exportExperimentReport(rep, fmt), 200, {
       'Content-Type': 'text/plain; charset=utf-8',
     });
+  });
+
+  /**
+   * 评测硬门槛：对已落盘的决策卡执行四项一票否决判定（§13.2）。
+   * 默认扫描最近 50 张 trace；可用 ?run= 指定单张。
+   */
+  app.get('/api/evaluation/gates', async (c) => {
+    const tracesDir = path.join(dataHome, 'traces');
+    const cards: DecisionCard[] = [];
+    const single = c.req.query('run');
+    try {
+      if (single) {
+        const p = path.join(tracesDir, `${single}.json`);
+        if (fs.existsSync(p)) cards.push(JSON.parse(fs.readFileSync(p, 'utf8')) as DecisionCard);
+      } else if (fs.existsSync(tracesDir)) {
+        const files = fs
+          .readdirSync(tracesDir)
+          .filter((f) => f.startsWith('run_') && f.endsWith('.json'))
+          .sort()
+          .reverse()
+          .slice(0, 50);
+        for (const f of files) {
+          try {
+            cards.push(JSON.parse(fs.readFileSync(path.join(tracesDir, f), 'utf8')) as DecisionCard);
+          } catch {
+            /* 单张 trace 损坏不阻断整体评测。 */
+          }
+        }
+      }
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : String(err) }, 500);
+    }
+    return c.json(evaluateCards(cards));
   });
 
   app.get('/api/settings', async (c) => {
@@ -2222,7 +2412,6 @@ export function createCbrApp(opts: CreateCbrAppOptions) {
   const shutdown = async () => {
     clearInterval(stewardTimer);
     clearTimeout(stewardBoot);
-    piHarness.disposeAll();
     monitor.stop();
     await Promise.allSettled([kernel.shutdown(), collector.shutdown()]);
   };

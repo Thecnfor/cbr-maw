@@ -27,12 +27,12 @@ sidecar.exe --workspace <path> --data-home <path> --resource-home <path> --log-l
 ```jsonc
 // → collector / kernel
 {"jsonrpc":"2.0","id":"1","method":"initialize","params":{
-  "contract_version":"1.0.0","client_version":"0.1.0",
+  "contract_version":"2.0.0","client_version":"0.1.0",
   "workspace":"<path>","data_home":"<path>","resource_home":"<path>",
   "capabilities":["sources.list","collect.run", "..."]}}
 // ←
 {"jsonrpc":"2.0","id":"1","result":{
-  "sidecar":"kernel","version":"0.1.0","contract_version":"1.0.0","schema_version":3,
+  "sidecar":"kernel","version":"0.1.0","contract_version":"2.0.0","schema_version":3,
   "capabilities":["db.query","tools.invoke", "..."]}}
 ```
 
@@ -73,7 +73,7 @@ sidecar.exe --workspace <path> --data-home <path> --resource-home <path> --log-l
 
 `data.detail` 至少含：`reason`（中文短句）、`source_id`（如有）、`retryable`（bool）。
 
-## 3. 方法清单（v1，17 个）
+## 3. 方法清单（v2.0.0，18 个）
 
 | 域 | 方法 | 归属 | 请求要点 | 响应要点 |
 |---|---|---|---|---|
@@ -88,13 +88,14 @@ sidecar.exe --workspace <path> --data-home <path> --resource-home <path> --log-l
 | 内核 | `db.write` | Rust | `{"table":"pit_observations","rows":[...],"idempotency_key":"..."}` | `{"written":n,"idempotency_key":"..."}` |
 | 内核 | `pit.ingest` | Rust | `{"source":"intermediate-file","path":"...","declared":{...},"idempotency_key":"..."}` | `{"series":[{"series_id","rows","release_time_rule","coverage"}],"derived_recomputed":[...],"coverage_gate":{"passed":true,"baseline":...,"current":...}}` |
 | 内核 | `kb.index` | Rust | `{"corpus_dir":"...","force":false}` | `{"documents":n,"chunks":n,"index_version":"kb-bm25-v1"}` |
-| 内核 | `kb.search` | Rust | `{"query":"...","top_k":5,"filters":{...}}` | `{"hits":[{"chunk_id","score","text","document_id","locator","published_at","source_id"}]}` |
+| 内核 | `kb.search` | Rust | `{"query":"...","as_of":"...","top_k":5,"filters":{...}}`（`as_of` 必填） | `{"hits":[{"chunk_id","score","text","document_id","locator","published_at","source_id"}]}` |
+| 内核 | `series.suggest` | Rust | `{"q":"csi 300","limit":3}` | `{"suggestions":[{"series_id","name","score"}]}` |
 | 内核 | `workspace.info` | Rust | `{}` | `{"path","size_bytes","schema_version","series_count","obs_count","last_ingest_at"}` |
 | 内核 | `workspace.migrate` | Rust | `{"target_version":n}` | `{"from":n,"to":n}` |
 | 内核 | `features.build` | Rust | `{"series_ids":[...],"as_of":"..."}` | `{"built":n,"feature_ids":[...]}` |
 | 内核 | `signal.compute` | Rust | `{"as_of":"..."}` | `{"signal_id","value","dims":{...},"missing_dims":[...],"limitations":[...]}` |
 | 内核 | `cfsi.compute` | Rust | `{"as_of":"..."}` | `{"cfsi","level","tau","dims":{"equity":{...}},"missing_dims":[...],"limitations":[...],"provenance":{...}}` |
-| 内核 | `tools.invoke` | Rust | `{"tool":"risk_measure","params":{...},"idempotency_key":"..."}` | `{"evidence":{"evidence_id","tool","version","inputs_hash","hash","value","unit","as_of","params"}}` |
+| 内核 | `tools.invoke` | Rust | `{"tool":"risk_measure","params":{"as_of":"..."},"idempotency_key":"..."}`（`as_of` 必填） | `{"evidence":{"evidence_id","tool","version","inputs_hash","hash","value","unit","as_of","params"}}` |
 | 内核 | `kernel.hash` | Rust | `{"payload":{...},"kind":"inputs_hash\|evidence_id\|evidence_hash"}` | `{"hash":"..."}` |
 
 > **v2 追加**（本轮不实现，schema 先留位）：`hmm.fit`、`dtw.neighbors`、`crps`、`dm.test`、`pit.calibrate`、`awlp`、`pca`。

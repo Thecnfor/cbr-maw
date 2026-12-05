@@ -93,7 +93,7 @@ func (s *Service) handlers(method string) rpc.Handler {
 func (h *harness) init() {
 	h.t.Helper()
 	_, rpcErr := h.call("initialize", map[string]any{
-		"contract_version": "1.0.0",
+		"contract_version": "2.0.0",
 		"client_version":   "0.1.0",
 		"workspace":        filepath.Join(h.dataDir, "workspace"),
 		"data_home":        filepath.Join(h.dataDir, "data-home"),
@@ -487,7 +487,7 @@ func TestLedgerFallsBackToLegacyYAML(t *testing.T) {
 	h := newHarness(t)
 	h.svc.repoRoot = repo
 	_, rpcErr := h.call("initialize", map[string]any{
-		"contract_version": "1.0.0",
+		"contract_version": "2.0.0",
 		"client_version":   "0.1.0",
 		"workspace":        h.dataDir,
 		"data_home":        filepath.Join(h.dataDir, "data-home"),

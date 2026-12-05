@@ -5,6 +5,7 @@
   "params": {
     "query": "跨境资金异常流动的监管口径",
     "top_k": 5,
-    "filters": {}
+    "filters": {},
+    "as_of": "2026-12-01"
   }
 }

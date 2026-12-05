@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 import { AppShell } from './components/AppShell';
 import { AgentStage } from './features/ai/AgentStage';
+import { BrainstormView } from './features/brainstorm/BrainstormView';
 import { DoctorView } from './features/doctor/DoctorView';
 import { ExperimentsView } from './features/experiments/ExperimentsView';
 import { InvestigationView } from './features/investigation/InvestigationView';
@@ -40,6 +41,7 @@ const SPACE_VIEWS = {
   situation: SituationView,
   investigation: InvestigationView,
   library: LibraryView,
+  brainstorm: BrainstormView,
   experiments: ExperimentsView,
   doctor: DoctorView,
   settings: SettingsView,

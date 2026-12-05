@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": "42",
+  "method": "series.suggest",
+  "params": {
+    "q": "csi 300",
+    "limit": 3
+  }
+}

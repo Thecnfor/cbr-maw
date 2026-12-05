@@ -33,6 +33,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm verify:contracts
+      # 评测硬门槛：有 traces 时对决策卡执行四项一票否决；干净检出无 traces 时按通过。
+      - run: pnpm eval:gates
 
   kernel:
     name: Rust Kernel

@@ -10,7 +10,8 @@
  *      供 src/ui 里的 shadcn 组件消费。禁止在 shadcn 层另立数值。
  */
 
-:root {
+:root,
+[data-theme-preview="dark"] {
   color-scheme: dark;
 
   /* Geist 灰阶：纯中性，不再带暖调 */
@@ -115,7 +116,8 @@
   --radius: var(--radius-md);
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-theme-preview="light"] {
   color-scheme: light;
 
   --surface-sunken: #fafafa;
@@ -440,14 +442,16 @@
 }
 
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  [data-theme-preview="dark"] {
     --border-default: rgb(255 255 255 / 0.34);
     --border-strong: rgb(255 255 255 / 0.5);
     --text-secondary: #cfcfcf;
     --text-tertiary: #b8b8b8;
   }
 
-  :root[data-theme="light"] {
+  :root[data-theme="light"],
+  [data-theme-preview="light"] {
     --border-default: #9a9a9a;
     --border-strong: #6b6b6b;
     --text-secondary: #333333;

@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": "42",
+  "result": {
+    "suggestions": [
+      {
+        "series_id": "market.cn_equity.csi300",
+        "name": "沪深300指数",
+        "score": 1.0
+      }
+    ]
+  }
+}

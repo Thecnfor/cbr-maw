@@ -27,10 +27,10 @@ use workspace::Workspace;
 /// 内核版本（随 Cargo.toml）。
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// 支持的契约版本（`contracts/VERSION`）。
-pub const CONTRACT_VERSION: &str = "1.0.0";
+pub const CONTRACT_VERSION: &str = "2.0.0";
 
 /// 本内核实现的方法（`initialize.result.capabilities`）。
-pub const CAPABILITIES: [&str; 22] = [
+pub const CAPABILITIES: [&str; 23] = [
     "initialize",
     "shutdown",
     "ping",
@@ -39,6 +39,7 @@ pub const CAPABILITIES: [&str; 22] = [
     "pit.ingest",
     "kb.index",
     "kb.search",
+    "series.suggest",
     "workspace.info",
     "workspace.migrate",
     "features.build",
@@ -248,6 +249,7 @@ impl Kernel {
             "pit.ingest" => self.pit_ingest(params),
             "kb.index" => self.kb_index(params),
             "kb.search" => self.kb_search(params),
+            "series.suggest" => self.series_suggest(params),
             "workspace.info" => {
                 let info = self.workspace()?.info()?;
                 Ok(info)
@@ -400,7 +402,8 @@ impl Kernel {
             .unwrap_or(5)
             .clamp(1, 50) as usize;
         let filters = params.get("filters");
-        // 时点：kb.search 请求无 as_of 字段时按「当前」处理（查询由 Dart 传入 filters.as_of 或顶层）
+        // 时点必须显式传入：允许顶层 `as_of` 或 `filters.as_of`，但绝不默认「当前/未来」。
+        // 缺省会让历史回放会话静默读到未来数据（PIT 泄漏），因此直接报 E_INVALID_PARAMS。
         let as_of = params
             .get("as_of")
             .and_then(|v| v.as_str())
@@ -409,10 +412,78 @@ impl Kernel {
                     .and_then(|f| f.get("as_of"))
                     .and_then(|v| v.as_str())
             })
-            .unwrap_or("9999-12-31");
+            .ok_or_else(|| {
+                KernelError::invalid_params(
+                    "kb.search 缺少 as_of：PIT 时点必须由调用方显式传入（顶层 as_of 或 filters.as_of）",
+                )
+            })?;
         let hits = kb::search(self.workspace()?, query, as_of, top_k, filters)?;
         Ok(json!({
             "hits": hits.into_iter().map(|hit| tools::kb_search::to_kb_hit(&hit)).collect::<Vec<_>>()
+        }))
+    }
+
+    /// 序列目录模糊匹配：供 ACI 的 `E_NOT_FOUND.suggestions` 使用，
+    /// 让模型不再盲猜长 series_id。按归一化编辑距离排序取前 N 个。
+    fn series_suggest(&mut self, params: &Value) -> Result<Value> {
+        let q = require_str(params, "q")?.trim();
+        if q.is_empty() {
+            return Err(KernelError::invalid_params("series.suggest 的 q 不能为空"));
+        }
+        let limit = params
+            .get("limit")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(3)
+            .clamp(1, 10) as usize;
+        let rows = db::query_ordered(
+            self.workspace()?,
+            "series_catalog",
+            None,
+            "9999-12-31",
+            100_000,
+            false,
+        )?;
+        let columns = rows
+            .get("columns")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let data = rows
+            .get("rows")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let idx = |name: &str| columns.iter().position(|c| c.as_str() == Some(name));
+
+        let needle = normalize_for_match(q);
+        let mut scored: Vec<(f64, String, String)> = Vec::new();
+        for row in data {
+            let Some(cells) = row.as_array() else { continue };
+            let id = idx("series_id")
+                .and_then(|i| cells.get(i))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if id.is_empty() {
+                continue;
+            }
+            let name = idx("name")
+                .and_then(|i| cells.get(i))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let haystack = normalize_for_match(&format!("{id} {name}"));
+            let score = similarity(&needle, &haystack);
+            if score > 0.0 {
+                scored.push((score, id.to_string(), name.to_string()));
+            }
+        }
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        scored.truncate(limit);
+        Ok(json!({
+            "suggestions": scored.into_iter().map(|(score, series_id, name)| json!({
+                "series_id": series_id,
+                "name": name,
+                "score": (score * 1000.0).round() / 1000.0,
+            })).collect::<Vec<_>>()
         }))
     }
 
@@ -655,6 +726,7 @@ impl Kernel {
             .and_then(|v| v.as_object())
             .cloned()
             .unwrap_or_default();
+        // as_of 必须显式传入：缺省时用当前时间会让历史回放/论文模式读到未来数据。
         let as_of = tool_params
             .get("as_of")
             .and_then(|v| v.as_str())
@@ -665,7 +737,11 @@ impl Kernel {
                     .and_then(|v| v.as_str())
                     .map(str::to_string)
             })
-            .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+            .ok_or_else(|| {
+                KernelError::invalid_params(
+                    "tools.invoke 缺少 as_of：PIT 时点必须由调用方显式传入（params.as_of 或顶层 as_of）",
+                )
+            })?;
 
         let catalog = self.catalog.clone();
         let ws = self.workspace()?;
@@ -806,8 +882,41 @@ fn error_response(id: Value, err: &KernelError) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": err.to_error_object()})
 }
 
-fn require_str<'a>(params: &'a Value, key: &str) -> Result<&'a str> {
-    params.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
+/// 归一化：小写、去空白与常见分隔符，让 `csi 300` 与 `csi300` 可比。
+fn normalize_for_match(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(|c| c.to_lowercase())
+        .collect()
+}
+
+/// 归一化 Levenshtein 相似度：1 - 距离 / 最长长度，落在 [0, 1]。
+fn similarity(a: &str, b: &str) -> f64 {
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    // 双向子串命中直接给高分，避免长名称稀释短查询。
+    if b.contains(a) {
+        return 1.0;
+    }
+    let ac: Vec<char> = a.chars().collect();
+    let bc: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=bc.len()).collect();
+    let mut cur = vec![0usize; bc.len() + 1];
+    for (i, ca) in ac.iter().enumerate() {
+        cur[0] = i + 1;
+        for (j, cb) in bc.iter().enumerate() {
+            let cost = if ca == cb { 0 } else { 1 };
+            cur[j + 1] = (prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    let dist = prev[bc.len()] as f64;
+    let max_len = ac.len().max(bc.len()) as f64;
+    (1.0 - dist / max_len).max(0.0)
+}
+
+fn require_str<'a>(params: &'a Value, key: &str) -> Result<&'a str> {    params.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
         KernelError::invalid_params(format!("缺少必填参数 {key}")).with_detail(json!({
             "reason": format!("缺少必填参数 {key}"),
             "field": key,
@@ -861,7 +970,7 @@ mod tests {
         json!({
             "jsonrpc": "2.0", "id": id, "method": "initialize",
             "params": {
-                "contract_version": "1.0.0", "client_version": "0.1.0",
+                "contract_version": "2.0.0", "client_version": "0.1.0",
                 "workspace": "", "data_home": "/tmp", "resource_home": "/tmp"
             }
         })
@@ -892,7 +1001,7 @@ mod tests {
         let mut kernel = Kernel::new();
         let response = run(&mut kernel, &init_request("1"));
         assert_eq!(response["result"]["sidecar"], "kernel");
-        assert_eq!(response["result"]["contract_version"], "1.0.0");
+        assert_eq!(response["result"]["contract_version"], "2.0.0");
         assert_eq!(response["result"]["schema_version"], workspace::SCHEMA_VERSION);
         let caps = response["result"]["capabilities"].as_array().unwrap();
         assert!(caps.iter().any(|c| c == "tools.invoke"));
@@ -944,6 +1053,43 @@ mod tests {
         run(&mut kernel, &init_request("1"));
         let response = run(&mut kernel, &request.to_string());
         assert_eq!(response["result"]["hash"], vector["inputs_hash"]);
+    }
+
+    #[test]
+    fn kb_search_without_as_of_fails_explicitly() {
+        // PIT 红线：缺省 as_of 会让历史会话读到未来数据，必须显式失败。
+        let mut kernel = Kernel::new();
+        run(&mut kernel, &init_request("1"));
+        let response = run(
+            &mut kernel,
+            &json!({"jsonrpc":"2.0","id":"2","method":"kb.search",
+                    "params":{"query":"汇率"}})
+            .to_string(),
+        );
+        assert_eq!(response["error"]["data"]["kind"], "E_INVALID_PARAMS");
+        assert_eq!(response["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn tools_invoke_without_as_of_fails_explicitly() {
+        let mut kernel = Kernel::new();
+        run(&mut kernel, &init_request("1"));
+        let response = run(
+            &mut kernel,
+            &json!({"jsonrpc":"2.0","id":"2","method":"tools.invoke",
+                    "params":{"tool":"risk_measure","params":{}}})
+            .to_string(),
+        );
+        assert_eq!(response["error"]["data"]["kind"], "E_INVALID_PARAMS");
+        assert_eq!(response["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn similarity_ranks_substring_hits_highest() {
+        assert_eq!(similarity("csi300", "marketcnequitycsi300"), 1.0);
+        assert!(similarity("csi300", "csi500") > 0.4);
+        assert_eq!(similarity("", "x"), 0.0);
+        assert_eq!(normalize_for_match("CSI 300 / A-Share"), "csi300ashare");
     }
 
     #[test]

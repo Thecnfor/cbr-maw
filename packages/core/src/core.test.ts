@@ -25,6 +25,8 @@ describe('core domain', () => {
     const res = await jev.verifyClaim('市场压力抬升', 'ev_1: CFSI=1.2');
     expect(res.judge_available).toBe(false);
     expect(res.confidence).toBeNull();
+    // 治理红线：裁判不可用时证据非空也绝不判 confirmed，统一 undecided。
+    expect(res.choice).toBe('undecided');
   });
 
   it('aggregates ablation results from real decision cards', async () => {
@@ -62,6 +64,44 @@ describe('core domain', () => {
     expect(collab?.p_value).toBeNull();
     expect(exportExperimentReport(rep, 'latex')).toContain('\\begin{tabular}');
     expect(exportExperimentReport(rep, 'md')).toContain('L_action');
+  });
+
+  it('locks a shared fingerprint and reports non-reproducibility when it drifts', async () => {
+    const fp = {
+      prompt_registry_hash: 'p',
+      model_slots: { x: { provider: 'deepseek', model: 'm' } },
+      jev_version: 'jev-1.14.0',
+      tool_registry_version: 'tools-v1',
+      active_skills_hash: 's',
+      pit_strict: true,
+    };
+    let call = 0;
+    const rep = await runAblationExperiment({
+      config: {
+        preset: 'P1',
+        arms: ['collaborative'],
+        weak_evidence: false,
+        enable_mi_memory: true,
+        lock_models: true,
+        dates: ['2024-08-05', '2022-03-16'],
+      },
+      runArm: async () => {
+        call++;
+        return {
+          loss: {
+            weighted_action_loss: 0.5,
+            unresolved_conflict_penalty: 0,
+            coordination_cost: 0,
+            legacy_signal_loss: 0,
+          },
+          role_cards: [{ draft_claims_total: 0, draft_claims_rejected: 0 }],
+          // 第二次运行指纹漂移，模拟配置在实验中途被改动。
+          harness_fingerprint: call === 1 ? fp : { ...fp, prompt_registry_hash: 'p2' },
+        } as never;
+      },
+    });
+    expect(rep.harness_fingerprint?.jev_version).toBe('jev-1.14.0');
+    expect(rep.honesty_note).toContain('不可跨时间复现');
   });
 
   it('records failed runs instead of fabricating numbers', async () => {

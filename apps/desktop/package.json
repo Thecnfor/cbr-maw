@@ -23,8 +23,7 @@
   },
   "dependencies": {
     "@cbr-maw/core": "workspace:*",
-    "@cbr-maw/server": "workspace:*",
-    "@earendil-works/pi-coding-agent": "1.7.0"
+    "@cbr-maw/server": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

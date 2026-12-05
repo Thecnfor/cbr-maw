@@ -19,9 +19,10 @@ import {
   Settings,
   Stethoscope,
   Sun,
+  Users,
 } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AiDock } from '../features/ai/AiDock';
 import { SessionList } from '../features/ai/SessionList';
 import { WelcomeOverlay } from '../features/onboarding/WelcomeOverlay';
@@ -31,12 +32,16 @@ import {
   fetchInitStatus,
   fetchInvestigations,
   fetchLibrarySources,
+  fetchResearchUnit,
   fetchSeriesCatalog,
   fetchSituationOverview,
 } from '../lib/api';
+import { buildCommandTable, requiresApproval } from '../lib/commands';
+import { desktopBridge } from '../lib/desktop';
 import { useSetSpace } from '../lib/nav';
 import { isSpace, SPACE_GROUPS, SPACE_META, type SpaceId } from '../lib/spaces';
 import type { Search as SearchParams } from '../router';
+import { useAgentSessionStore } from '../store/agentSession';
 import { useCaseStore } from '../store/case';
 import { usePageContextStore } from '../store/pageContext';
 import { useRunStore } from '../store/run';
@@ -53,21 +58,18 @@ const NAV_ICONS: Record<SpaceId, React.FC<{ className?: string; strokeWidth?: nu
   investigation: MessageSquarePlus,
   experiments: FlaskConical,
   library: Database,
+  brainstorm: Users,
   doctor: Stethoscope,
   settings: Settings,
 };
 
-type DesktopBridge = {
-  platform?: string;
-  minimize: () => void;
-  maximize: () => void;
-  close: () => void;
+/** 命令表动作 ID → 图标；未登记的动作回退到通用图标。 */
+const ACTION_ICONS: Record<string, React.FC<{ className?: string; strokeWidth?: number }>> = {
+  'ui.new_investigation': MessageSquarePlus,
+  'ui.open_ai': MessagesSquare,
+  'ui.go_now': RefreshCw,
+  'ui.run_doctor': Stethoscope,
 };
-
-function desktopBridge(): DesktopBridge | null {
-  if (typeof window === 'undefined') return null;
-  return (window as unknown as { cbrDesktop?: DesktopBridge }).cbrDesktop ?? null;
-}
 
 interface NavItemProps {
   id: SpaceId;
@@ -132,6 +134,26 @@ export const AppShell: React.FC = () => {
 
   const { asOf, setAsOf, setCurrentCard } = useCaseStore();
 
+  // 会话即研究单元：切换会话后从后端拉取该会话的研究时钟，灌回 as_of，
+  // 使态势/研判/检索都按会话自己的时点工作，而不是沿用上一个会话的时点。
+  const activeSessionId = useAgentSessionStore((s) => s.activeSessionId);
+  useEffect(() => {
+    if (!activeSessionId) return;
+    let cancelled = false;
+    void fetchResearchUnit(activeSessionId)
+      .then((unit) => {
+        if (cancelled) return;
+        if (unit.asOf && unit.asOf !== asOf) setAsOf(unit.asOf);
+      })
+      .catch(() => {
+        /* 研究单元暂不可用时保持当前时点，不阻断界面。 */
+      });
+    return () => {
+      cancelled = true;
+    };
+    // asOf 刻意不进依赖：只在会话切换时拉取一次，避免与时点自身写入形成回环。
+  }, [activeSessionId]);
+
   // 没有登记上下文的页面（研究、诊断、设置）至少让侧舱知道「现在在哪」；
   // /ai 本身保留离开前一页的事实，供全屏工作台继续使用。
   useEffect(() => {
@@ -148,6 +170,12 @@ export const AppShell: React.FC = () => {
         },
       ],
     });
+    // 全空间 ViewContext 兜底（§10.2）：页面自身没登记结构化视图时，
+    // 至少让 Copilot 知道当前在哪个空间；页面已登记 resources 则不覆盖。
+    const current = store.view;
+    if (!current.resources || current.resources.length === 0) {
+      store.setViewContext({ resources: [`space://${space}`], selection: null });
+    }
   }, [space, asOf]);
 
   const clearChat = useRunStore((s) => s.clearChat);
@@ -155,6 +183,23 @@ export const AppShell: React.FC = () => {
 
   const bridge = desktopBridge();
   const showWindowControls = Boolean(bridge) && bridge?.platform !== 'darwin';
+
+  // 业务中心（utilityProcess）状态：启动中 / 重启中时给出显式提示，
+  // 请求会在 `lib/bridge.ts` 内等待握手完成，不会偷偷回退 HTTP。
+  const [bridgeStatus, setBridgeStatus] = useState<'ready' | 'starting' | 'restarting' | null>(() => {
+    if (!desktopBridge()) return null;
+    return window.cbrBridge?.ready() ? 'ready' : 'starting';
+  });
+
+  useEffect(() => {
+    if (!desktopBridge()) return;
+    const onStatus = (event: Event) => {
+      const status = (event as CustomEvent<string>).detail;
+      if (status === 'ready' || status === 'restarting') setBridgeStatus(status);
+    };
+    window.addEventListener('cbr:bridge:status', onStatus);
+    return () => window.removeEventListener('cbr:bridge:status', onStatus);
+  }, []);
   const modKey = typeof navigator !== 'undefined' && navigator.platform.includes('Mac') ? '⌘' : 'Ctrl';
   const queryClient = useQueryClient();
   const mainRef = useRef<HTMLElement>(null);
@@ -256,6 +301,44 @@ export const AppShell: React.FC = () => {
   }, [setAsOf, setSpace]);
 
   const openDoctor = useCallback(() => setSpace('doctor'), [setSpace]);
+
+  // 统一命令表（§10.2）：Cmd+K 与 Copilot 共用同一张带风险等级的表。
+  const commandTable = buildCommandTable({
+    spaces: (Object.keys(SPACE_META) as SpaceId[]).map((id) => ({
+      id,
+      label: SPACE_META[id].label,
+      hint: SPACE_META[id].hint,
+    })),
+  });
+
+  const runCommand = useCallback(
+    (id: string) => {
+      setCmdkOpen(false);
+      if (id.startsWith('ui.navigate.')) {
+        const next = id.slice('ui.navigate.'.length);
+        if (isSpace(next)) setSpace(next);
+        return;
+      }
+      switch (id) {
+        case 'ui.new_investigation':
+          newInvestigation();
+          return;
+        case 'ui.open_ai':
+          setSpace('ai');
+          return;
+        case 'ui.go_now':
+          goNow();
+          return;
+        case 'ui.run_doctor':
+          openDoctor();
+          return;
+        default:
+          // L2（如触发采集）需审批，命令面板不直接执行；留待 Copilot ask_human。
+          return;
+      }
+    },
+    [setCmdkOpen, setSpace, newInvestigation, goNow, openDoctor],
+  );
 
   // 原生菜单（Electron Menu）通过 preload 转发成 DOM 事件，渲染层只负责响应。
   useEffect(() => {
@@ -485,6 +568,17 @@ export const AppShell: React.FC = () => {
           </div>
         </header>
 
+        {bridgeStatus && bridgeStatus !== 'ready' ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex h-7 shrink-0 items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-dense text-[var(--text-secondary)]"
+          >
+            业务中心{bridgeStatus === 'restarting' ? '重启中' : '启动中'}
+            ，操作会在就绪后自动继续…
+          </div>
+        ) : null}
+
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <nav
             ref={navRef}
@@ -638,86 +732,55 @@ export const AppShell: React.FC = () => {
               heading="工作空间"
               className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-meta [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[var(--text-tertiary)]"
             >
-              {(Object.keys(SPACE_META) as SpaceId[]).map((id) => {
-                const Icon = NAV_ICONS[id];
-                const meta = SPACE_META[id];
-                return (
-                  <Command.Item
-                    key={id}
-                    onSelect={() => {
-                      setSpace(id);
-                      setCmdkOpen(false);
-                    }}
-                    className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
-                  >
-                    <Icon
-                      className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
-                      strokeWidth={1.6}
-                    />
-                    <span>前往 {meta.label}</span>
-                    <span className="ml-auto text-meta text-[var(--text-tertiary)] transition-opacity duration-[var(--dur-fast)] opacity-70 group-aria-selected:opacity-100">
-                      {meta.hint}
-                    </span>
-                  </Command.Item>
-                );
-              })}
+              {commandTable
+                .filter((c) => c.group === '工作空间')
+                .map((cmd) => {
+                  const spaceId = cmd.id.slice('ui.navigate.'.length);
+                  if (!isSpace(spaceId)) return null;
+                  const Icon = NAV_ICONS[spaceId];
+                  const meta = SPACE_META[spaceId];
+                  return (
+                    <Command.Item
+                      key={cmd.id}
+                      value={`${cmd.label} ${(cmd.keywords ?? []).join(' ')}`}
+                      onSelect={() => runCommand(cmd.id)}
+                      className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
+                    >
+                      <Icon
+                        className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                        strokeWidth={1.6}
+                      />
+                      <span>前往 {meta.label}</span>
+                      <span className="ml-auto text-meta text-[var(--text-tertiary)] transition-opacity duration-[var(--dur-fast)] opacity-70 group-aria-selected:opacity-100">
+                        {meta.hint}
+                      </span>
+                    </Command.Item>
+                  );
+                })}
             </Command.Group>
             <Command.Group
               heading="动作"
               className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-meta [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[var(--text-tertiary)]"
             >
-              <Command.Item
-                onSelect={() => {
-                  setCmdkOpen(false);
-                  newInvestigation();
-                }}
-                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
-              >
-                <MessageSquarePlus
-                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
-                  strokeWidth={1.6}
-                />
-                <span>新建研判</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  setCmdkOpen(false);
-                  setSpace('ai');
-                }}
-                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
-              >
-                <MessagesSquare
-                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
-                  strokeWidth={1.6}
-                />
-                <span>打开 AI 工作台</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  setCmdkOpen(false);
-                  goNow();
-                }}
-                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
-              >
-                <RefreshCw
-                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
-                  strokeWidth={1.6}
-                />
-                <span>回到现在</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  setCmdkOpen(false);
-                  openDoctor();
-                }}
-                className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
-              >
-                <Stethoscope
-                  className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
-                  strokeWidth={1.6}
-                />
-                <span>运行诊断</span>
-              </Command.Item>
+              {commandTable
+                .filter((c) => c.group === '动作' && !requiresApproval(c))
+                .map((cmd) => {
+                  const Icon = ACTION_ICONS[cmd.id] ?? MessageSquarePlus;
+                  return (
+                    <Command.Item
+                      key={cmd.id}
+                      value={`${cmd.label} ${(cmd.keywords ?? []).join(' ')}`}
+                      onSelect={() => runCommand(cmd.id)}
+                      className="cmdk-item group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-[var(--text-secondary)]"
+                    >
+                      <Icon
+                        className="size-4 shrink-0 text-[var(--text-tertiary)] transition-colors duration-[var(--dur-fast)] group-aria-selected:text-[var(--text-primary)]"
+                        strokeWidth={1.6}
+                      />
+                      <span>{cmd.label}</span>
+                    </Command.Item>
+                  );
+                })}
             </Command.Group>
           </Command.List>
         </Command.Dialog>

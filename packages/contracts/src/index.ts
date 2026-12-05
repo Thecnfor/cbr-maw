@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const CONTRACT_VERSION = '1.0.0';
+export const CONTRACT_VERSION = '2.0.0';
 export const A2UI_PROTOCOL_VERSION = 'a2ui/0.9-cbr';
 
 export const TOOL_NAMES = [
@@ -145,7 +145,8 @@ export type ConflictRecord = z.infer<typeof ConflictRecordSchema>;
 
 export const SemanticCheckSchema = z.object({
   claim_id: z.string(),
-  verdict: z.enum(['confirmed', 'refuted', 'uncertain']),
+  // undecided = 裁判不可用或低置信度，交人工审核；绝不自动视为 confirmed。
+  verdict: z.enum(['confirmed', 'refuted', 'uncertain', 'undecided']),
   confidence: z.number().nullable(),
   rationale: z.string(),
   judge_available: z.boolean(),
@@ -162,6 +163,17 @@ export const LossBreakdownSchema = z.object({
   legacy_signal_loss: z.number(),
 });
 export type LossBreakdown = z.infer<typeof LossBreakdownSchema>;
+
+/** 论文可复现指纹（harness-redesign §13.3）。提前定义，供 DecisionCardSchema 引用。 */
+export const HarnessFingerprintSchema = z.object({
+  prompt_registry_hash: z.string(),
+  model_slots: z.record(z.string(), z.object({ provider: z.string(), model: z.string() })),
+  jev_version: z.string().nullable(),
+  tool_registry_version: z.string(),
+  active_skills_hash: z.string(),
+  pit_strict: z.boolean(),
+});
+export type HarnessFingerprint = z.infer<typeof HarnessFingerprintSchema>;
 
 export const DecisionCardSchema = z.object({
   run_id: z.string(),
@@ -259,6 +271,8 @@ export const DecisionCardSchema = z.object({
   hitl_required: z.boolean(),
   hitl_reasons: z.array(z.string()),
   hitl_status: z.enum(['none', 'pending', 'approved', 'rejected', 'overridden']).default('none'),
+  /** 论文可复现指纹（harness-redesign §13.3）：锁定同一实验配置跨时间可复现。 */
+  harness_fingerprint: HarnessFingerprintSchema.nullable().default(null),
   limitations: z.array(z.string()),
   total_tokens: z.number(),
   total_latency_ms: z.number(),
@@ -513,6 +527,44 @@ export const AgentMessageSchema = z.object({
 });
 export type AgentMessage = z.infer<typeof AgentMessageSchema>;
 
+// ---------------------------------------------------------------------------
+// 研究单元（Harness v2）：会话即研究单元，态势全局只读 + 会话派生切面
+// ---------------------------------------------------------------------------
+
+export const SessionScopeSchema = z.object({
+  kind: z.enum(['domain', 'asset', 'region', 'topic']).default('domain'),
+  subjects: z.array(z.string()).default([]),
+  tags: z.array(z.string()).default([]),
+});
+export type SessionScope = z.infer<typeof SessionScopeSchema>;
+
+export const RecallScopeSchema = z.enum(['session', 'domain', 'global']);
+export type RecallScope = z.infer<typeof RecallScopeSchema>;
+
+/** 会话细化切面：确定性只读派生，强制携带 derived_from。 */
+export const SituationFocusSchema = z.object({
+  subjects: z.array(z.string()).default([]),
+  indicators: z.array(z.string()).default([]),
+  horizons: z.array(z.number()).default([]),
+  baseline: z.string().nullable().optional(),
+  derived_from: z.string(),
+});
+export type SituationFocus = z.infer<typeof SituationFocusSchema>;
+
+/** 全局唯一只读态势快照；任何会话或 Agent 不可修改。 */
+export const SituationSnapshotSchema = z.object({
+  snapshot_id: z.string(),
+  as_of: z.string(),
+  data_version: z.string(),
+  cfsi: z.number().nullable(),
+  dims: z.record(z.string(), z.unknown()).default({}),
+  missing_dims: z.array(z.string()).default([]),
+  coverage: z.record(z.string(), z.unknown()).nullable().optional(),
+  level: z.string().nullable(),
+  computed_at: z.string(),
+});
+export type SituationSnapshot = z.infer<typeof SituationSnapshotSchema>;
+
 export const AgentSessionSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -521,8 +573,207 @@ export const AgentSessionSchema = z.object({
   updated_at: z.string(),
   message_count: z.number(),
   last_message: z.string().optional(),
+
+  // 研究单元扩展（v2）。全部带默认值，便于旧调用点渐进迁移。
+  scope: SessionScopeSchema.default({ kind: 'domain', subjects: [], tags: [] }),
+  /** 研究时钟；历史回放/论文模式可 pin。 */
+  as_of: z.string().default(() => new Date().toISOString()),
+  /** true = 论文/回放强防未来模式；false = 实时研究模式。 */
+  pit_strict: z.boolean().default(false),
+  /** 指向唯一只读全局态势快照版本。 */
+  situation_snapshot_ref: z.string().nullable().default(null),
+  focus: SituationFocusSchema.nullable().default(null),
+  workspace_id: z.string().default(''),
+  thread_id: z.string().default(''),
+  recall_scope: RecallScopeSchema.default('session'),
+  memory_namespace: z.string().default(''),
 });
 export type AgentSession = z.infer<typeof AgentSessionSchema>;
+
+// ---------------------------------------------------------------------------
+// ACI（Agent-Computer Interface）：统一返回信封与可自纠错报错
+// ---------------------------------------------------------------------------
+
+export const AciErrKindSchema = z.enum([
+  'E_DATA_MISSING',
+  'E_NOT_FOUND',
+  'E_PERMISSION_DENIED',
+  'E_PIT_VIOLATION',
+  'E_NEED_LOGIN',
+  'E_INVALID_PARAMS',
+  'E_RATE_LIMITED',
+  'E_TIMEOUT',
+]);
+export type AciErrKind = z.infer<typeof AciErrKindSchema>;
+
+export const AciProvenanceSchema = z.object({
+  source: z.string(),
+  available_at: z.string().optional(),
+  derived_from: z.string().optional(),
+  /** 外部抓取内容强制标 true，触发污点传播与注入隔离。 */
+  untrusted: z.boolean().optional(),
+});
+export type AciProvenance = z.infer<typeof AciProvenanceSchema>;
+
+export const AciOkSchema = z.object({
+  ok: z.literal(true),
+  /** 唯一 URI 句柄，供引用或后续 read。 */
+  handle: z.string(),
+  /** 紧凑摘要；整条工具返回硬限 ≤ 1.5k tokens。 */
+  summary: z.string(),
+  preview: z.unknown().optional(),
+  cursor: z.string().nullable().optional(),
+  as_of: z.string(),
+  provenance: AciProvenanceSchema,
+});
+export type AciOk = z.infer<typeof AciOkSchema>;
+
+export const AciErrSchema = z.object({
+  ok: z.literal(false),
+  kind: AciErrKindSchema,
+  reason: z.string(),
+  hint: z.string(),
+  suggestions: z.array(z.string()).optional(),
+  retryable: z.boolean(),
+});
+export type AciErr = z.infer<typeof AciErrSchema>;
+
+export const AciEnvelopeSchema = z.union([AciOkSchema, AciErrSchema]);
+export type AciEnvelope = z.infer<typeof AciEnvelopeSchema>;
+
+// ---------------------------------------------------------------------------
+// 全 App Copilot：ViewContext（结构化页面登记）
+// ---------------------------------------------------------------------------
+
+export const ViewSelectionSchema = z.object({
+  kind: z.enum(['row', 'range', 'evidence', 'dimension', 'text']),
+  uri: z.string().optional(),
+  range: z.tuple([z.string(), z.string()]).optional(),
+  text: z.string().optional(),
+});
+export type ViewSelection = z.infer<typeof ViewSelectionSchema>;
+
+export const ViewContextSchema = z.object({
+  space: z.string(),
+  route: z.string(),
+  title: z.string(),
+  as_of: z.string(),
+  /** 屏幕上正在展示的对象 URI。 */
+  resources: z.array(z.string()).default([]),
+  selection: ViewSelectionSchema.nullable().default(null),
+  visible_range: z.object({ start: z.string(), end: z.string() }).optional(),
+  /** 当前视图可触发的命令 ID。 */
+  actions: z.array(z.string()).default([]),
+});
+export type ViewContext = z.infer<typeof ViewContextSchema>;
+
+// ---------------------------------------------------------------------------
+// 多 Agent：结构化子报告 + 强类型黑板
+// ---------------------------------------------------------------------------
+
+export const SubagentClaimSchema = z.object({
+  text: z.string(),
+  claim_type: z.enum(['numeric', 'directional', 'text']),
+  evidence_uris: z.array(z.string()),
+});
+export type SubagentClaim = z.infer<typeof SubagentClaimSchema>;
+
+export const SubagentReportSchema = z.object({
+  task_id: z.string(),
+  role: z.string(),
+  summary: z.string(),
+  claims: z.array(SubagentClaimSchema).default([]),
+  open_questions: z.array(z.string()).default([]),
+  /** 写进工作区的 ws:// 句柄列表。 */
+  artifacts: z.array(z.string()).default([]),
+});
+export type SubagentReport = z.infer<typeof SubagentReportSchema>;
+
+export const BlackboardEntrySchema = z.object({
+  id: z.string(),
+  kind: z.enum(['claim', 'evidence', 'question', 'task', 'contradiction', 'hypothesis']),
+  scope: SessionScopeSchema,
+  content: z.string(),
+  evidence_uris: z.array(z.string()).default([]),
+  provenance: z.object({
+    session_id: z.string(),
+    role: z.string(),
+    agent_id: z.string(),
+    proposed_at: z.string(),
+  }),
+  as_of: z.string(),
+  /** PIT 硬防线：全部引用证据的最大可用时点。 */
+  max_source_as_of: z.string(),
+  /** 对应 roles.json 的 info_permissions 标签。 */
+  visibility: z.array(z.string()).default([]),
+  status: z.enum(['candidate', 'promoted', 'conflict_kept', 'rejected']).default('candidate'),
+  jev_triage: z
+    .object({
+      choice: z.string(),
+      confidence: z.number(),
+      model: z.string(),
+    })
+    .optional(),
+});
+export type BlackboardEntry = z.infer<typeof BlackboardEntrySchema>;
+
+// ---------------------------------------------------------------------------
+// 统一召回 knowledge.recall
+// ---------------------------------------------------------------------------
+
+export const RecallSourceSchema = z.enum([
+  'session',
+  'memory',
+  'kb',
+  'wiki',
+  'skills',
+  'blackboard',
+  'situation',
+  'series',
+]);
+export type RecallSource = z.infer<typeof RecallSourceSchema>;
+
+export const RecallRequestSchema = z.object({
+  query: z.string(),
+  scope: RecallScopeSchema,
+  /** Harness 强制注入。 */
+  as_of: z.string(),
+  /** Harness 强制注入。 */
+  pit_strict: z.boolean(),
+  sources: z.array(RecallSourceSchema).default([]),
+  mode: z.enum(['hybrid', 'semantic', 'keyword']).default('hybrid'),
+  limit: z.number().int().positive().default(10),
+  cursor: z.string().optional(),
+});
+export type RecallRequest = z.infer<typeof RecallRequestSchema>;
+
+export const RecallHitSchema = z.object({
+  uri: z.string(),
+  kind: RecallSourceSchema,
+  title: z.string(),
+  excerpt: z.string(),
+  score: z.number().nullable(),
+  available_at: z.string().optional(),
+  max_source_as_of: z.string().optional(),
+  derived_from: z.string().optional(),
+  provenance: z.record(z.string(), z.unknown()).default({}),
+});
+export type RecallHit = z.infer<typeof RecallHitSchema>;
+
+// ---------------------------------------------------------------------------
+// Prompt 清单
+// ---------------------------------------------------------------------------
+
+export const PromptManifestSchema = z.object({
+  id: z.string(),
+  version: z.string(),
+  owner: z.string(),
+  variables: z.array(z.string()).default([]),
+  compose: z.array(z.string()).default([]),
+  target: z.string().optional(),
+  eval_suite: z.string().optional(),
+});
+export type PromptManifest = z.infer<typeof PromptManifestSchema>;
 
 export interface AgentDreamResult {
   ok: boolean;

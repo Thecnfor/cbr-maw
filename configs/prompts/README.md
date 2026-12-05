@@ -1,21 +1,56 @@
-# configs/prompts — 角色 Prompt 模板
+# configs/prompts — Prompt Registry
 
-本目录存放角色智能体的 prompt 模板，由 [`packages/core/src/agents/orchestrator.ts`](../../packages/core/src/agents/orchestrator.ts) 在运行时读取，并与 [`configs/roles.json`](../roles.json) 的角色定义合并。
+本目录是 **Prompt 的唯一真源**。prompt 是数据，不是代码：运行时由
+[`packages/core/src/prompts/registry.ts`](../../packages/core/src/prompts/registry.ts)
+按 `registry.yaml` 组合，不再有任何内联 system prompt。
 
-| 文件 | 用途 |
-|------|------|
-| `common_rules.md` | 三角色共享的证据规则、JSON 输出结构、反幻觉约束 |
-| `regulator.md` | 监管主体 system prompt（`In / Watch / Out`） |
-| `institution.md` | 机构主体 system prompt（`Discount / Hedge / Equilibrium`） |
-| `financing.md` | 机构主体的旧别名版本，`roles.json` 仍兼容 `financing` 键 |
-| `investor.md` | 投资主体 system prompt（`Buy / Hold / Sell`） |
-| `cross_validation.md` | R2 交叉验证轮 system prompt（复核 peer 证据） |
-| `single_agent.md` | 单智能体基线（消融对照）system prompt |
+## 结构
+
+```text
+configs/prompts/
+├── registry.yaml          # id / version / owner / variables / compose / target
+├── fragments/
+│   ├── base/              # 身份、零 Mock、数值禁令、不可信数据隔离
+│   ├── domain/            # 跨境金融、PIT 纪律、证据等级、OSINT 溯源
+│   ├── role/              # regulator / financing / institution / investor / single_agent
+│   ├── task/              # r0_analysis / r2_verify / r4_arbitrate / suggest / summarize /
+│   │                      # consolidate / brainstorm / cross_validation
+│   └── output/            # claim JSON schema
+└── __snapshots__/         # pnpm prompts:test 生成的渲染快照（随代码入库）
+```
+
+## 组合顺序（固定，不允许调用方自定义）
+
+```text
+base → domain → role → task → output
+```
+
+`pnpm prompts:lint` 会校验这个顺序。
+
+## 变量
+
+- 片段里出现的每个 `{{变量}}` 都必须在该 prompt 的 `variables` 里声明；
+- 声明了却没用到的变量同样报错（双向一致）；
+- 渲染时缺变量直接抛 `PromptVariableMissing`，**不做空串兜底**。
+
+角色类变量（`objective` / `focus` / `info_permissions` / `tool_permissions` /
+`thresholds` / `decision_loss_weights`）由
+[`orchestrator.ts`](../../packages/core/src/agents/orchestrator.ts) 在运行时从
+[`configs/roles.json`](../roles.json) 填充。
+
+## 门禁
+
+```bash
+pnpm prompts:lint            # 结构、片段存在性、变量一致性、顺序
+pnpm prompts:test            # 渲染快照 + 禁用表述断言
+pnpm prompts:test -- --update  # 预期变更后更新快照
+```
 
 ## 约定
 
-- 改本目录的文件即可调整 prompt，不需要改代码。编排器直接读文件，文件缺失时按空串处理，不内置兜底模板。
-- 桌面端打包后读的是安装目录内的 `resources/configs/prompts/`，改仓库文件对已安装的包无效。
-- prompt 只负责解释与建议。数值一律由确定性工具计算后回填，prompt 里的阈值仅用于解释，不得作为生成数字的依据。
-- 权限不在这里控制。可用工具来自 `roles.json` 的 `tool_permissions`，由 `packages/core/src/agents/gate/permission-gate.ts` 强制执行。
-- 改完跑 `pnpm test`，覆盖角色配置与门卫的用例在 `packages/core/src/core.test.ts`。
+- 改 prompt 只改本目录，不改代码；改完必须跑上面两条命令。
+- prompt 只负责解释与建议。数值一律由确定性工具计算后回填；prompt 里的阈值仅用于
+  解释，不得作为生成数字的依据。
+- 权限不在这里控制。可用工具来自 `roles.json` 的 `tool_permissions`，由
+  [`permission-gate.ts`](../../packages/core/src/agents/gate/permission-gate.ts) 强制执行。
+- 桌面端打包后读的是安装目录内的 `resources/configs/prompts/`。

@@ -9,6 +9,8 @@
 | 第一次跑起来 | [README 快速开始](../README.md#-快速开始) 与 [开发指南](guides/development.md) |
 | 改 UI、加组件 | [前端设计规范](architecture/frontend-design-system.md) |
 | 理解进程划分、R0–R5 与 A2UI | [终稿架构](architecture/final-design.md) |
+| 理解会话、ACI、双轨 Harness、Copilot 与桌面端架构重构 | [Agent Harness 重构设计](architecture/harness-redesign.md) |
+| 查 Phase 0 前的 6 个架构暗坑与 Phase 1A/1B 切分 | [Harness 评审修订](architecture/fix.md) |
 | 打 tag、发版本、看产物命名 | [发布指南](guides/release.md) |
 | 编译失败、端口占用、窗口打不开 | [排障](guides/troubleshooting.md) |
 | 找历史论文、PRD、汇报投影 | [归档说明](archive/README.md) |
@@ -19,7 +21,10 @@
 docs/
 ├── INDEX.md                      # 本页
 ├── architecture/                 # 定稿架构与设计规范
+│   ├── README.md                 # 架构文档导读
 │   ├── final-design.md
+│   ├── harness-redesign.md       # §18 为实施进度（Phase 0–3）
+│   ├── fix.md                    # Harness 评审修订
 │   └── frontend-design-system.md
 ├── guides/                       # 开发、发布、排障
 │   ├── development.md

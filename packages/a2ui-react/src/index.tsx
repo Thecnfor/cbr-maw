@@ -1,5 +1,5 @@
 import type { CatalogComponentType } from '@cbr-maw/a2ui-catalog';
-import { validateCatalogComponent } from '@cbr-maw/a2ui-catalog';
+import { checkNumericRef, REF_NUMERIC_FIELDS, validateCatalogComponent } from '@cbr-maw/a2ui-catalog';
 import type { A2uiMessage } from '@cbr-maw/contracts';
 import { Alert, Badge, Button, Divider, Metric, riskMeta, Surface } from '@cbr-maw/design-system';
 import { AlertTriangle, ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-react';
@@ -110,10 +110,36 @@ export const useA2uiStore = create<A2uiStore>((set) => ({
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 
+/** 把结构化数值字段解析为展示文本；非 ref 或缺失时给出降级标注。 */
+function resolveNumericField(
+  raw: unknown,
+  resolveEvidence: ((id: string) => { value: number; unit?: string } | null) | undefined,
+): { text: string; unverified: boolean; pending: boolean } {
+  const check = checkNumericRef(raw, false);
+  if (check.status === 'streaming_pending') {
+    return { text: '…', unverified: false, pending: true };
+  }
+  if (check.status === 'literal_violation') {
+    // 明确字面数字或未核验文本：降级为灰色「未核验」，绝不当作确定性数值。
+    return { text: typeof raw === 'string' ? raw : '未核验', unverified: true, pending: false };
+  }
+  const resolved = resolveEvidence?.(check.evidenceId);
+  if (!resolved) {
+    return { text: `未核验（${check.evidenceId}）`, unverified: true, pending: false };
+  }
+  return {
+    text: `${resolved.value}${resolved.unit ? ` ${resolved.unit}` : ''}`,
+    unverified: false,
+    pending: false,
+  };
+}
+
 export const A2uiSurfaceRenderer: React.FC<{
   surfaceId: string;
   onAction?: (actionId: string, idempotencyKey: string) => void;
-}> = ({ surfaceId, onAction }) => {
+  /** 证据解析器：把 ref("ev_xxx") 解析为确定性工具数值。 */
+  resolveEvidence?: (evidenceId: string) => { value: number; unit?: string } | null;
+}> = ({ surfaceId, onAction, resolveEvidence }) => {
   const surface = useA2uiStore((s) => s.surfaces[surfaceId]);
   if (!surface) return null;
 
@@ -166,15 +192,18 @@ export const A2uiSurfaceRenderer: React.FC<{
         );
       case 'Divider':
         return <Divider key={node.id} />;
-      case 'MetricCard':
+      case 'MetricCard': {
+        const numeric = REF_NUMERIC_FIELDS.MetricCard ?? ['value'];
+        const resolved = resolveNumericField(p[numeric[0]], resolveEvidence);
         return (
           <Metric
             key={node.id}
             label={str(p.label)}
-            value={str(p.value)}
+            value={resolved.unverified ? `${resolved.text} · 未核验` : resolved.text}
             subtext={p.subtext ? str(p.subtext) : undefined}
           />
         );
+      }
       case 'TransmissionChain': {
         const nodes = Array.isArray(p.nodes) ? (p.nodes as string[]) : [];
         return (

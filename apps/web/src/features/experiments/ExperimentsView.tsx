@@ -103,7 +103,7 @@ export const ExperimentsView: React.FC = () => {
       <div className="shrink-0 px-6 pt-5">
         <PageHeader
           title="研究"
-          description="以当前研判为基线做消融实验和历史回测。信息集、预算与时点保持一致；结果不显著也会保留。"
+          description="消融实验与历史危机回测。"
           actions={
             tab === 'ablation' ? (
               <div className="flex items-center gap-1.5">
@@ -124,7 +124,7 @@ export const ExperimentsView: React.FC = () => {
                   className="shrink-0"
                 >
                   {!running && <Play className="size-3" strokeWidth={1.8} />}
-                  {running ? `运行中（${dates.length}×3 轮）` : '运行对照实验'}
+                  {running ? '运行中' : '运行实验'}
                 </Button>
               </div>
             ) : null
@@ -135,7 +135,7 @@ export const ExperimentsView: React.FC = () => {
           <Surface padding="sm" className="mt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="text-meta text-[var(--text-tertiary)]">当前研判基线</span>
+                <span className="text-meta text-[var(--text-tertiary)]">当前研判</span>
                 <RiskBadge level={currentCard.risk_level} />
                 <span className="truncate text-dense text-[var(--text-secondary)]">
                   {currentCard.headline}
@@ -201,12 +201,12 @@ export const ExperimentsView: React.FC = () => {
 
               <Label className="flex cursor-default items-center gap-2 font-normal">
                 <Checkbox checked={weakEvidence} onChange={(e) => setWeakEvidence(e.target.checked)} />
-                弱证据消融
+                弱证据测试
               </Label>
 
               <Label className="flex cursor-default items-center gap-2 font-normal">
                 <Checkbox checked={lockModels} onChange={(e) => setLockModels(e.target.checked)} />
-                锁定同模型
+                统一模型
               </Label>
 
               <div className="flex flex-wrap items-center gap-1.5">

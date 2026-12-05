@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createCbrApp } from '@cbr-maw/server';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell } from 'electron';
+import { BRIDGE_REQUEST_CHANNEL } from '../shared/bridge.js';
+import { type DesktopBridge, startDesktopBridge } from './bridge.js';
+import { captureOsintPage, captureOsintXhr, openOsintLogin } from './osint-capture.js';
+import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
 
 /**
@@ -48,7 +51,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 let mainWin: BrowserWindow | null = null;
-let cbrApp: ReturnType<typeof createCbrApp> | null = null;
+let bridge: DesktopBridge | null = null;
 
 function resolveResourceRoot(): string {
   // Electron 45 在开发态也可能把 app.isPackaged 报成 true（bundled main 场景），
@@ -102,6 +105,8 @@ function createWindow() {
     } catch {
       /* 窗口已关闭或 frame 已释放。 */
     }
+    // 业务端口不再由 did-finish-load 主动下发：preload 加载后会通过
+    // `cbr:bridge:request` 主动请求，Main 每次新建一条 MessageChannelMain。
   });
   mainWin.on('closed', () => {
     mainWin = null;
@@ -123,7 +128,11 @@ function createWindow() {
 
 app.whenReady().then(() => {
   const resourceHome = resolveResourceRoot();
-  const dataHome = path.join(app.getPath('userData'), 'cbr-maw-data');
+  // 数据根与 `@cbr-maw/core` 的 `resolveDataHome` 保持同一覆盖语义：
+  // 显式 CBR_DATA_HOME 优先，否则落在 Electron userData 下。
+  const dataHome = process.env.CBR_DATA_HOME
+    ? path.resolve(process.env.CBR_DATA_HOME)
+    : path.join(app.getPath('userData'), 'cbr-maw-data');
   fs.mkdirSync(dataHome, { recursive: true });
 
   app.setName('CBR-MAW');
@@ -134,15 +143,28 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler(() => false);
 
   const secrets = new SafeStorageSecretStore(dataHome);
-  cbrApp = createCbrApp({ repoRoot: resourceHome, dataHome, secretStore: secrets });
+  // 业务中心迁到 utilityProcess：Main 只守护它、代理密钥、转发通知。
+  bridge = startDesktopBridge({
+    repoRoot: resourceHome,
+    dataHome,
+    secrets,
+    onActivate: () => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.show();
+        mainWin.focus();
+      }
+    },
+  });
 
   const webDist = path.join(resourceHome, 'apps/web/dist');
   const webRoot = fs.existsSync(webDist) ? fs.realpathSync(webDist) : path.resolve(webDist);
   const insideRoot = (candidate: string) => candidate === webRoot || candidate.startsWith(webRoot + path.sep);
   protocol.handle('cbr-app', async (request) => {
     const url = new URL(request.url);
+    // `/api/*` 不再由 Main 提供：业务请求必须走 Renderer ↔ utilityProcess 的
+    // MessagePort 桥（§4 / D12）。此处显式 404，避免误以为业务仍在 Main。
     if (url.pathname.startsWith('/api/')) {
-      return cbrApp!.app.fetch(request);
+      return new Response('Business API is served by the utilityProcess bridge', { status: 404 });
     }
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
     const resolved = path.resolve(webRoot, rel);
@@ -184,6 +206,12 @@ app.whenReady().then(() => {
     });
   });
 
+  // 渲染层主动请求业务端口：每次请求都新建通道，reload 与 utilityProcess 重启
+  // 后都走同一条握手路径，绝不重复 transfer 已失效的 MessagePortMain。
+  ipcMain.on(BRIDGE_REQUEST_CHANNEL, (event) => {
+    bridge?.connectRenderer(event.sender);
+  });
+
   ipcMain.handle('cbr:window:minimize', () => mainWin?.minimize());
   ipcMain.handle('cbr:window:maximize', () => {
     if (mainWin?.isMaximized()) mainWin.unmaximize();
@@ -191,10 +219,35 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('cbr:window:close', () => mainWin?.close());
   ipcMain.handle('cbr:secrets:hasKey', async () => Boolean(await secrets.get('DEEPSEEK_API_KEY')));
+  // OSINT 抓取执行：安全域 B 的 BrowserWindow 只能由 Main 创建（§4 / D14）。
+  ipcMain.handle('cbr:osint:capture', (_event, url: string) => captureOsintPage(url));
+  ipcMain.handle('cbr:osint:xhr', (_event, url: string) => captureOsintXhr(url));
+  ipcMain.handle('cbr:osint:login', (_event, url: string) => openOsintLogin(url));
+
+  // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
+  setupOsintSandbox();
 
   createWindow();
   installMenu();
 });
+
+/**
+ * 初始化安全域 B 的 Chromium OSINT 沙箱。
+ *
+ * 只在这里挂载会话级守卫；具体抓取逻辑（webRequest/CDP 捕获、登录窗）在后续阶段接入。
+ * 安全基线来自 `osint-sandbox.ts` 的纯数据配置，便于单测锁定、避免被误改。
+ */
+function setupOsintSandbox() {
+  const osintSession = session.fromPartition(OSINT_PARTITION);
+  osintSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(osintPermissionGranted()),
+  );
+  osintSession.setPermissionCheckHandler(() => osintPermissionGranted());
+  // 阻断任何试图把 OSINT 分区的 Cookie/缓存挪进默认分区的通道。
+  osintSession.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: !isOsintNavigationAllowed(details.url) && details.resourceType === 'mainFrame' });
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
@@ -312,5 +365,5 @@ function installContextMenu(contents: WebContents) {
 }
 
 app.on('before-quit', async () => {
-  await cbrApp?.shutdown();
+  await bridge?.shutdown();
 });

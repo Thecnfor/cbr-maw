@@ -195,7 +195,14 @@ export function factorsFromCard(card: {
     checks.length === 0
       ? 0
       : checks.reduce(
-          (s, c) => s + (c.verdict === 'confirmed' ? 1 : c.verdict === 'uncertain' ? 0.5 : 0),
+          (s, c) =>
+            s +
+            (c.verdict === 'confirmed'
+              ? 1
+              : c.verdict === 'uncertain'
+                ? 0.5
+                : // undecided 表示裁判未给出判断，既不加分也不当作通过。
+                  0),
           0,
         ) / checks.length;
 

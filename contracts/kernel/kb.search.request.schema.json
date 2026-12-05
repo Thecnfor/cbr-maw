@@ -48,10 +48,15 @@
           ],
           "additionalProperties": true,
           "description": "过滤条件（来源/时间等）"
+        },
+        "as_of": {
+          "type": "string",
+          "description": "时点（PIT 必填；顶层优先，其次 filters.as_of）。缺省即 E_INVALID_PARAMS"
         }
       },
       "required": [
-        "query"
+        "query",
+        "as_of"
       ],
       "additionalProperties": false
     }

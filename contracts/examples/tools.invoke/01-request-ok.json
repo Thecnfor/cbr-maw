@@ -6,7 +6,8 @@
     "tool": "risk_measure",
     "params": {
       "series_id": "market.cn_equity.csi300",
-      "lookback": 252
+      "lookback": 252,
+      "as_of": "2026-12-01"
     },
     "idempotency_key": "idem_tool_20261125_0001"
   }

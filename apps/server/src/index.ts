@@ -4,6 +4,21 @@ import { resolveDataHome } from '@cbr-maw/core';
 import { serve } from '@hono/node-server';
 import { createCbrApp } from './app.js';
 
+/**
+ * **开发 / 调试宿主（非交付形态）**。
+ *
+ * CBR-MAW 的唯一交付形态是 Electron 桌面端：业务与编排运行在
+ * `apps/desktop/src/utility/index.ts` 的 `utilityProcess` 内，渲染层经
+ * `MessagePort` 直连，不监听任何本地端口。
+ *
+ * 本文件只服务于两件事：
+ * 1. `pnpm dev` 给纯浏览器调试提供 `/api`（Vite 代理），
+ * 2. 本地用 HTTP 工具排查接口行为。
+ *
+ * 生产打包不会包含这个 HTTP 监听；`apps/server` 的 `createCbrApp` 会被
+ * 桌面端复用，但 `serve()` 这段只在开发态启动。
+ */
+
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const envFile = path.join(REPO_ROOT, '.env');
 if (fs.existsSync(envFile)) {
@@ -25,7 +40,8 @@ const { app, shutdown } = createCbrApp({ repoRoot: REPO_ROOT, dataHome: DATA_HOM
 
 const port = Number(process.env.CBR_SERVER_PORT || 3847);
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => {
-  console.log(`[cbr-server] listening on http://127.0.0.1:${port}`);
+  console.log(`[cbr-server] dev/debug HTTP host on http://127.0.0.1:${port}`);
+  console.log('[cbr-server] 交付形态是 Electron 桌面端；此端口仅用于开发调试。');
 });
 
 process.on('SIGINT', async () => {

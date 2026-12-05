@@ -1,20 +1,108 @@
-# CBR-MAW 终稿架构与产品设计文档（`X-AlertAgent`）
+# CBR-MAW 产品与业务架构（终稿）
 
-- 日期：2026-12-02
-- 状态：已定稿（Phase 0 → Phase 1 Web 优先端实施中）
-- 只读基线：`/mnt/shared/recently/CBR` · `/mnt/shared/recently/commorcial`
+- 日期：2026-12-05
+- 状态：已定稿；实现进度见 [harness-redesign.md](harness-redesign.md) §18
+- 交付形态：**纯 Electron 桌面应用（本地优先）**
+- 运行拓扑：见 [harness-redesign.md](harness-redesign.md) §4（本文不重复进程图）
 
-## 1. 核心架构
-- **本地三进程**：复用 `CBR` 的 Rust `kernel`（DuckDB + 嵌入式 LanceDB + fastembed + 9 确定性工具 + 黄金哈希）与 Go `collector`（35 源台账 + 五态探测 + 限流抓取 + Inbox 清洗 4 铁律），通过 `stdio NDJSON`（JSON-RPC 2.0）通信；新建 TypeScript 编排与契约核心（`packages/core`、`packages/contracts`）。
-- **双传输层无缝演进**：Phase 1 Web 优先期由 `apps/server`（Hono HTTP + SSE）承载；Phase 2 桌面终稿期合入 `apps/desktop`（Electron Main IPC + `safeStorage`），`apps/web` 前端 100% 复用。
+> **边界声明**：CBR-MAW 只交付桌面端。`apps/web` 是桌面渲染层，`apps/server`
+> 的 HTTP/SSE 监听仅用于本地开发与接口调试，不是产品形态，也不承诺多用户部署。
+> 生产态渲染层没有业务桥时显式失败 `E_BRIDGE_NOT_READY`，绝不回退 HTTP。
 
-## 2. 产品范围与研究机制
-- **PRD v3.5 全量 `FR-01`–`FR-14`**：分 M1（核心闭环 + 完整工业级 UI）与 M2（四专家 MoE、8 维语义化、双路径 VaR/ES、MediaTone、音视频 API、复盘改写权重）两阶段落地；预留夜光/ABM/计量插件槽。
-- **三主体统一口径**：`regulator`（监管：`In/Watch/Out`）、`institution`（机构，兼容别名 `financing`：`Discount/Hedge/Equilibrium`）、`investor`（投资者：`Buy/Hold/Sell`）+ `crossValidator`。
-- **FR-11 行动映射损失**：R4 事实/方向裁决触发受影响主体重新评估离散行动，保留偏好分歧；分主体核算真实行动损失 `L_action`，分项报告治理与协同成本（`μ·C`），并保留旧 CBR 信号级损失对照列；FR-05 无定量工具上限封顶置信度。
+## 1. 产品定位
 
-## 3. 前端设计与交互（Vercel × Linear × Codex）
-- **技术栈**：React 19 + TypeScript + Vite + Tailwind CSS v4（原生 OKLCH 中性灰阶，明暗双套 WCAG 2.2 AA）+ shadcn/ui (Radix) + Apache ECharts + TanStack Router / Query / Table + Zustand + `cmdk` + `motion/react`。
-- **严格 A2UI + 确定性工作台**：共用唯一白名单组件目录 `packages/a2ui-catalog`；`packages/a2ui-react` 严格校验 `createSurface/updateComponents/updateDataModel` 与 `userAction` 门卫路由。
-- **四空间 + 底部设置**：`研判`（默认 Codex 三栏：左会话+档案 / 中五步协同链+A2UI+拖拽对话 / 右固定 R5 决策与证据抽屉）、`态势`、`资料库`、`论文实验`、`设置`。
-- **开局仪式与游戏级引导**：极简单密钥仪式 → 5 大真实历史危机档案（2024 日元套息逆转、2022 美联储加息、2020 疫情冲击、2019 汇率破 7、2018 贸易摩擦）→ 5 步交互式聚光灯新手引导。
+CBR-MAW 是**本地优先的跨境金融风险研判与学术实验工作台**，同时把可复用的
+OSINT 研究能力沉淀为通用底座。核心价值是**可审计、可复现、可控**：
+
+- 所有数值由确定性工具计算并经证据句柄回填，LLM 不产数值；
+- 历史回放与论文消融严格锁定 `as_of` / `pit_strict`，宁缺勿泄；
+- 高风险写操作与外部动作一律走人工审批，权限默认拒绝；
+- 每条结论可沿 `run://` / `ev://` / `web://` 句柄回溯到原始观测。
+
+## 2. 产品范围与业务语义
+
+### 2.1 PRD 范围
+
+- **FR-01–FR-14 全量**：分 M1（核心闭环 + 完整工作台 UI）与 M2（四专家 MoE、
+  8 维语义化、双路径 VaR/ES、MediaTone、音视频 API、复盘改写权重）两阶段落地；
+  预留夜光 / ABM / 计量插件槽。
+- **开局仪式**：极简单密钥配置 → 5 大真实历史危机档案（2024 日元套息逆转、
+  2022 美联储加息、2020 疫情冲击、2019 汇率破 7、2018 贸易摩擦）→ 新手引导。
+
+### 2.2 三主体统一口径
+
+| 主体 | 角色 ID | 行动空间 |
+| --- | --- | --- |
+| 监管 | `regulator` | `In / Watch / Out` |
+| 机构 | `institution`（兼容 `financing`） | `Discount / Hedge / Equilibrium` |
+| 投资者 | `investor` | `Buy / Hold / Sell` |
+
+跨主体另设 `crossValidator`。**FR-11 行动映射损失**：R4 的事实 / 方向裁决触发
+受影响主体重新评估离散行动，保留偏好分歧；分主体核算 `L_action`，并分项报告
+治理与协同成本（`μ·C`），同时保留旧 CBR 信号级损失对照列。
+
+### 2.3 R0–R5 论文与风控轨道
+
+- **R0**：三主体并行取证，各自严格权限隔离；
+- **R1**：显式证据共享，形成进入交叉验证的证据包快照；
+- **R2**：规则 + JEV 双轨交叉验证；
+- **R3**：冲突分类（`fact / directional / preference`）；
+- **R4**：固定回合仲裁与行动重估；
+- **R5**：决策卡 + `harness_fingerprint`，条件触发 HITL。
+
+R0–R5 是**纯确定性 `StateGraph`**（零黑盒 Prompt），支持按 `thread_id` 的
+JSONL 检查点断点续跑。论文消融实验直调该轨道，锁定模型槽、证据强度与 JEV
+开关，保证审稿级可复现。
+
+### 2.4 硬约束
+
+- **不伪造数据**：缺失显式 `E_DATA_MISSING`，不补 0、均值或插值；
+- **LLM 不产数值**：数值只来自确定性工具，动态 UI 数值字段只接受 `ref("ev_xxx")`；
+- **PIT 零泄漏**：`as_of` / `pit_strict` 由 Harness 注入，严格模式强制
+  `max_source_as_of <= as_of`；
+- **权限默认拒绝**：新增工具、主体或 UI 命令同步更新 `configs/roles.json`；
+- **不可信输入隔离**：网页 / XHR / 文件抓取一律标 `untrusted: true` 并脱敏。
+
+## 3. 交互与前端
+
+- **八个工作空间**：`AI 工作台`、`市场态势`、`研判工作台`、`研究实验`、
+  `资料库`、`Brainstorm 群聊`、`诊断`、`设置`。Hash 路由是唯一真源。
+- **统一设计系统**：React 19 + Tailwind CSS v4（OKLCH 明暗双套，WCAG 2.2 AA），
+  业务页只消费 `@cbr-maw/design-system`，不直接引用 Radix 或任意值。
+- **严格动态 UI**：`packages/a2ui-catalog` 是唯一白名单目录，
+  `packages/a2ui-react` 校验 surface / components / dataModel 与动作门卫；
+  越权组件不渲染，字面数字降级为「未核验」。
+- **全 App Copilot**：每个空间登记结构化 `ViewContext`（资源 URI、选区、
+  可见区间、可用命令），与 `Cmd+K` 共用同一张带风险等级的命令表；
+  `L0` 只读动作可直接执行，`L1/L2` 写操作与外部动作必须走审批卡。
+- **会话即研究单元**：`as_of / pit_strict / scope / workspace / thread_id`
+  随会话隔离；态势快照全局唯一只读，会话细化必须带 `derived_from`。
+- **Brainstorm 半透膜**：读共享、写沙箱；发言恒为 `hypothesis`，绑定证据后
+  提为提案，经 JEV 预分拣与本地收件箱人审后才可能晋升。
+
+## 4. 运行拓扑（指向 §4）
+
+桌面端进程划分、安全域 A/B、`utilityProcess` 与 `MessagePort` 握手、侧车
+JSON-RPC 通道、崩溃隔离与权限边界，统一以
+[harness-redesign.md](harness-redesign.md) §4 为准。这里只保留三条产品级结论：
+
+1. **Main 极薄**：只做窗口、菜单、`safeStorage`、utilityProcess 守护、
+   系统通知与安全域 B 生命周期；业务数据流不经过 Main。
+2. **utilityProcess 是唯一业务与编排中心**：渲染层每次握手由 Main 新建
+   `MessageChannelMain`，reload 与崩溃重启都重新握手；崩溃后指数退避重启，
+   并自动对当前窗口补发新端口。
+3. **Monitor / Steward 暂不拆第二个 utilityProcess**：它们与交互会话共享
+   受控并发调度器（交互优先、后台可降级），真正的崩溃源（DuckDB / ONNX）
+   已由独立 Rust 侧车隔离；再拆一个 Node 进程只会增加 IPC、密钥通道与
+   生命周期复杂度，收益不足。若未来后台任务出现独立 CPU 争抢，再按
+   `MonitorService` 边界评估拆分。
+
+## 5. 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [harness-redesign.md](harness-redesign.md) | Harness v2 的完整设计与实施进度（含运行拓扑 §4） |
+| [frontend-design-system.md](frontend-design-system.md) | 设计令牌、组件边界与交互规范 |
+| [../guides/development.md](../guides/development.md) | 安装、编译、启动与校验 |
+| [../guides/release.md](../guides/release.md) | 版本与发布流程 |
+| [../../contracts/README.md](../../contracts/README.md) | 协议真源与三语言同步规则 |

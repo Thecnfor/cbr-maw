@@ -1,5 +1,6 @@
 import { Minus, Square, X } from 'lucide-react';
 import type React from 'react';
+import { desktopBridge } from '../lib/desktop';
 
 /**
  * Windows / Linux 的自绘窗口按钮。
@@ -7,18 +8,6 @@ import type React from 'react';
  * 尺寸与位置按系统标题栏来：48px 高、每个 44px 宽、贴住窗口右上角，
  * 悬停整格变色，关闭按钮悬停为系统红。macOS 保留原生红绿灯，不渲染这组按钮。
  */
-
-type DesktopBridge = {
-  platform?: string;
-  minimize: () => void;
-  maximize: () => void;
-  close: () => void;
-};
-
-function desktopBridge(): DesktopBridge | null {
-  if (typeof window === 'undefined') return null;
-  return (window as unknown as { cbrDesktop?: DesktopBridge }).cbrDesktop ?? null;
-}
 
 export const WindowControls: React.FC<{ className?: string }> = ({ className = '' }) => {
   const bridge = desktopBridge();

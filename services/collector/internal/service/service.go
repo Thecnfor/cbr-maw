@@ -33,7 +33,7 @@ import (
 var Version = "0.0.1"
 
 // ContractVersion 是实现的契约版本。
-const ContractVersion = "1.0.0"
+const ContractVersion = "2.0.0"
 
 // SchemaVersion 是本实现的 schema 版本。
 const SchemaVersion = 3

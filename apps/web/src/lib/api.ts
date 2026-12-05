@@ -14,6 +14,7 @@ import type {
   RunEvent,
 } from '@cbr-maw/contracts';
 import { createParser } from 'eventsource-parser';
+import { resolveTransport } from './bridge.js';
 
 /**
  * 统一请求层。
@@ -22,6 +23,9 @@ import { createParser } from 'eventsource-parser';
  * 1. 所有响应必须检查 ok，非 2xx 抛 ApiError，调用方只需 catch 一种类型。
  * 2. 默认 20s 超时；外部 AbortSignal 与超时共同生效，任一触发即中断。
  * 3. SSE 用 eventsource-parser 解析，不再手写 event:/data: 拆行。
+ * 4. 传输层由 `lib/bridge.ts` 决定：桌面端走 utilityProcess 的 MessagePort 桥，
+ *    只有开发态才回退同源 fetch；生产态无桥显式 `E_BRIDGE_NOT_READY`
+ *    （harness-redesign §4 / D12）。
  */
 
 export class ApiError extends Error {
@@ -38,13 +42,15 @@ export class ApiError extends Error {
 
 const DEFAULT_TIMEOUT = 20_000;
 
-interface RequestOptions extends Omit<RequestInit, 'signal'> {
+interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  method?: string;
+  body?: FormData | string;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { signal, timeoutMs = DEFAULT_TIMEOUT, headers, body, ...rest } = options;
+  const { signal, timeoutMs = DEFAULT_TIMEOUT, body } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new DOMException('请求超时', 'TimeoutError')), timeoutMs);
   const onExternalAbort = () => controller.abort(signal?.reason);
@@ -53,21 +59,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     else signal.addEventListener('abort', onExternalAbort, { once: true });
   }
 
-  const isJsonBody = typeof body === 'string';
   try {
-    const res = await fetch(path, {
-      ...rest,
-      body,
-      signal: controller.signal,
-      headers: {
-        ...(isJsonBody ? { 'Content-Type': 'application/json' } : {}),
-        ...headers,
-      },
-    });
-    if (!res.ok) {
+    const res = await resolveTransport().request(
+      { method: options.method ?? 'GET', path, body },
+      controller.signal,
+    );
+    if (res.status < 200 || res.status >= 300) {
       throw new ApiError(`请求失败（HTTP ${res.status}）`, res.status, path);
     }
-    const text = await res.text();
+    const text = res.text;
     if (!text) return undefined as T;
     try {
       return JSON.parse(text) as T;
@@ -88,27 +88,15 @@ async function streamSse(
   signal: AbortSignal | undefined,
   onEvent: SseHandler,
 ) {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal,
-  });
-  if (!res.ok) throw new ApiError(`流式请求失败（HTTP ${res.status}）`, res.status, path);
-  if (!res.body) throw new ApiError('无法建立流式连接', res.status, path);
-
   const parser = createParser({ onEvent });
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parser.feed(decoder.decode(value, { stream: true }));
-    }
-    parser.reset({ consume: true });
-  } finally {
-    reader.releaseLock();
+  const status = await resolveTransport().stream(
+    { method: 'POST', path, body: JSON.stringify(payload) },
+    signal,
+    (chunk) => parser.feed(chunk),
+  );
+  parser.reset({ consume: true });
+  if (status < 200 || status >= 300) {
+    throw new ApiError(`流式请求失败（HTTP ${status}）`, status, path);
   }
 }
 
@@ -169,27 +157,79 @@ export async function runInvestigationStream(params: {
   );
 }
 
-export async function streamScholarChat(params: {
-  question: string;
-  contextCard?: DecisionCard | null;
-  history: Array<{ role: 'user' | 'assistant'; content: string }>;
-  signal?: AbortSignal;
-  onDelta: (d: string) => void;
-  onA2ui: (m: A2uiMessage) => void;
-  onError: (msg: string) => void;
-}) {
-  await streamSse(
-    '/api/chat/stream',
-    { question: params.question, contextCard: params.contextCard, history: params.history },
-    params.signal,
-    ({ event, data }) => {
-      const parsed = parseData<Record<string, unknown>>(data);
-      if (!parsed) return;
-      if (event === 'text_delta') params.onDelta(String(parsed.delta ?? ''));
-      else if (event === 'a2ui') params.onA2ui(parsed as unknown as A2uiMessage);
-      else if (event === 'error') params.onError(String(parsed.message ?? '对话失败'));
-    },
+// ---------------------------------------------------------------------------
+// 研究单元 / 态势快照 / 统一召回 / ACI
+// ---------------------------------------------------------------------------
+
+export interface ResearchUnit {
+  sessionId: string;
+  asOf: string;
+  pitStrict: boolean;
+  recallScope: 'session' | 'domain' | 'global';
+  workspaceDir: string;
+  threadId: string;
+  memoryNamespace: string;
+  scope: { kind: 'domain' | 'asset' | 'region' | 'topic'; subjects: string[]; tags: string[] };
+  situationSnapshotRef: string | null;
+  focus: unknown;
+}
+
+export async function fetchResearchUnit(sessionId: string): Promise<ResearchUnit> {
+  const data = await request<{ unit: ResearchUnit }>(`/api/agent/sessions/${sessionId}/research-unit`);
+  return data.unit;
+}
+
+export async function updateResearchUnit(
+  sessionId: string,
+  patch: {
+    as_of?: string;
+    pit_strict?: boolean;
+    recall_scope?: 'session' | 'domain' | 'global';
+    scope?: Partial<ResearchUnit['scope']>;
+    situation_snapshot_ref?: string | null;
+  },
+): Promise<{ session: AgentSession; unit: ResearchUnit }> {
+  return request<{ session: AgentSession; unit: ResearchUnit }>(
+    `/api/agent/sessions/${sessionId}/research-unit`,
+    { method: 'PATCH', body: JSON.stringify(patch) },
   );
+}
+
+export async function fetchSituationSnapshot(
+  asOf?: string,
+): Promise<{ snapshot: Record<string, unknown> | null; error?: string }> {
+  const qs = asOf ? `?as_of=${encodeURIComponent(asOf)}` : '';
+  return request(`/api/situation/snapshot${qs}`);
+}
+
+export async function fetchSituationFocus(payload: {
+  session_id: string;
+  subjects?: string[];
+  indicators?: string[];
+  horizons?: number[];
+  baseline?: string | null;
+}): Promise<{ focus: Record<string, unknown> }> {
+  return request('/api/situation/focus', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function recallKnowledge(payload: {
+  query: string;
+  scope?: 'session' | 'domain' | 'global';
+  as_of?: string;
+  pit_strict?: boolean;
+  sources?: string[];
+  mode?: 'hybrid' | 'semantic' | 'keyword';
+  limit?: number;
+}): Promise<{ hits: Array<Record<string, unknown>> }> {
+  return request('/api/knowledge/recall', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function invokeAci(payload: {
+  verb: 'read';
+  session_id: string;
+  input: Record<string, unknown>;
+}): Promise<Record<string, unknown>> {
+  return request('/api/aci/invoke', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 // ---------------------------------------------------------------------------
@@ -689,4 +729,67 @@ export interface SituationOverview {
 
 export async function fetchSituationOverview(asOf: string): Promise<SituationOverview> {
   return request(`/api/situation/overview?as_of=${encodeURIComponent(asOf)}`);
+}
+
+export type BrainstormRole = 'proposer' | 'challenger' | 'devils_advocate' | 'moderator';
+
+export interface BrainstormMessageView {
+  id: string;
+  thread_id: string;
+  role: BrainstormRole;
+  source_session: string;
+  content: string;
+  level: 'hypothesis';
+  evidence_uris: string[];
+  created_at: string;
+}
+
+export interface BrainstormThreadView {
+  id: string;
+  topic: string;
+  as_of: string;
+  pit_strict: boolean;
+  max_turns: number;
+  max_tokens: number;
+  turns: number;
+  tokens_used: number;
+  messages: BrainstormMessageView[];
+  status: 'open' | 'closed';
+}
+
+/** 开启 Brainstorm 群聊线程（写侧沙箱，§9.2）。 */
+export async function openBrainstormThread(input: {
+  session_id: string;
+  topic: string;
+  max_turns?: number;
+  max_tokens?: number;
+}): Promise<{ thread: BrainstormThreadView }> {
+  return request('/api/brainstorm/threads', { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** 追加一条沙箱发言（level 恒为 hypothesis，绝不自动晋升）。 */
+export async function postBrainstormMessage(
+  threadId: string,
+  input: {
+    role: BrainstormRole;
+    source_session: string;
+    content: string;
+    evidence_uris?: string[];
+  },
+): Promise<{ ok: boolean; message?: BrainstormMessageView; reason?: string }> {
+  return request(`/api/brainstorm/threads/${encodeURIComponent(threadId)}/post`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** 半透膜晋升：把某条沙箱发言提为正式提案（进收件箱人审）。 */
+export async function promoteBrainstormMessage(
+  threadId: string,
+  input: { message_id: string; role?: string },
+): Promise<{ ok: boolean; proposal_id?: string; reason?: string }> {
+  return request(`/api/brainstorm/threads/${encodeURIComponent(threadId)}/promote`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }

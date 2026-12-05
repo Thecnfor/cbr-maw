@@ -7,6 +7,7 @@ import { create } from 'zustand';
  */
 
 export type Theme = 'dark' | 'light';
+export type ThemePreference = 'dark' | 'light' | 'system';
 
 /** 新手引导步骤数：与 TutorialSpotlight 的步骤表保持一致。 */
 export const TUTORIAL_STEP_COUNT = 6;
@@ -16,6 +17,26 @@ function initialTheme(): Theme {
   const fromDom = document.documentElement.dataset.theme;
   if (fromDom === 'dark' || fromDom === 'light') return fromDom;
   return 'dark';
+}
+
+function initialThemePreference(): ThemePreference {
+  try {
+    const saved = localStorage.getItem('cbr_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    /* 隐私模式下回退为跟随系统。 */
+  }
+  return 'system';
+}
+
+function initialColorConvention(): MarketColorConvention {
+  try {
+    const saved = localStorage.getItem('cbr_color_convention');
+    if (saved === 'cn' || saved === 'intl' || saved === 'mono') return saved;
+  } catch {
+    /* 隐私模式下使用默认约定。 */
+  }
+  return 'cn';
 }
 
 export function applyTheme(theme: Theme) {
@@ -29,6 +50,8 @@ export function applyTheme(theme: Theme) {
 
 interface UiState {
   theme: Theme;
+  themePreference: ThemePreference;
+  setThemePreference: (pref: ThemePreference) => void;
   toggleTheme: () => void;
   colorConvention: MarketColorConvention;
   setColorConvention: (c: MarketColorConvention) => void;
@@ -59,14 +82,37 @@ interface UiState {
 
 export const useUiStore = create<UiState>((set) => ({
   theme: initialTheme(),
+  themePreference: initialThemePreference(),
+  setThemePreference: (pref) => {
+    if (pref === 'system') {
+      try {
+        localStorage.removeItem('cbr_theme');
+      } catch {
+        /* 隐私模式不可写时仅更新当前会话主题。 */
+      }
+      const resolved: Theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = resolved;
+      set({ theme: resolved, themePreference: 'system' });
+      return;
+    }
+    applyTheme(pref);
+    set({ theme: pref, themePreference: pref });
+  },
   toggleTheme: () =>
     set((s) => {
       const next: Theme = s.theme === 'dark' ? 'light' : 'dark';
       applyTheme(next);
-      return { theme: next };
+      return { theme: next, themePreference: next };
     }),
-  colorConvention: 'cn',
-  setColorConvention: (colorConvention) => set({ colorConvention }),
+  colorConvention: initialColorConvention(),
+  setColorConvention: (colorConvention) => {
+    try {
+      localStorage.setItem('cbr_color_convention', colorConvention);
+    } catch {
+      /* 隐私模式不可写时当前会话内仍然生效。 */
+    }
+    set({ colorConvention });
+  },
   sidebarCollapsed: false,
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   cmdkOpen: false,
@@ -108,7 +154,7 @@ export const useUiStore = create<UiState>((set) => ({
     localStorage.setItem('cbr_onboarded', '1');
     // 教程始终在真实数据上运行，不再装载演示库。
     localStorage.setItem('cbr_tutorial_mode', 'light');
-    set({ welcomeOpen: false, tutorialMode: 'light' });
+    set({ welcomeOpen: false, onboardingOpen: false, tutorialMode: 'light' });
   },
   tutorialMode: 'light',
   onboardingOpen: false,
