@@ -14,6 +14,7 @@ import { ArrowRight, CircleDot, KeyRound, Play, Sparkles } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import LetterGlitch from '../../components/LetterGlitch';
 import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { WindowControls } from '../../components/WindowControls';
 import { fetchInitStatus, verifyLlmKey } from '../../lib/api';
@@ -67,6 +68,7 @@ const BranchCard: React.FC<{
 export const WelcomeOverlay: React.FC = () => {
   const reduce = useReducedMotion();
   const {
+    theme,
     welcomeOpen,
     setWelcomeOpen,
     completeOnboarding,
@@ -140,7 +142,21 @@ export const WelcomeOverlay: React.FC = () => {
       <DialogContent variant="fullscreen" dismissible={false} ariaLabel="首次启动引导">
         <DialogHiddenTitle>首次启动引导</DialogHiddenTitle>
 
-        <div className="flex min-h-full items-center justify-center px-6 py-10">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+          <LetterGlitch
+            lightMode={theme === 'light'}
+            baseOpacity={0.22}
+            centerFade={0.38}
+            edgeFade={0.08}
+            cursorRadius={220}
+            glitchAmount={0.68}
+            clickEffect="tear"
+            speed={reduce ? 0 : 1}
+            intro={!reduce}
+          />
+        </div>
+
+        <div className="relative z-10 flex min-h-full items-center justify-center px-6 py-10">
           <motion.div {...motionProps} className="relative w-full max-w-[640px]">
             <motion.div variants={item} className="flex items-center gap-2">
               <span className="inline-flex size-5 items-center justify-center rounded-[5px] bg-[var(--accent-primary)]">

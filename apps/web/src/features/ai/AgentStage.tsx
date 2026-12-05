@@ -1,16 +1,25 @@
 import { A2uiSurfaceRenderer, useA2uiStore } from '@cbr-maw/a2ui-react';
 import type { AgentMessage, AgentToolTrace } from '@cbr-maw/contracts';
-import { Badge, IconButton, Spinner, Textarea, Tooltip } from '@cbr-maw/design-system';
+import { Badge, IconButton, Spinner, Tooltip } from '@cbr-maw/design-system';
+import { Attachment01Icon, ChartLineData01Icon, File02Icon, Globe02Icon } from '@hugeicons/core-free-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { gsap } from 'gsap';
-import { Database, FileText, PanelRight, PanelRightClose, Send, Square } from 'lucide-react';
+import { Database, FileText, PanelRight, PanelRightClose } from 'lucide-react';
 import type React from 'react';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AgentPromptBar } from '../../components/AgentPromptBar';
+import type {
+  PromptBarCommand,
+  PromptBarModel,
+  PromptBarSendDetail,
+  PromptBarSource,
+} from '../../components/PromptBar';
 import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import {
   type AgentDreamResponse,
   fetchAgentMemory,
+  fetchAgentRuntime,
   fetchAgentSession,
   fetchAgentSessions,
   runAgentDream,
@@ -19,6 +28,7 @@ import {
   triggerIntraday,
   triggerKbIndex,
   triggerSweep,
+  uploadDroppedFile,
 } from '../../lib/api';
 import { getScrollTop, makeScrollKey, setScrollTop } from '../../lib/scrollMemory';
 import { useResizableWidth } from '../../lib/useResizableWidth';
@@ -37,6 +47,14 @@ import { usePageSuggestions } from './usePageSuggestions';
  * 会话切换统一在左侧栏完成，这里只跟随当前会话；右侧「过程」抽屉按需展开。
  * 输入区浮在对话之上，透明毛玻璃，不挤占正文高度。
  */
+
+const PROMPT_COMMANDS: PromptBarCommand[] = [
+  { key: 'summary', name: '/总结', description: '汇总当前上下文的风险结论与关键证据' },
+  { key: 'sweep', name: '/巡检', description: '立即触发一次跨市场风险巡检' },
+  { key: 'intraday', name: '/盘中', description: '执行盘中快速监测与升级检查' },
+  { key: 'dream', name: '/复盘', description: '运行 120 个交易日历史预警复盘' },
+  { key: 'reindex', name: '/索引', description: '刷新本地知识库文档索引' },
+];
 
 function newLocalId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -81,7 +99,6 @@ export const AgentStage: React.FC = () => {
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [liveTools, setLiveTools] = useState<AgentToolTrace[]>([]);
   const [busy, setBusy] = useState(false);
-  const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [dream, setDream] = useState<AgentDreamResponse | null>(null);
   const [dreamBusy, setDreamBusy] = useState(false);
@@ -89,6 +106,8 @@ export const AgentStage: React.FC = () => {
   const drawerOpen = useUiStore((s) => s.processDrawerOpen);
   const setDrawerOpen = useUiStore((s) => s.setProcessDrawerOpen);
   const abortRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachResolverRef = useRef<((name: string | undefined) => void) | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
@@ -115,6 +134,11 @@ export const AgentStage: React.FC = () => {
     queryKey: ['agent-memory', asOf],
     queryFn: () => fetchAgentMemory('跨境金融风险', asOf, 6),
     enabled: drawerOpen,
+    staleTime: 60_000,
+  });
+  const runtimeQuery = useQuery({
+    queryKey: ['agent-runtime'],
+    queryFn: fetchAgentRuntime,
     staleTime: 60_000,
   });
 
@@ -321,10 +345,9 @@ export const AgentStage: React.FC = () => {
     }
   };
 
-  const send = async (raw?: string) => {
-    const question = (raw ?? input).trim();
+  const send = async (raw: string) => {
+    const question = raw.trim();
     if (!question || busy) return;
-    if (!raw) setInput('');
     setError(null);
     setDream(null);
 
@@ -398,6 +421,117 @@ export const AgentStage: React.FC = () => {
   };
 
   const stop = () => abortRef.current?.abort();
+
+  const models = useMemo<PromptBarModel[]>(() => {
+    const m = runtimeQuery.data?.model;
+    if (!m) return [];
+    return [{ key: m, name: m, tag: runtimeQuery.data?.harness === 'pi' ? 'Agent' : '内置' }];
+  }, [runtimeQuery.data]);
+
+  const sources = useMemo<PromptBarSource[]>(
+    () => [
+      {
+        key: 'files',
+        name: '上传资料文件',
+        description: '导入 CSV / Excel / PDF 至资料库',
+        icon: Attachment01Icon,
+        attach: true,
+      },
+      {
+        key: 'situation',
+        name: '市场态势',
+        description: '引用当前 CFSI 与六维压力数据',
+        icon: ChartLineData01Icon,
+      },
+      {
+        key: 'investigation',
+        name: '当前研判',
+        description: currentCard ? `研判 #${currentCard.run_id.slice(-8)}` : '引用最近协同研判结论',
+        icon: File02Icon,
+      },
+      {
+        key: 'memory',
+        name: '案例记忆',
+        description: '检索历史危机与知识库片段',
+        icon: Globe02Icon,
+      },
+    ],
+    [currentCard],
+  );
+
+  const handleAttach = () =>
+    new Promise<string | undefined>((resolve) => {
+      attachResolverRef.current?.(undefined);
+      attachResolverRef.current = resolve;
+      fileInputRef.current?.click();
+    });
+
+  useEffect(() => {
+    const inputEl = fileInputRef.current;
+    if (!inputEl) return undefined;
+    const onCancel = () => {
+      attachResolverRef.current?.(undefined);
+      attachResolverRef.current = null;
+    };
+    inputEl.addEventListener('cancel', onCancel);
+    return () => {
+      inputEl.removeEventListener('cancel', onCancel);
+      attachResolverRef.current?.(undefined);
+      attachResolverRef.current = null;
+    };
+  }, []);
+
+  const handleFilePicked = async (file: File | undefined) => {
+    const resolve = attachResolverRef.current;
+    attachResolverRef.current = null;
+    if (!file) {
+      resolve?.(undefined);
+      return;
+    }
+    try {
+      const res = await uploadDroppedFile(file);
+      if (res.error) {
+        setError(`资料上传失败：${res.error}`);
+        resolve?.(undefined);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['library-sources'] });
+      void queryClient.invalidateQueries({ queryKey: ['agent-memory'] });
+      resolve?.(file.name);
+    } catch (err) {
+      setError(`资料上传失败：${err instanceof Error ? err.message : String(err)}`);
+      resolve?.(undefined);
+    }
+  };
+
+  const handlePromptSend = (text: string, detail: PromptBarSendDetail) => {
+    const trimmed = text.trim();
+    if (detail.attachments.length === 0) {
+      if (trimmed === '/巡检') {
+        void runAction('sweep');
+        return;
+      }
+      if (trimmed === '/盘中') {
+        void runAction('intraday');
+        return;
+      }
+      if (trimmed === '/索引') {
+        void runAction('reindex');
+        return;
+      }
+      if (trimmed === '/复盘') {
+        void runDream();
+        return;
+      }
+      if (trimmed === '/总结') {
+        void send('请结合当前上下文，梳理核心风险点、关键数值指标与主要证据。');
+        return;
+      }
+    }
+    const attachNote = detail.attachments.length > 0 ? `[已附资料: ${detail.attachments.join(', ')}]\n` : '';
+    const body = trimmed || '请解析并结合我刚刚上传的资料进行分析。';
+    void send(`${attachNote}${body}`);
+  };
 
   // 滚动时按帧节流写入该会话的位置。
   const handleScroll = useCallback(() => {
@@ -499,7 +633,7 @@ export const AgentStage: React.FC = () => {
             )}
           </div>
 
-          <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)]/55 px-6 pb-3 pt-2 backdrop-blur-xl">
+          <div className="relative z-10 shrink-0 px-6 pb-4 pt-2">
             <div className="mx-auto max-w-[760px]">
               {messages.length === 0 ? (
                 <SuggestionChips
@@ -510,36 +644,29 @@ export const AgentStage: React.FC = () => {
                   className="mb-2"
                 />
               ) : null}
-              <div className="flex items-end gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--surface-inset)]/80 p-2 transition-colors focus-within:border-[var(--border-strong)] focus-within:ring-1 focus-within:ring-[var(--focus-ring)]">
-                <Textarea
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.shiftKey) {
-                      event.preventDefault();
-                      void send();
-                    }
-                  }}
-                  rows={2}
-                  aria-label="向工作台提问"
-                  placeholder="问当前页面…"
-                  className="min-h-10 border-0 bg-transparent p-1 text-dense focus-visible:outline-none"
-                />
-                {busy ? (
-                  <IconButton label="停止生成" tone="danger" onClick={stop}>
-                    <Square className="size-3" strokeWidth={2} />
-                  </IconButton>
-                ) : (
-                  <IconButton
-                    label="发送"
-                    onClick={() => void send()}
-                    disabled={!input.trim()}
-                    className="bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] hover:text-[var(--accent-ink)] disabled:opacity-40"
-                  >
-                    <Send className="size-3.5" strokeWidth={1.8} />
-                  </IconButton>
-                )}
-              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,.xlsx,.xls,.pdf,.txt,.md,.json"
+                className="hidden"
+                aria-label="选择上传资料文件"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  void handleFilePicked(file);
+                }}
+              />
+              <AgentPromptBar
+                placeholder="问当前页面… 输入 @ 引用上下文，/ 使用快捷指令"
+                sources={sources}
+                commands={PROMPT_COMMANDS}
+                models={models}
+                efforts={[]}
+                busy={busy}
+                onSend={handlePromptSend}
+                onStop={stop}
+                onAttach={handleAttach}
+              />
             </div>
           </div>
         </div>
