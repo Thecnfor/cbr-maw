@@ -427,10 +427,19 @@ export const AppShell: React.FC = () => {
               </IconButton>
             </Tooltip>
 
-            <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-ink)]">
-              <Activity className="size-3" strokeWidth={2.2} />
-            </span>
-            <span className="shrink-0 text-body font-semibold tracking-[-0.01em]">CBR-MAW</span>
+            <Tooltip content="回到态势" side="bottom">
+              <button
+                type="button"
+                aria-label="回到态势"
+                onClick={() => setSpace('situation')}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5 transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:opacity-80 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [-webkit-app-region:no-drag]"
+              >
+                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-ink)]">
+                  <Activity className="size-3" strokeWidth={2.2} />
+                </span>
+                <span className="shrink-0 text-body font-semibold tracking-[-0.01em]">CBR-MAW</span>
+              </button>
+            </Tooltip>
             <span className="mx-0.5 h-3 w-px shrink-0 bg-[var(--border-default)]" aria-hidden />
             <span className="truncate text-dense text-[var(--text-secondary)]">
               {SPACE_META[space].label}
@@ -548,7 +557,14 @@ export const AppShell: React.FC = () => {
                   sidebarCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
                 }`}
               >
-                <SessionList variant="sidebar" fill withSearch />
+                <SessionList
+                  variant="sidebar"
+                  fill
+                  withSearch
+                  onPick={() => {
+                    if (space !== 'ai') setSpace('ai');
+                  }}
+                />
               </section>
             </div>
 

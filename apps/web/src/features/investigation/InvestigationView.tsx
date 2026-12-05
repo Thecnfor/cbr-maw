@@ -1,30 +1,27 @@
 import { A2uiSurfaceRenderer, useA2uiStore } from '@cbr-maw/a2ui-react';
+import { Attachment01Icon, ChartLineData01Icon, File02Icon } from '@hugeicons/core-free-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import {
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  FileUp,
-  MessageSquare,
-  Paperclip,
-  Play,
-  Send,
-  ShieldAlert,
-  X,
-} from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Clock, FileUp, MessageSquare, Play, ShieldAlert, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AgentPromptBar } from '../../components/AgentPromptBar';
+import type {
+  PromptBarCommand,
+  PromptBarModel,
+  PromptBarSendDetail,
+  PromptBarSource,
+} from '../../components/PromptBar';
 import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Alert, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Separator } from '../../components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import {
   addAnnotation,
   addReview,
+  fetchAgentRuntime,
   fetchAnnotations,
   fetchInvestigation,
   fetchRunEvents,
@@ -52,6 +49,12 @@ const MODE_OPTIONS = [
 ] as const;
 
 const PROMPT_CHIPS = ['主要分歧是什么？', '哪些证据最关键？', '接下来怎么应对？'] as const;
+
+const INVESTIGATION_COMMANDS: PromptBarCommand[] = [
+  { key: 'divergence', name: '/分歧', description: '梳理监管、机构与投资者三方主要分歧' },
+  { key: 'evidence', name: '/证据', description: '提炼当前结论最关键的量化与文献证据' },
+  { key: 'action', name: '/应对', description: '给出下一步监测与风控应对建议' },
+];
 
 export const InvestigationView: React.FC = () => {
   const setSpace = useSetSpace();
@@ -85,7 +88,6 @@ export const InvestigationView: React.FC = () => {
   const applyA2ui = useA2uiStore((s) => s.applyMessage);
   const search = useSearch({ strict: false }) as Partial<Search>;
 
-  const [input, setInput] = useState('');
   const [dragging, setDragging] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [annBusy, setAnnBusy] = useState(false);
@@ -93,10 +95,12 @@ export const InvestigationView: React.FC = () => {
   const [hitlBusy, setHitlBusy] = useState(false);
   const [hitlMsg, setHitlMsg] = useState<string | null>(null);
   const [chatCollapsed, setChatCollapsed] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
 
   const runAbort = useRef<AbortController | null>(null);
   const chatAbort = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const attachResolverRef = useRef<((name: string | undefined) => void) | null>(null);
 
   const runId = currentCard?.run_id;
   const activeStage = isRunning ? runEvents[runEvents.length - 1]?.stage : undefined;
@@ -116,6 +120,12 @@ export const InvestigationView: React.FC = () => {
         ]
       : [{ label: '时点', value: new Date(asOf).toLocaleDateString('zh-CN') }],
   );
+
+  const runtimeQuery = useQuery({
+    queryKey: ['agent-runtime'],
+    queryFn: fetchAgentRuntime,
+    staleTime: 60_000,
+  });
 
   const { data: annData } = useQuery({
     queryKey: ['annotations', runId],
@@ -231,10 +241,9 @@ export const InvestigationView: React.FC = () => {
     }
   };
 
-  const handleSendChat = async (questionText?: string) => {
-    const q = (questionText ?? input).trim();
-    if (!q) return;
-    if (!questionText) setInput('');
+  const handleSendChat = async (questionText: string) => {
+    const q = questionText.trim();
+    if (!q || chatBusy) return;
     if (chatCollapsed) setChatCollapsed(false);
     addChatTurn({ id: `u_${Date.now()}`, role: 'user', content: q });
     addChatTurn({ id: `a_${Date.now()}`, role: 'assistant', content: '' });
@@ -242,6 +251,7 @@ export const InvestigationView: React.FC = () => {
     let latestSurfaceId: string | undefined;
     const controller = new AbortController();
     chatAbort.current = controller;
+    setChatBusy(true);
     try {
       await streamScholarChat({
         question: q,
@@ -261,14 +271,127 @@ export const InvestigationView: React.FC = () => {
       else appendToLastAssistant(`\n[错误] ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       chatAbort.current = null;
+      setChatBusy(false);
       flushChat();
     }
+  };
+
+  const stopChat = () => chatAbort.current?.abort();
+
+  const models = useMemo<PromptBarModel[]>(() => {
+    const m = runtimeQuery.data?.model;
+    if (!m) return [];
+    return [{ key: m, name: m, tag: runtimeQuery.data?.harness === 'pi' ? 'Agent' : '内置' }];
+  }, [runtimeQuery.data]);
+
+  const promptSources = useMemo<PromptBarSource[]>(
+    () => [
+      {
+        key: 'files',
+        name: '上传资料文件',
+        description: '导入 CSV / Excel / PDF 至资料库',
+        icon: Attachment01Icon,
+        attach: true,
+      },
+      {
+        key: 'investigation',
+        name: '当前研判',
+        description: currentCard ? `研判 #${currentCard.run_id.slice(-8)}` : '尚未生成研判结论',
+        icon: File02Icon,
+      },
+      {
+        key: 'evidence',
+        name: '证据链',
+        description: currentCard
+          ? `引用 ${currentCard.evidence.length} 条可追溯证据`
+          : '引用当前研判的量化内核证据',
+        icon: ChartLineData01Icon,
+      },
+    ],
+    [currentCard],
+  );
+
+  const handleAttach = () =>
+    new Promise<string | undefined>((resolve) => {
+      attachResolverRef.current?.(undefined);
+      attachResolverRef.current = resolve;
+      fileInputRef.current?.click();
+    });
+
+  useEffect(() => {
+    const inputEl = fileInputRef.current;
+    if (!inputEl) return undefined;
+    const onCancel = () => {
+      attachResolverRef.current?.(undefined);
+      attachResolverRef.current = null;
+    };
+    inputEl.addEventListener('cancel', onCancel);
+    return () => {
+      inputEl.removeEventListener('cancel', onCancel);
+      attachResolverRef.current?.(undefined);
+      attachResolverRef.current = null;
+    };
+  }, []);
+
+  const handleFilePicked = async (file: File | undefined) => {
+    const resolve = attachResolverRef.current;
+    attachResolverRef.current = null;
+    if (!file) {
+      resolve?.(undefined);
+      return;
+    }
+    try {
+      const res = await uploadDroppedFile(file);
+      if (res.error) {
+        if (chatCollapsed) setChatCollapsed(false);
+        addChatTurn({
+          id: `a_file_err_${Date.now()}`,
+          role: 'assistant',
+          content: `资料上传失败：${res.error}`,
+        });
+        resolve?.(undefined);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['library-sources'] });
+      void queryClient.invalidateQueries({ queryKey: ['agent-memory'] });
+      resolve?.(file.name);
+    } catch (err) {
+      if (chatCollapsed) setChatCollapsed(false);
+      addChatTurn({
+        id: `a_file_err_${Date.now()}`,
+        role: 'assistant',
+        content: `资料上传失败：${err instanceof Error ? err.message : String(err)}`,
+      });
+      resolve?.(undefined);
+    }
+  };
+
+  const handlePromptSend = (text: string, detail: PromptBarSendDetail) => {
+    const trimmed = text.trim();
+    if (detail.attachments.length === 0) {
+      if (trimmed === '/分歧') {
+        void handleSendChat('主要分歧是什么？');
+        return;
+      }
+      if (trimmed === '/证据') {
+        void handleSendChat('哪些证据最关键？');
+        return;
+      }
+      if (trimmed === '/应对') {
+        void handleSendChat('接下来怎么应对？');
+        return;
+      }
+    }
+    const attachNote = detail.attachments.length > 0 ? `[已附资料: ${detail.attachments.join(', ')}]\n` : '';
+    const body = trimmed || '请解析并结合我刚刚上传的资料对当前研判进行分析。';
+    void handleSendChat(`${attachNote}${body}`);
   };
 
   const ingestFile = async (file: File) => {
     if (chatCollapsed) setChatCollapsed(false);
     addChatTurn({ id: `u_file_${Date.now()}`, role: 'user', content: `上传资料：《${file.name}》` });
     const res = await uploadDroppedFile(file);
+    void queryClient.invalidateQueries({ queryKey: ['library-sources'] });
     addChatTurn({
       id: `a_file_${Date.now()}`,
       role: 'assistant',
@@ -517,58 +640,27 @@ export const InvestigationView: React.FC = () => {
               <input
                 ref={fileInputRef}
                 type="file"
+                accept=".csv,.xlsx,.xls,.pdf,.txt,.md,.json"
                 className="hidden"
                 aria-label="选择上传资料文件"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) void ingestFile(file);
                   e.target.value = '';
+                  void handleFilePicked(file);
                 }}
               />
 
-              <div className="flex h-11 w-full items-center gap-2 rounded-[var(--ds-radius-panel)] border border-[var(--ds-color-border-control)] bg-[var(--ds-color-canvas)] px-2.5 focus-within:border-[var(--ds-color-accent)] focus-within:bg-[var(--ds-color-surface)]">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 shrink-0"
-                      aria-label="上传资料文件"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Paperclip className="size-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent className="light-web-theme" data-accessibility="enhanced">
-                    上传 CSV / Excel / PDF 资料
-                  </TooltipContent>
-                </Tooltip>
-
-                <Input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      void handleSendChat();
-                    }
-                  }}
-                  aria-label="追问研判结论"
-                  placeholder="就当前结论或证据继续提问，也可直接拖入 Excel / CSV / PDF 补充资料…"
-                  className="h-8 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:outline-none"
-                />
-
-                <SituationSpecularButton
-                  size="sm"
-                  className="h-8 shrink-0 px-3"
-                  aria-label="发送追问"
-                  disabled={!input.trim()}
-                  onClick={() => void handleSendChat()}
-                >
-                  <Send className="size-3.5" />
-                  发送
-                </SituationSpecularButton>
-              </div>
+              <AgentPromptBar
+                placeholder="就当前结论或证据继续提问… 输入 @ 引用上下文，/ 使用快捷指令"
+                sources={promptSources}
+                commands={INVESTIGATION_COMMANDS}
+                models={models}
+                efforts={[]}
+                busy={chatBusy}
+                onSend={handlePromptSend}
+                onStop={stopChat}
+                onAttach={handleAttach}
+              />
             </div>
           </section>
 
