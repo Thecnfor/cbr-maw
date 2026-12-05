@@ -1,12 +1,13 @@
 import { A2uiSurfaceRenderer, useA2uiStore } from '@cbr-maw/a2ui-react';
 import type { AgentMessage, AgentToolTrace } from '@cbr-maw/contracts';
-import { Badge, Button, IconButton, Spinner, Textarea, Tooltip } from '@cbr-maw/design-system';
+import { Badge, IconButton, Spinner, Textarea, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { gsap } from 'gsap';
 import { Database, FileText, PanelRight, PanelRightClose, Send, Square } from 'lucide-react';
 import type React from 'react';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import {
   type AgentDreamResponse,
   fetchAgentMemory,
@@ -578,7 +579,7 @@ export const AgentStage: React.FC = () => {
             </IconButton>
           </header>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3">
             <section>
               <div className="mb-1.5 text-meta text-[var(--text-tertiary)]">本次回答</div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -663,7 +664,7 @@ export const AgentStage: React.FC = () => {
                     )}
                   </span>
                 </div>
-                <Button
+                <SituationSpecularButton
                   variant="ghost"
                   size="sm"
                   className="mt-1.5 w-full justify-start px-1"
@@ -671,7 +672,7 @@ export const AgentStage: React.FC = () => {
                 >
                   <Database className="size-3.5" strokeWidth={1.7} />
                   在资料库中查看
-                </Button>
+                </SituationSpecularButton>
               </div>
             </section>
 
@@ -706,7 +707,7 @@ export const AgentStage: React.FC = () => {
                   <p className="text-meta leading-relaxed text-[var(--text-tertiary)]">
                     对照 120 个交易日的预警与事后走势。
                   </p>
-                  <Button
+                  <SituationSpecularButton
                     variant="secondary"
                     size="sm"
                     className="w-full justify-center"
@@ -714,7 +715,7 @@ export const AgentStage: React.FC = () => {
                     disabled={dreamBusy}
                   >
                     运行复盘
-                  </Button>
+                  </SituationSpecularButton>
                 </div>
               )}
             </section>

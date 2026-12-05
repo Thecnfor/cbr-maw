@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowDownUp, ArrowUpRight, Download, FlaskConical, Info,
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { SegmentedControl } from '../../components/SegmentedControl';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -157,19 +158,23 @@ export const ExperimentsView: React.FC = () => {
             {tab === 'ablation' ? (
               <div className="flex shrink-0 items-center gap-2">
                 {!currentCard ? (
-                  <Button variant="secondary" className="h-[34px]" onClick={() => setSpace('investigation')}>
+                  <SituationSpecularButton
+                    variant="secondary"
+                    className="h-[34px]"
+                    onClick={() => setSpace('investigation')}
+                  >
                     <FlaskConical className="size-3.5" />
                     返回研判
-                  </Button>
+                  </SituationSpecularButton>
                 ) : null}
-                <Button
+                <SituationSpecularButton
                   className="h-[34px] min-w-[136px]"
                   disabled={running}
                   onClick={() => void handleRun()}
                 >
                   <Play className="size-3.5" />
                   {running ? `运行中 (${dates.length}×3)` : '开始对照实验'}
-                </Button>
+                </SituationSpecularButton>
               </div>
             ) : null}
           </div>
@@ -203,7 +208,7 @@ export const ExperimentsView: React.FC = () => {
                 </div>
               </div>
 
-              <Button
+              <SituationSpecularButton
                 variant="outline"
                 size="sm"
                 className="h-8 shrink-0"
@@ -217,7 +222,7 @@ export const ExperimentsView: React.FC = () => {
               >
                 返回详情
                 <ArrowUpRight className="size-3.5" />
-              </Button>
+              </SituationSpecularButton>
             </section>
           ) : null}
 

@@ -1,4 +1,4 @@
-import { Button, cn } from '@cbr-maw/design-system';
+import { cn } from '@cbr-maw/design-system';
 import { useGSAP } from '@gsap/react';
 import { useQuery } from '@tanstack/react-query';
 import { gsap } from 'gsap';
@@ -7,6 +7,7 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchUsage } from '../lib/api';
+import { SituationSpecularButton } from './SituationSpecularButton';
 
 /**
  * 侧栏底部的个人空间：账号入口 + 今日全局用量。
@@ -286,7 +287,7 @@ export const PersonalSpace: React.FC<PersonalSpaceProps> = ({
                 </div>
 
                 <div className="flex gap-1.5 border-t border-[var(--border-subtle)] p-2">
-                  <Button
+                  <SituationSpecularButton
                     variant="secondary"
                     size="sm"
                     className="h-7 flex-1"
@@ -297,8 +298,8 @@ export const PersonalSpace: React.FC<PersonalSpaceProps> = ({
                   >
                     <Settings className="size-3.5" strokeWidth={1.6} />
                     设置
-                  </Button>
-                  <Button
+                  </SituationSpecularButton>
+                  <SituationSpecularButton
                     variant="ghost"
                     size="sm"
                     className="h-7 flex-1"
@@ -309,7 +310,7 @@ export const PersonalSpace: React.FC<PersonalSpaceProps> = ({
                   >
                     <Stethoscope className="size-3.5" strokeWidth={1.6} />
                     诊断
-                  </Button>
+                  </SituationSpecularButton>
                 </div>
               </div>
             </div>,

@@ -2,8 +2,8 @@ import type { EvidenceItem } from '@cbr-maw/contracts';
 import { Check, Copy } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { Separator } from '../../components/ui/separator';
 import {
@@ -198,8 +198,7 @@ export const EvidenceDrawer: React.FC<{
             <span className="truncate font-mono text-[12px] text-[var(--ds-color-text-muted)]">
               {evidence.evidence_id}
             </span>
-            <Button
-              size="default"
+            <SituationSpecularButton
               variant="secondary"
               className="h-8 min-w-[92px] shrink-0"
               onClick={() => void copyId()}
@@ -210,7 +209,7 @@ export const EvidenceDrawer: React.FC<{
                 <Copy className="size-3.5" />
               )}
               {copied ? '已复制' : '复制编号'}
-            </Button>
+            </SituationSpecularButton>
           </SheetFooter>
         ) : null}
       </SheetContent>

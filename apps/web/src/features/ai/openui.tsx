@@ -1,4 +1,4 @@
-import { Badge, Button, Spinner } from '@cbr-maw/design-system';
+import { Badge, Spinner } from '@cbr-maw/design-system';
 import {
   createLibrary,
   defineComponent,
@@ -10,6 +10,7 @@ import {
 import type React from 'react';
 import { createContext, Fragment, useContext } from 'react';
 import { z } from 'zod/v4';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 
 /**
  * 工作台的结构化回答组件。
@@ -238,7 +239,7 @@ const Actions = defineComponent({
         {props.items.map((item, i) => {
           const busy = runtime.busyAction === item.action;
           return (
-            <Button
+            <SituationSpecularButton
               key={i}
               variant="secondary"
               size="sm"
@@ -248,7 +249,7 @@ const Actions = defineComponent({
             >
               {busy ? <Spinner className="size-3" /> : null}
               {item.label}
-            </Button>
+            </SituationSpecularButton>
           );
         })}
       </div>

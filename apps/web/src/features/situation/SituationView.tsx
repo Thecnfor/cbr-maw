@@ -16,6 +16,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { SituationBento, type SituationBentoItem } from '../../components/SituationBento';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -414,19 +415,19 @@ export const SituationView: React.FC = () => {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <Button
+              <SituationSpecularButton
                 variant="secondary"
-                className="h-8 min-w-[80px]"
+                className="min-w-[80px]"
                 onClick={() => void refetch()}
                 disabled={isFetching}
               >
                 <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
                 刷新
-              </Button>
-              <Button className="h-8 min-w-[112px]" onClick={() => setSpace('investigation')}>
+              </SituationSpecularButton>
+              <SituationSpecularButton className="min-w-[112px]" onClick={() => setSpace('investigation')}>
                 <Activity className="size-3.5" />
                 发起研判
-              </Button>
+              </SituationSpecularButton>
             </div>
           </div>
         </header>
@@ -446,14 +447,14 @@ export const SituationView: React.FC = () => {
                   </AlertDescription>
                 </div>
               </div>
-              <Button
+              <SituationSpecularButton
                 variant="outline"
                 size="sm"
                 className="h-7 shrink-0"
                 onClick={() => setSpace('library')}
               >
                 去补充数据
-              </Button>
+              </SituationSpecularButton>
             </Alert>
           ) : null}
 
@@ -596,9 +597,9 @@ export const SituationView: React.FC = () => {
                           <div className="text-[14px] font-medium text-[var(--ds-color-heading)]">
                             当前时间点暂无可用市场数据
                           </div>
-                          <Button size="sm" onClick={() => setSpace('library')}>
+                          <SituationSpecularButton size="sm" onClick={() => setSpace('library')}>
                             前往资料库补充
-                          </Button>
+                          </SituationSpecularButton>
                         </div>
                       ),
                     },
@@ -890,9 +891,9 @@ export const SituationView: React.FC = () => {
                           <div className="text-[13px] font-medium text-[var(--ds-color-heading)]">
                             暂无研判记录
                           </div>
-                          <Button size="sm" onClick={() => setSpace('investigation')}>
+                          <SituationSpecularButton size="sm" onClick={() => setSpace('investigation')}>
                             发起首次研判
-                          </Button>
+                          </SituationSpecularButton>
                         </div>
                       ),
                     },

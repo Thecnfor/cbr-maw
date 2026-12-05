@@ -1,13 +1,4 @@
-import {
-  Badge,
-  Button,
-  IconButton,
-  PageHeader,
-  Spinner,
-  StatusDot,
-  Surface,
-  Tooltip,
-} from '@cbr-maw/design-system';
+import { Badge, IconButton, PageHeader, Spinner, StatusDot, Surface, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
@@ -25,6 +16,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import React, { useCallback, useMemo, useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import {
   fetchAgentRuntime,
   fetchInitStatus,
@@ -100,9 +92,15 @@ const CheckRow: React.FC<{ check: DiagnosticCheck }> = ({ check }) => {
               {[check.action, ...(check.actions ?? [])]
                 .filter((a): a is { label: string; onClick: () => void } => Boolean(a))
                 .map((a) => (
-                  <Button key={a.label} variant="secondary" size="sm" className="h-7" onClick={a.onClick}>
+                  <SituationSpecularButton
+                    key={a.label}
+                    variant="secondary"
+                    size="sm"
+                    className="h-7"
+                    onClick={a.onClick}
+                  >
                     {a.label}
-                  </Button>
+                  </SituationSpecularButton>
                 ))}
             </div>
           ) : null}
@@ -474,7 +472,7 @@ export const DoctorView: React.FC = () => {
           actions={
             <>
               <span className="meta">检查于 {fmtTime(checkedAt)}</span>
-              <Button
+              <SituationSpecularButton
                 variant="secondary"
                 size="md"
                 onClick={() => void recheck()}
@@ -482,7 +480,7 @@ export const DoctorView: React.FC = () => {
               >
                 <RefreshCw className="size-3" strokeWidth={1.8} />
                 全部重查
-              </Button>
+              </SituationSpecularButton>
             </>
           }
         />

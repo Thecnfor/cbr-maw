@@ -1,6 +1,6 @@
-import { Button } from '@cbr-maw/design-system';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import React from 'react';
+import { SituationSpecularButton } from './SituationSpecularButton';
 
 /**
  * 渲染期兜底。路由层的 404 / 加载失败由 TanStack Router 的 errorComponent 处理，
@@ -34,10 +34,10 @@ export class AppErrorBoundary extends React.Component<React.PropsWithChildren, S
             {error.message || '未知错误'}
           </p>
         </div>
-        <Button variant="primary" onClick={() => window.location.reload()}>
+        <SituationSpecularButton variant="primary" onClick={() => window.location.reload()}>
           <RotateCcw className="size-4" strokeWidth={1.8} />
           重新加载
-        </Button>
+        </SituationSpecularButton>
       </div>
     );
   }

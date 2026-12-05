@@ -1,8 +1,9 @@
-import { Alert, Badge, Button, IconButton, Select, Skeleton, Spinner, Surface } from '@cbr-maw/design-system';
+import { Alert, Badge, IconButton, Select, Skeleton, Spinner, Surface } from '@cbr-maw/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, CheckCircle2, FileUp, X } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import {
   commitUpload,
   fetchSeriesCatalog,
@@ -144,9 +145,9 @@ export const UploadWizard: React.FC<{
             {result && result.failures > 0 ? (
               <p className="mt-1 text-dense text-[var(--warn-ink)]">{result.failures} 条序列落库失败</p>
             ) : null}
-            <Button size="sm" variant="secondary" className="mt-2" onClick={reset}>
+            <SituationSpecularButton size="sm" variant="secondary" className="mt-2" onClick={reset}>
               继续上传
-            </Button>
+            </SituationSpecularButton>
           </div>
         </div>
       </Surface>
@@ -242,12 +243,12 @@ export const UploadWizard: React.FC<{
           {needsReview.length > 0 ? `${needsReview.length} 项建议复核` : '全部为精确命中'}
         </span>
         <div className="flex items-center gap-1.5">
-          <Button size="sm" variant="ghost" onClick={reset}>
+          <SituationSpecularButton size="sm" variant="ghost" onClick={reset}>
             取消
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => void handleCommit()}>
+          </SituationSpecularButton>
+          <SituationSpecularButton size="sm" variant="primary" onClick={() => void handleCommit()}>
             确认入库
-          </Button>
+          </SituationSpecularButton>
         </div>
       </div>
     </Surface>

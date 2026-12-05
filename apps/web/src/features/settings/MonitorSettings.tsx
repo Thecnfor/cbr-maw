@@ -2,7 +2,6 @@ import type { MonitorConfig, NotifyConfig } from '@cbr-maw/contracts';
 import {
   Alert,
   Badge,
-  Button,
   Divider,
   Field,
   Label,
@@ -16,6 +15,7 @@ import { Bell, CheckCircle2, Clock, Gauge, RotateCcw, Send, Webhook } from 'luci
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { SegmentedControl } from '../../components/SegmentedControl';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { fetchMonitor, updateMonitorConfig } from '../../lib/api';
 import { useUiStore } from '../../store/ui';
 
@@ -268,10 +268,15 @@ export const MonitorSettings: React.FC = () => {
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void sendTest()} loading={testing}>
+              <SituationSpecularButton
+                size="sm"
+                variant="secondary"
+                onClick={() => void sendTest()}
+                loading={testing}
+              >
                 <Send className="size-3" strokeWidth={1.6} />
                 {testing ? '发送中…' : '发送测试通知'}
-              </Button>
+              </SituationSpecularButton>
               {msg ? (
                 <span
                   className={`flex items-center gap-1 text-meta ${
@@ -300,10 +305,15 @@ export const MonitorSettings: React.FC = () => {
               全仿真教程仅首次可用；之后重看为轻量指引，直接在真实数据上标注。
             </div>
           </div>
-          <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setWelcomeOpen(true)}>
+          <SituationSpecularButton
+            size="sm"
+            variant="secondary"
+            className="shrink-0"
+            onClick={() => setWelcomeOpen(true)}
+          >
             <RotateCcw className="size-3" strokeWidth={1.6} />
             重看引导
-          </Button>
+          </SituationSpecularButton>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <Badge tone="neutral">数据目录 ~/.cbr</Badge>

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { History, Play } from 'lucide-react';
 import type React from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { getRiskMeta } from '../investigation/investigationUtils';
 
@@ -54,14 +54,14 @@ export const BacktestPanel: React.FC = () => {
               个交易日是否真的出现高风险；全程不消耗模型额度，可随时重跑。
             </p>
           </div>
-          <Button
+          <SituationSpecularButton
             className="h-[34px] min-w-[116px] shrink-0"
             disabled={isFetching}
             onClick={() => void refetch()}
           >
             <Play className="size-3.5" />
             {isFetching ? '计算中…' : data ? '重新回测' : '开始回测'}
-          </Button>
+          </SituationSpecularButton>
         </div>
 
         {data?.summary ? (

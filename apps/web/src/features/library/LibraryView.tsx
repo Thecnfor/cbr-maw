@@ -1,6 +1,5 @@
 import {
   Badge,
-  Button,
   EmptyState,
   Field,
   Metric,
@@ -33,6 +32,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowUpDown, Database, FileUp, RefreshCw, Search } from 'lucide-react';
 import React from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { fetchLibrarySources, fetchSituationOverview } from '../../lib/api';
 import { useCaseStore } from '../../store/case';
 import { useRegisterPageContext } from '../../store/pageContext';
@@ -204,7 +204,7 @@ export const LibraryView: React.FC = () => {
           description="公开数据源台账、上传解析与历史案例记忆"
           actions={
             tab === 'sources' ? (
-              <Button
+              <SituationSpecularButton
                 variant="secondary"
                 size="md"
                 onClick={() => void refetchSources()}
@@ -212,7 +212,7 @@ export const LibraryView: React.FC = () => {
               >
                 <RefreshCw className={`size-3 ${isFetching ? 'animate-spin' : ''}`} strokeWidth={1.6} />
                 刷新状态
-              </Button>
+              </SituationSpecularButton>
             ) : null
           }
         />
@@ -269,9 +269,14 @@ export const LibraryView: React.FC = () => {
               );
             })}
             {coverage && coverage.gaps.length > 0 ? (
-              <Button variant="secondary" size="sm" className="ml-auto h-6" onClick={() => setTab('inbox')}>
+              <SituationSpecularButton
+                variant="secondary"
+                size="sm"
+                className="ml-auto h-6"
+                onClick={() => setTab('inbox')}
+              >
                 去补齐 {coverage.gaps.length} 个缺口
-              </Button>
+              </SituationSpecularButton>
             ) : null}
           </div>
         </Surface>
@@ -386,10 +391,10 @@ export const LibraryView: React.FC = () => {
               aria-label="检索历史案例记忆"
               placeholder="检索历史案例记忆…"
             />
-            <Button type="submit" variant="primary" size="md" className="shrink-0">
+            <SituationSpecularButton type="submit" variant="primary" size="md" className="shrink-0">
               <Search className="size-3" strokeWidth={1.7} />
               检索
-            </Button>
+            </SituationSpecularButton>
           </form>
 
           {memoryLoading ? (

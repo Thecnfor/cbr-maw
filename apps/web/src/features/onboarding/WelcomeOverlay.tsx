@@ -14,6 +14,7 @@ import { ArrowRight, CircleDot, KeyRound, Play, Sparkles } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { WindowControls } from '../../components/WindowControls';
 import { fetchInitStatus, verifyLlmKey } from '../../lib/api';
 import { useSetSpace } from '../../lib/nav';
@@ -171,10 +172,10 @@ export const WelcomeOverlay: React.FC = () => {
                 </motion.p>
 
                 <motion.div variants={item} className="mt-6 flex flex-wrap items-center gap-2.5">
-                  <Button variant="primary" size="lg" onClick={() => setPhase('key')}>
+                  <SituationSpecularButton variant="primary" size="lg" onClick={() => setPhase('key')}>
                     开始配置
                     <ArrowRight className="size-3.5" strokeWidth={1.8} />
-                  </Button>
+                  </SituationSpecularButton>
                   <span className="meta">数据全部保存在本地 ~/.cbr</span>
                 </motion.div>
 
@@ -237,7 +238,7 @@ export const WelcomeOverlay: React.FC = () => {
                       autoFocus
                       className="font-mono-code"
                     />
-                    <Button
+                    <SituationSpecularButton
                       type="submit"
                       variant="primary"
                       size="md"
@@ -245,7 +246,7 @@ export const WelcomeOverlay: React.FC = () => {
                       className="shrink-0"
                     >
                       验证
-                    </Button>
+                    </SituationSpecularButton>
                   </div>
                   {verifyMsg ? (
                     <Alert tone={verifyMsg.ok ? 'ok' : 'danger'} className="mt-2">
@@ -255,12 +256,12 @@ export const WelcomeOverlay: React.FC = () => {
                 </motion.form>
 
                 <motion.div variants={item} className="mt-6 flex items-center justify-between gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setPhase('welcome')}>
+                  <SituationSpecularButton variant="ghost" size="sm" onClick={() => setPhase('welcome')}>
                     返回
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setPhase('branch')}>
+                  </SituationSpecularButton>
+                  <SituationSpecularButton variant="ghost" size="sm" onClick={() => setPhase('branch')}>
                     稍后配置，先看看界面
-                  </Button>
+                  </SituationSpecularButton>
                 </motion.div>
               </>
             ) : null}

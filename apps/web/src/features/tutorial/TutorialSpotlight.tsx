@@ -1,8 +1,9 @@
-import { Button, IconButton, Kbd } from '@cbr-maw/design-system';
+import { IconButton, Kbd } from '@cbr-maw/design-system';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { ArrowRight, Compass, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { useUiStore } from '../../store/ui';
 
 /**
@@ -105,13 +106,13 @@ export const TutorialSpotlight: React.FC = () => {
         </p>
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
-          <Button variant="ghost" size="sm" onClick={stopTutorial}>
+          <SituationSpecularButton variant="ghost" size="sm" onClick={stopTutorial}>
             跳过
-          </Button>
-          <Button ref={nextRef} variant="primary" size="sm" onClick={nextTutorialStep}>
+          </SituationSpecularButton>
+          <SituationSpecularButton ref={nextRef} variant="primary" size="sm" onClick={nextTutorialStep}>
             {isLast ? '完成' : '下一步'}
             <ArrowRight className="size-3" strokeWidth={1.8} />
-          </Button>
+          </SituationSpecularButton>
         </div>
         <p className="mt-1.5 text-right text-meta text-[var(--text-tertiary)]">
           进度会自动保存 · 可随时重看 <Kbd>Esc</Kbd>

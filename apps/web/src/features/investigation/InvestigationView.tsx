@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Alert, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -323,14 +324,14 @@ export const InvestigationView: React.FC = () => {
                 </span>
               </div>
 
-              <Button
+              <SituationSpecularButton
                 variant="ghost"
-                size="xs"
+                size="sm"
                 className="h-7 min-w-[68px]"
                 onClick={() => setAsOf(new Date().toISOString())}
               >
                 切回当前
-              </Button>
+              </SituationSpecularButton>
 
               <Separator orientation="vertical" className="mx-0.5 hidden h-4 sm:block" />
 
@@ -356,20 +357,24 @@ export const InvestigationView: React.FC = () => {
               ) : null}
 
               {isRunning ? (
-                <Button variant="destructive" className="h-[34px] min-w-[76px]" onClick={handleCancelRun}>
+                <SituationSpecularButton
+                  variant="destructive"
+                  className="h-[34px] min-w-[76px]"
+                  onClick={handleCancelRun}
+                >
                   <X className="size-3.5" />
                   取消
-                </Button>
+                </SituationSpecularButton>
               ) : null}
 
-              <Button
+              <SituationSpecularButton
                 className="h-[34px] min-w-[136px]"
                 disabled={isRunning}
                 onClick={() => void handleRunInvestigation()}
               >
                 <Play className="size-3.5" />
                 {isRunning ? '正在分析…' : '开始研判'}
-              </Button>
+              </SituationSpecularButton>
             </div>
           </div>
         </header>
@@ -382,14 +387,14 @@ export const InvestigationView: React.FC = () => {
                 <ShieldAlert className="size-4 shrink-0 text-[var(--ds-color-badge-orange)]" />
                 <AlertTitle className="text-[13px]">{runError}</AlertTitle>
               </div>
-              <Button
+              <SituationSpecularButton
                 variant="outline"
-                size="xs"
+                size="sm"
                 className="h-7 shrink-0"
                 onClick={() => setSpace('settings')}
               >
                 前往设置
-              </Button>
+              </SituationSpecularButton>
             </Alert>
           ) : null}
 
@@ -553,7 +558,7 @@ export const InvestigationView: React.FC = () => {
                   className="h-8 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:outline-none"
                 />
 
-                <Button
+                <SituationSpecularButton
                   size="sm"
                   className="h-8 shrink-0 px-3"
                   aria-label="发送追问"
@@ -562,7 +567,7 @@ export const InvestigationView: React.FC = () => {
                 >
                   <Send className="size-3.5" />
                   发送
-                </Button>
+                </SituationSpecularButton>
               </div>
             </div>
           </section>

@@ -1,14 +1,4 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Field,
-  Label,
-  Select,
-  Spinner,
-  StatusDot,
-  Surface,
-} from '@cbr-maw/design-system';
+import { Alert, Badge, Field, Label, Select, Spinner, StatusDot, Surface } from '@cbr-maw/design-system';
 import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -24,6 +14,7 @@ import {
 import type React from 'react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { fetchCampaigns, fetchInitStatus, verifyLlmKey } from '../../lib/api';
 import { useSetSpace } from '../../lib/nav';
 import { useUiStore } from '../../store/ui';
@@ -164,8 +155,8 @@ export const SettingsView: React.FC = () => {
             );
           })}
         </nav>
-        <div className="shrink-0 border-t border-[var(--border-subtle)] p-2">
-          <Button
+        <div className="shrink-0 overflow-x-clip border-t border-[var(--border-subtle)] p-2">
+          <SituationSpecularButton
             variant="ghost"
             size="sm"
             className="w-full justify-start"
@@ -174,7 +165,7 @@ export const SettingsView: React.FC = () => {
             <Stethoscope className="size-3.5" strokeWidth={1.6} />
             打开诊断
             <ChevronRight className="ml-auto size-3" strokeWidth={1.8} />
-          </Button>
+          </SituationSpecularButton>
         </div>
       </aside>
 
@@ -185,10 +176,10 @@ export const SettingsView: React.FC = () => {
               <SectionHeader title="偏好" description="只影响当前桌面端的显示方式，不改变任何数据口径。" />
               <Surface>
                 <Row label="外观主题" hint="深色适合盯盘长时段，浅色适合投屏与打印">
-                  <Button variant="secondary" size="sm" onClick={toggleTheme}>
+                  <SituationSpecularButton variant="secondary" size="sm" onClick={toggleTheme}>
                     {theme === 'dark' ? '深色' : '浅色'}
                     <span className="text-meta text-[var(--text-tertiary)]">切换</span>
-                  </Button>
+                  </SituationSpecularButton>
                 </Row>
                 <Row label="涨跌配色" hint="色觉障碍或黑白打印时选单色">
                   <Select
@@ -204,10 +195,14 @@ export const SettingsView: React.FC = () => {
                   />
                 </Row>
                 <Row label="新手引导" hint="首次启动为完整引导，之后可随时重看">
-                  <Button variant="secondary" size="sm" onClick={() => setOnboardingOpen(true)}>
+                  <SituationSpecularButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setOnboardingOpen(true)}
+                  >
                     <Compass className="size-3" strokeWidth={1.6} />
                     重新打开
-                  </Button>
+                  </SituationSpecularButton>
                 </Row>
               </Surface>
             </>
@@ -255,7 +250,7 @@ export const SettingsView: React.FC = () => {
                           '密钥里出现了不该有的字符，或长度不足 8 位',
                       })}
                     />
-                    <Button
+                    <SituationSpecularButton
                       type="submit"
                       variant="primary"
                       size="md"
@@ -263,7 +258,7 @@ export const SettingsView: React.FC = () => {
                       loading={isSubmitting}
                     >
                       验证并保存
-                    </Button>
+                    </SituationSpecularButton>
                   </div>
                   {errors.apiKey ? (
                     <p id="api-key-error" role="alert" className="text-dense text-[var(--danger-ink)]">
@@ -291,9 +286,9 @@ export const SettingsView: React.FC = () => {
                 title="数据与采集"
                 description="巡检节奏、差异阈值与告警通道。资料库的探测与入库策略由 Data Steward 执行。"
                 action={
-                  <Button variant="secondary" size="sm" onClick={() => setSpace('library')}>
+                  <SituationSpecularButton variant="secondary" size="sm" onClick={() => setSpace('library')}>
                     打开资料库
-                  </Button>
+                  </SituationSpecularButton>
                 }
               />
               <MonitorSettings />
@@ -306,10 +301,10 @@ export const SettingsView: React.FC = () => {
                 title="演练场"
                 description="历史危机是教学关卡，只在这里出现。练完即可清理演练数据，不会进入正式研判。"
                 action={
-                  <Button variant="secondary" size="sm" onClick={startChapter}>
+                  <SituationSpecularButton variant="secondary" size="sm" onClick={startChapter}>
                     <Sparkles className="size-3" strokeWidth={1.8} />
                     从第一章开始
-                  </Button>
+                  </SituationSpecularButton>
                 }
               />
               <div className="space-y-2">
@@ -334,10 +329,15 @@ export const SettingsView: React.FC = () => {
                           {c.subtitle || c.narrative}
                         </p>
                       </div>
-                      <Button variant="secondary" size="sm" className="shrink-0" onClick={startChapter}>
+                      <SituationSpecularButton
+                        variant="secondary"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={startChapter}
+                      >
                         开始
                         <ChevronRight className="size-3" strokeWidth={1.8} />
-                      </Button>
+                      </SituationSpecularButton>
                     </Surface>
                   ))
                 )}
@@ -354,10 +354,10 @@ export const SettingsView: React.FC = () => {
                 title="高级"
                 description="本地引擎与数据目录。需要逐项排查时，打开诊断页。"
                 action={
-                  <Button variant="primary" size="sm" onClick={() => setSpace('doctor')}>
+                  <SituationSpecularButton variant="primary" size="sm" onClick={() => setSpace('doctor')}>
                     <Stethoscope className="size-3" strokeWidth={1.8} />
                     打开诊断
-                  </Button>
+                  </SituationSpecularButton>
                 }
               />
               <Surface>

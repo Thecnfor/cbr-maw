@@ -1,9 +1,10 @@
-import { Button, cn, Tooltip } from '@cbr-maw/design-system';
+import { cn, Tooltip } from '@cbr-maw/design-system';
 import { gsap } from 'gsap';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRunStore } from '../store/run';
+import { SituationSpecularButton } from './SituationSpecularButton';
 
 /**
  * 标题栏里的研判 Agent 状态。
@@ -402,7 +403,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                 <div className="agent-item flex items-center gap-1.5 border-t border-[var(--border-subtle)] p-2">
                   {state === 'idle' ? (
                     <>
-                      <Button
+                      <SituationSpecularButton
                         data-agent-action
                         variant="primary"
                         size="sm"
@@ -410,14 +411,19 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                         onClick={runAction(onNewRun)}
                       >
                         新开研判
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-7 flex-1" onClick={runAction(onOpenAi)}>
+                      </SituationSpecularButton>
+                      <SituationSpecularButton
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 flex-1"
+                        onClick={runAction(onOpenAi)}
+                      >
                         打开 AI 工作台
-                      </Button>
+                      </SituationSpecularButton>
                     </>
                   ) : (
                     <>
-                      <Button
+                      <SituationSpecularButton
                         data-agent-action
                         variant="primary"
                         size="sm"
@@ -425,8 +431,8 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                         onClick={runAction(onOpenRun)}
                       >
                         进入研判
-                      </Button>
-                      <Button
+                      </SituationSpecularButton>
+                      <SituationSpecularButton
                         variant="ghost"
                         size="sm"
                         className="h-7 flex-1"
@@ -434,7 +440,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                         onClick={runAction(onNewRun)}
                       >
                         新开一轮
-                      </Button>
+                      </SituationSpecularButton>
                     </>
                   )}
                 </div>

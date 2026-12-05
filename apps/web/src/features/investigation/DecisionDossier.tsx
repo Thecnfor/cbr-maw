@@ -2,6 +2,7 @@ import type { DecisionCard, EvidenceItem } from '@cbr-maw/contracts';
 import { AlertTriangle, CheckCircle2, ChevronRight, Download, FlaskConical, XCircle } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { SituationSpecularButton } from '../../components/SituationSpecularButton';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -145,9 +146,9 @@ const EvidenceChip: React.FC<{
             <dd className="font-mono text-[var(--ds-color-text-secondary)]">{item.as_of.slice(0, 10)}</dd>
           </div>
         </dl>
-        <Button size="sm" className="mt-2.5 h-7 w-full" onClick={() => onInspect(item)}>
+        <SituationSpecularButton size="sm" className="mt-2.5 h-7 w-full" onClick={() => onInspect(item)}>
           查看完整来源与凭据
-        </Button>
+        </SituationSpecularButton>
       </PopoverContent>
     </Popover>
   );
@@ -222,10 +223,10 @@ export const DecisionHero: React.FC<{
               案卷
             </a>
           </Button>
-          <Button variant="ghost" size="xs" className="h-7 px-2.5" onClick={onOpenResearch}>
+          <SituationSpecularButton variant="ghost" size="sm" className="h-7 px-2.5" onClick={onOpenResearch}>
             <FlaskConical className="size-3.5" />
             去实验对比
-          </Button>
+          </SituationSpecularButton>
         </div>
       </div>
 
@@ -622,19 +623,19 @@ export const DecisionDossier: React.FC<{
             {failedChecks.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {failedChecks.some((c) => c.key === 'citation' || c.key === 'numeric' || c.key === 'pit') ? (
-                  <Button variant="secondary" size="sm" onClick={onRerun}>
+                  <SituationSpecularButton variant="secondary" size="sm" onClick={onRerun}>
                     重新运行核验
-                  </Button>
+                  </SituationSpecularButton>
                 ) : null}
                 {failedChecks.some((c) => c.key === 'permission') ? (
-                  <Button variant="secondary" size="sm" onClick={onGoSettings}>
+                  <SituationSpecularButton variant="secondary" size="sm" onClick={onGoSettings}>
                     检查访问权限
-                  </Button>
+                  </SituationSpecularButton>
                 ) : null}
                 {card.coverage && card.coverage.tier !== 'official' ? (
-                  <Button variant="secondary" size="sm" onClick={onGoLibrary}>
+                  <SituationSpecularButton variant="secondary" size="sm" onClick={onGoLibrary}>
                     补充缺失数据
-                  </Button>
+                  </SituationSpecularButton>
                 ) : null}
               </div>
             ) : null}
@@ -709,12 +710,12 @@ export const DecisionDossier: React.FC<{
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    ['approved', '确认通过', 'default'],
+                    ['approved', '确认通过', 'primary'],
                     ['overridden', '人工调整', 'secondary'],
                     ['rejected', '驳回', 'destructive'],
                   ] as const
                 ).map(([status, label, variant]) => (
-                  <Button
+                  <SituationSpecularButton
                     key={status}
                     variant={variant}
                     className="h-9 w-full"
@@ -722,7 +723,7 @@ export const DecisionDossier: React.FC<{
                     onClick={() => onHitl(status)}
                   >
                     {label}
-                  </Button>
+                  </SituationSpecularButton>
                 ))}
               </div>
               {hitlMsg ? (
@@ -773,7 +774,7 @@ export const DecisionDossier: React.FC<{
               placeholder="写下你的判断、疑问或后续跟进要点…"
               className="h-9 flex-1"
             />
-            <Button
+            <SituationSpecularButton
               variant="secondary"
               className="h-9 w-[80px] shrink-0"
               disabled={annBusy || !annText.trim()}
@@ -784,7 +785,7 @@ export const DecisionDossier: React.FC<{
               }}
             >
               添加
-            </Button>
+            </SituationSpecularButton>
           </div>
 
           {annotations.length > 0 ? (
