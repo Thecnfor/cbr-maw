@@ -2,7 +2,7 @@
 // 遵守 Retry-After，并把响应归一化为观测行 / 文档行。
 //
 // 所有抓取都返回来源证据（HTTP 状态 / 响应哈希 / 请求 URL / 抓取时间），
-// 无证据的数值不进入下游。
+// 无证据的数值不进入下游（契约 §3、§5）。
 package fetch
 
 import (
@@ -10,10 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -46,17 +49,26 @@ type Response struct {
 	Header     http.Header
 }
 
-// Client 是带节流的 HTTP 取数器。
-//
-// 节流在 Client 级别串行：同一 Client 同一时刻只发一个请求，
-// 且两次请求间隔不短于 MinInterval。
-type Client struct {
-	HTTP        *http.Client
-	UserAgent   string
-	Retries     int
-	MinInterval time.Duration
+// ErrPermissionDenied 表示 SSRF 内网地址或非 http(s) 协议被拦截。
+type ErrPermissionDenied struct {
+	URL    string
+	Reason string
+}
 
-	last time.Time
+func (e *ErrPermissionDenied) Error() string { return fmt.Sprintf("拦截抓取 %s: %s", e.URL, e.Reason) }
+
+// Client 是带每主域名节流的 HTTP 取数器。
+type Client struct {
+	HTTP           *http.Client
+	UserAgent      string
+	Retries        int
+	MinInterval    time.Duration
+	BlockPrivateIP bool
+
+	mu        sync.Mutex
+	last      time.Time
+	hostLast  map[string]time.Time
+	jitterRng *rand.Rand
 }
 
 // New 构造取数器。
@@ -66,7 +78,34 @@ func New(userAgent string, timeout time.Duration, retries int, minInterval time.
 		UserAgent:   userAgent,
 		Retries:     retries,
 		MinInterval: minInterval,
+		hostLast:    map[string]time.Time{},
+		jitterRng:   rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
+}
+
+// ValidateExternalURL 校验目标 URL 仅允许 http/https，且禁止内网/环回地址（SSRF 防线）。
+func ValidateExternalURL(rawURL string, allowLoopback bool) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return nil, &ErrPermissionDenied{URL: rawURL, Reason: "URL 语法非法"}
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return nil, &ErrPermissionDenied{URL: rawURL, Reason: fmt.Sprintf("仅允许 http/https 协议，收到 %q", u.Scheme)}
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return nil, &ErrPermissionDenied{URL: rawURL, Reason: "URL 缺少主机名"}
+	}
+	if !allowLoopback && (host == "localhost" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal")) {
+		return nil, &ErrPermissionDenied{URL: rawURL, Reason: "禁止访问本机或内网保留域名"}
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if !allowLoopback && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()) {
+			return nil, &ErrPermissionDenied{URL: rawURL, Reason: "禁止访问内网或环回 IP 地址"}
+		}
+	}
+	return u, nil
 }
 
 // Probe 只探测连通性/认证态/频率限制：发 GET 但**只读前 4KB 即关闭**，
@@ -82,13 +121,17 @@ func (c *Client) Get(ctx context.Context, rawURL string, query url.Values, heade
 
 // doGet 是 Get/Probe 的共同实现；maxBytes>0 时只读前 maxBytes 字节。
 func (c *Client) doGet(ctx context.Context, rawURL string, query url.Values, headers map[string]string, maxBytes int64) (*Response, error) {
+	u, err := ValidateExternalURL(rawURL, !c.BlockPrivateIP)
+	if err != nil {
+		return nil, err
+	}
 	full := rawURL
 	if len(query) > 0 {
 		full = rawURL + "?" + query.Encode()
 	}
 	var lastErr error
 	for attempt := 0; attempt <= c.Retries; attempt++ {
-		c.throttle()
+		c.throttleHost(u.Hostname())
 		start := time.Now()
 		resp, err := c.do(ctx, full, headers)
 		if err != nil {
@@ -144,23 +187,40 @@ func (c *Client) do(ctx context.Context, full string, headers map[string]string)
 		return nil, err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
-	req.Header.Set("Accept", "*/*")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
 	return c.HTTP.Do(req)
 }
 
-func (c *Client) throttle() {
+func (c *Client) throttleHost(host string) {
 	if c.MinInterval <= 0 {
 		return
 	}
-	if !c.last.IsZero() {
-		if wait := c.MinInterval - time.Since(c.last); wait > 0 {
-			time.Sleep(wait)
-		}
+	host = strings.ToLower(host)
+	c.mu.Lock()
+	if c.hostLast == nil {
+		c.hostLast = map[string]time.Time{}
 	}
+	prev := c.hostLast[host]
+	var wait time.Duration
+	if !prev.IsZero() {
+		jitter := time.Duration(0)
+		if c.jitterRng != nil {
+			jitter = time.Duration(c.jitterRng.Intn(250)) * time.Millisecond
+		}
+		wait = (c.MinInterval + jitter) - time.Since(prev)
+	}
+	c.mu.Unlock()
+	if wait > 0 {
+		time.Sleep(wait)
+	}
+	c.mu.Lock()
+	c.hostLast[host] = time.Now()
 	c.last = time.Now()
+	c.mu.Unlock()
 }
 
 func sleepBackoff(ctx context.Context, attempt int) {

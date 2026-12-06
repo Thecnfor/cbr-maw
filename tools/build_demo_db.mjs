@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const KERNEL = path.join(ROOT, 'build/bin/cbr-kernel');
+const EXT = process.platform === 'win32' ? '.exe' : '';
+const KERNEL = path.join(ROOT, `build/bin/cbr-kernel${EXT}`);
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -70,7 +71,7 @@ const requests = [
     id: '1',
     method: 'initialize',
     params: {
-      contract_version: '1.0.0',
+      contract_version: '2.0.0',
       client_version: '1.0.0',
       workspace: outPath,
       data_home: path.dirname(outPath),

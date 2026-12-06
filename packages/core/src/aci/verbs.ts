@@ -47,9 +47,12 @@ export interface InvestigationRunResult {
 
 export interface VerbDeps {
   kernel: SidecarSupervisor;
+  collector?: SidecarSupervisor;
   gate: AciGate;
   /** 会话工作区绝对路径。 */
   workspaceDir: string;
+  /** 数据根目录，用于受控抓取中间包暂存。 */
+  dataHome?: string;
   /** 桌面端安全域 B OSINT 沙箱桥（由 Main oRPC 提供）。 */
   osint?: OsintBridge;
   /** 可选：本地待审收件箱（桌面端注入；服务端无 UI 时可缺省）。 */
@@ -185,16 +188,22 @@ export async function verbFind(
 export async function verbRead(
   deps: VerbDeps,
   ctx: AciContext,
-  input: { uri: string; offset?: number; limit?: number },
+  input: { uri: string; offset?: number; limit?: number; cursor?: string | null },
 ): Promise<VerbResult> {
   return handleVerbRead(deps, ctx, input);
 }
 
-/** `fetch`：外部抓取。浏览器渲染走桌面 OSINT 沙箱。 */
+/** `fetch`：外部抓取。静态抓取走 Go 采集器，动态渲染走桌面 OSINT 沙箱后统一结构化编译。 */
 export async function verbFetch(
   deps: VerbDeps,
   ctx: AciContext,
-  input: { url: string; mode: 'static' | 'browser'; extract?: string; capture_xhr?: boolean },
+  input: {
+    url: string;
+    mode?: 'auto' | 'static' | 'browser';
+    extract?: string;
+    follow_attachments?: boolean;
+    capture_xhr?: boolean;
+  },
 ): Promise<VerbResult> {
   return handleVerbFetch(deps, ctx, input);
 }

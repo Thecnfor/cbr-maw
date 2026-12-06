@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "seed_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "discovery": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ledger",
+            "sitemap",
+            "feed",
+            "css_links",
+            "none"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "allow_prefixes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "max_pages": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_depth": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "retention_tier": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sink": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "rust_uds",
+            "spool_only"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "job_id"
+  ],
+  "additionalProperties": false
+}

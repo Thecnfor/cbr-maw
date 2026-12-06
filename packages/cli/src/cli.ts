@@ -13,7 +13,9 @@ const HELP = `CBR-MAW CLI & MCP 入口
   env                         打印脱敏后的环境变量清单与当前生效开关
   situation                   获取金融市场危机态势快照与 CFSI 指标
   find <query>                检索 KB / 记忆 / 序列目录
-  read <uri>                  读取 ACI URI（series://, ev://, kb://, run://, view://current）
+  read <uri>                  读取 ACI URI（series://, ev://, kb://, web://snap/, run://, view://current）
+  fetch <url>                 受控抓取外部网页并编译结构化文档快照
+  docs                        列出已入库文档摘要
   investigate [runId]         查看/列举研判，或加 --run 发起一次研判
   ui state                    读取桌面当前画面上下文 (view://current)
   ui navigate <space>         联动切换桌面当前空间 (ai/situation/investigation/...)
@@ -98,6 +100,21 @@ export async function runCli(argv: string[]): Promise<void> {
       return;
     }
 
+    if (cmd === 'fetch') {
+      const url = pos[1];
+      if (!url) throw new Error('请提供 URL：cbr fetch <url>');
+      const fetchMode = (parsed.values.mode as 'auto' | 'static' | 'browser' | undefined) ?? 'auto';
+      const res = await client.knowledge.fetchUrl({ url, mode: fetchMode, asOf });
+      printOut(res, asJson);
+      return;
+    }
+
+    if (cmd === 'docs') {
+      const res = await client.knowledge.documents({ asOf, limit: 50 });
+      printOut(res, asJson);
+      return;
+    }
+
     if (cmd === 'read') {
       const uri = pos[1];
       if (!uri) throw new Error('请提供 URI：cbr read <uri>');
@@ -112,6 +129,21 @@ export async function runCli(argv: string[]): Promise<void> {
         session_id: sessionId,
         input: { uri },
       });
+      printOut(res, asJson);
+      return;
+    }
+
+    if (cmd === 'fetch') {
+      const url = pos[1];
+      if (!url) throw new Error('请提供 URL：cbr fetch <url>');
+      const fetchMode = (parsed.values.mode as 'auto' | 'static' | 'browser' | undefined) ?? 'auto';
+      const res = await client.knowledge.fetchUrl({ url, mode: fetchMode, asOf });
+      printOut(res, asJson);
+      return;
+    }
+
+    if (cmd === 'docs') {
+      const res = await client.knowledge.documents({ asOf, limit: 50 });
       printOut(res, asJson);
       return;
     }

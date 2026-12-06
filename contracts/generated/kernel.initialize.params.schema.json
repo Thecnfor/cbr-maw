@@ -23,6 +23,18 @@
       "items": {
         "type": "string"
       }
+    },
+    "enable_uds": {
+      "type": "boolean"
+    },
+    "rust_uds_path": {
+      "type": "string"
+    },
+    "ipc_auth_token": {
+      "type": "string"
+    },
+    "model_dir": {
+      "type": "string"
     }
   },
   "required": [

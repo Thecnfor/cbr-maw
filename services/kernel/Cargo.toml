@@ -22,6 +22,11 @@ tokio = { version = "1", features = ["rt"] }
 futures = "0.3"
 lance-index = { version = "=15.0.0", features = ["tokenizer-jieba"] }
 fastembed = "7.8"
+zstd = "0.13"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+ort = { version = "2.0.0-rc.15", features = ["ndarray"] }
+ndarray = "0.17"
+socket2 = "0.6"
 
 # 门禁（clippy / test）统一走 dev profile：DuckDB 是 bundled C++，编译开销远大于
 # 运行时差异。dev 统一 -O1 是折中：C++ 侧约 3 分钟（vs release -O3 的 8–15 分钟），

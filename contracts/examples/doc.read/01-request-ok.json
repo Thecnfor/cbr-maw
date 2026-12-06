@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": "rd_01",
+  "method": "doc.read",
+  "params": {
+    "uri": "web://snap/snap_20261206_0421a8/tbl/tbl-01",
+    "as_of": "2026-12-06T18:00:00+08:00",
+    "pit_strict": false,
+    "offset": 0,
+    "limit": 25
+  }
+}

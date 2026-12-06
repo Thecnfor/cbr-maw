@@ -129,3 +129,36 @@ func TestMissingLedger(t *testing.T) {
 		t.Fatal("台账缺失应报错")
 	}
 }
+
+func TestDocumentCrawlerCategoriesAndRepoLedger(t *testing.T) {
+	body := `{"sources":[
+		{"id":"gov_cn_pushinfo","kind":"json_feed","category":"policy_doc","domain":"policy","retention_tier":"permanent_corpus","enabled":true,"params":{"url":"https://www.gov.cn/pushinfo/v150203/pushinfo.json"}},
+		{"id":"stcn_yw","kind":"html_list","category":"media_tone","domain":"media","retention_tier":"permanent_corpus","enabled":true,"params":{"url":"https://www.stcn.com/article/list/yw.html"}}
+	]}`
+	dir := t.TempDir()
+	writeJSON(t, dir, body)
+	ledger, err := Load(dir, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range ledger.List(false) {
+		if entry.Modality != "text" {
+			t.Fatalf("文档爬虫源 modality 应为 text，实际 %s (%s)", entry.Modality, entry.ID)
+		}
+		if entry.Category == "" {
+			t.Fatalf("category 不应为空 (%s)", entry.ID)
+		}
+	}
+
+	// 校验仓库根 configs/sources.json 可正常加载通过。
+	repoRoot := filepath.Clean(filepath.Join("..", "..", "..", ".."))
+	if _, err := os.Stat(filepath.Join(repoRoot, "configs", "sources.json")); err == nil {
+		repoLedger, err := Load("", "", repoRoot)
+		if err != nil {
+			t.Fatalf("加载仓库 configs/sources.json 失败: %v", err)
+		}
+		if len(repoLedger.Sources) == 0 {
+			t.Fatal("仓库 configs/sources.json 不应为空")
+		}
+	}
+}

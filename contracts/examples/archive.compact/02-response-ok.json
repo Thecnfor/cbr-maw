@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cmp_1",
+  "result": {
+    "pruned_snaps": 18,
+    "duckdb_checkpointed": true,
+    "lancedb_compacted": true,
+    "cas_verified_blobs": 412,
+    "corrupted_blobs": []
+  }
+}

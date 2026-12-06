@@ -10,7 +10,8 @@ const WS_DIR = path.join(DATA_HOME, 'workspace');
 fs.mkdirSync(WS_DIR, { recursive: true });
 const WS_DB = path.join(WS_DIR, 'cbr.duckdb');
 
-const kernelBin = path.join(ROOT, 'build/bin/cbr-kernel');
+const ext = process.platform === 'win32' ? '.exe' : '';
+const kernelBin = path.join(ROOT, `build/bin/cbr-kernel${ext}`);
 if (!fs.existsSync(kernelBin)) {
   console.error('cbr-kernel binary not found at', kernelBin);
   process.exit(1);
@@ -56,7 +57,7 @@ async function main() {
       path: filteredPath,
       idempotency_key: 'seed_workspace_v1',
     },
-    120000,
+    600000,
   );
   console.log('pit.ingest:', JSON.stringify(ingestRes).slice(0, 220));
 

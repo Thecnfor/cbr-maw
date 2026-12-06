@@ -26,6 +26,7 @@ cargo build --release
 | `--workspace` | 否 | DuckDB 文件路径；目录不存在会自动创建。未给时需由 `initialize` 提供 |
 | `--data-home` | 否 | 可写根（日志、traces、用户配置覆盖） |
 | `--resource-home` | 否 | 只读资源根；用于读取 `data/samples/series_catalog.json` |
+| `--model-dir` | 否 | 本地离线 ONNX 模型根目录（含 BGE 向量模型与 `ocr/` 模型） |
 | `--log-level` | 否 | `error` / `warn` / `info` / `debug`（默认 `info`） |
 
 也支持 `--flag=value` 写法。所有参数均可由 `initialize` 的 `params` 覆盖。
@@ -50,18 +51,24 @@ printf '%s\n' \
 
 ## 2. 方法一览
 
-17 个方法（`initialize.result.capabilities` 会原样列出）。
+30 项能力（`initialize.result.capabilities` 会原样列出）。
 
 | 方法 | 参数 | 返回 |
 |---|---|---|
-| `initialize` | `contract_version` `client_version` `workspace` `data_home` `resource_home` `capabilities?` | `sidecar` `version` `contract_version` `schema_version` `capabilities` |
+| `initialize` | `contract_version` `client_version` `workspace` `data_home` `resource_home` `enable_uds?` `rust_uds_path?` `ipc_auth_token?` `model_dir?` | `sidecar` `version` `contract_version` `schema_version` `capabilities` `uds_enabled` `rust_uds_path` |
 | `shutdown` | `{}` | `{stopped}` |
 | `ping` | `{}` | `{pong, server_time}` |
-| `db.query` | `view` `filters?` `as_of` `limit?` | `{columns, rows, as_of, truncated}` |
+| `db.query` | `view` `filters?` `as_of` `limit?` `order?` | `{columns, rows, as_of, truncated}` |
 | `db.write` | `table` `rows` `idempotency_key` | `{written, idempotency_key}` |
 | `pit.ingest` | `source` `path` `declared?` `idempotency_key` | `{series[], derived_recomputed[], coverage_gate}` |
+| `crawl.watermarks` | `source_id?` `canonical_urls?` | `{watermarks[]}` |
+| `doc.ingest` | `spool_path` `bundle_sha256` `blobs_dir?` `retention_tier?` `cleanup_spool?` `idempotency_key` | `{batch_id, accepted_docs[], mediatone_dates_updated[]}` |
+| `doc.read` | `uri` `as_of` `pit_strict?` `offset?` `limit?` `cursor?` | `{doc_meta, slice_kind, payload, next_cursor, provenance}` |
+| `mediatone.compute` | `as_of` `domain?` `start?` `end?` `aggregation?` | `{lexicon_version, min_clusters, series[]}` |
+| `archive.compact` | `prune_ephemeral_before?` `compact_vectors?` `checkpoint_duckdb?` `verify_cas?` `idempotency_key` | `{pruned_snaps, duckdb_checkpointed, lancedb_compacted, cas_verified_blobs}` |
 | `kb.index` | `corpus_dir` `force?` | `{documents, chunks, index_version}` |
-| `kb.search` | `query` `top_k?` `filters?` | `{hits[]}` |
+| `kb.search` | `query` `as_of` `top_k?` `filters?` | `{hits[]}` |
+| `series.suggest` | `q` `limit?` | `{suggestions[]}` |
 | `workspace.info` | `{}` | `{path, size_bytes, schema_version, series_count, obs_count, last_ingest_at}` |
 | `workspace.migrate` | `target_version` | `{from, to}` |
 | `features.build` | `series_ids[]` `as_of` | `{built, feature_ids[], missing_series[]}` |

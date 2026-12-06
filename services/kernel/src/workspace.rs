@@ -3,13 +3,15 @@
 use crate::error::{KernelError, Result};
 use duckdb::Connection;
 use serde_json::{json, Value};
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// 当前 schema 版本（与 `initialize.result.schema_version` 一致）。
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 /// 已知历史版本（供 `workspace.migrate` 报错时列出）。
-pub const AVAILABLE_VERSIONS: [i64; 4] = [1, 2, 3, 4];
+pub const AVAILABLE_VERSIONS: [i64; 5] = [1, 2, 3, 4, 5];
 
 const SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS meta(key VARCHAR PRIMARY KEY, value VARCHAR);
@@ -26,12 +28,102 @@ CREATE TABLE IF NOT EXISTS series_obs(
 
 CREATE TABLE IF NOT EXISTS documents(
   doc_id VARCHAR PRIMARY KEY,
-  publish_time TIMESTAMP NOT NULL,
+  snap_id VARCHAR UNIQUE,
+  source_id VARCHAR,
+  category VARCHAR,
+  domain VARCHAR,
+  canonical_url VARCHAR,
+  final_url VARCHAR,
+  publish_time TIMESTAMP,
+  available_at TIMESTAMP,
+  updated_time TIMESTAMP,
+  fetched_at TIMESTAMP,
+  pit_grade VARCHAR,
+  release_rule VARCHAR,
+  modality_origin VARCHAR,
+  ocr_confidence DOUBLE,
+  content_hash VARCHAR,
+  simhash64 UBIGINT,
+  simhash_cluster_id VARCHAR,
+  prev_doc_id VARCHAR,
+  version_no INTEGER DEFAULT 1,
+  cas_sha256 VARCHAR,
+  retention_tier VARCHAR DEFAULT 'ephemeral_snap',
+  untrusted BOOLEAN DEFAULT TRUE,
+  table_count INTEGER DEFAULT 0,
+  char_count INTEGER DEFAULT 0,
+  markdown_body VARCHAR,
+  summary_lead VARCHAR,
   source VARCHAR,
   title VARCHAR,
   body VARCHAR,
   url VARCHAR,
   hash VARCHAR
+);
+
+CREATE TABLE IF NOT EXISTS document_sources(
+  doc_id VARCHAR NOT NULL,
+  source_id VARCHAR NOT NULL,
+  url VARCHAR NOT NULL,
+  fetched_at TIMESTAMP NOT NULL,
+  raw_sha256 VARCHAR NOT NULL,
+  PRIMARY KEY(doc_id, url)
+);
+
+CREATE TABLE IF NOT EXISTS doc_sections(
+  doc_id VARCHAR NOT NULL,
+  section_id VARCHAR NOT NULL,
+  level INTEGER NOT NULL,
+  heading VARCHAR NOT NULL,
+  start_line INTEGER NOT NULL,
+  end_line INTEGER NOT NULL,
+  char_count INTEGER NOT NULL,
+  table_ids_json VARCHAR,
+  PRIMARY KEY(doc_id, section_id)
+);
+
+CREATE TABLE IF NOT EXISTS doc_tables(
+  doc_id VARCHAR NOT NULL,
+  table_id VARCHAR NOT NULL,
+  section_id VARCHAR,
+  caption VARCHAR,
+  unit_hint VARCHAR,
+  modality_origin VARCHAR NOT NULL,
+  ocr_confidence DOUBLE,
+  headers_json VARCHAR NOT NULL,
+  col_types_json VARCHAR NOT NULL,
+  row_count INTEGER NOT NULL,
+  col_count INTEGER NOT NULL,
+  rows_json VARCHAR NOT NULL,
+  footnotes_json VARCHAR,
+  PRIMARY KEY(doc_id, table_id)
+);
+
+CREATE TABLE IF NOT EXISTS mediatone_daily(
+  obs_date DATE NOT NULL,
+  domain VARCHAR NOT NULL,
+  release_time TIMESTAMP NOT NULL,
+  media_tone DOUBLE,
+  positive_ratio DOUBLE,
+  negative_ratio DOUBLE,
+  dispersion DOUBLE,
+  raw_doc_count INTEGER NOT NULL,
+  cluster_count INTEGER NOT NULL,
+  degraded BOOLEAN NOT NULL,
+  lexicon_version VARCHAR NOT NULL,
+  doc_ids_json VARCHAR NOT NULL,
+  PRIMARY KEY(obs_date, domain)
+);
+
+CREATE TABLE IF NOT EXISTS crawl_state(
+  canonical_url VARCHAR PRIMARY KEY,
+  source_id VARCHAR,
+  etag VARCHAR,
+  last_modified VARCHAR,
+  last_content_hash VARCHAR,
+  last_doc_id VARCHAR,
+  last_fetched_at TIMESTAMP NOT NULL,
+  last_status VARCHAR NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS series_meta(
@@ -120,15 +212,47 @@ CREATE TABLE IF NOT EXISTS kb_chunks(
   section VARCHAR,
   text VARCHAR,
   index_text VARCHAR,
-  chunk_index INTEGER
+  chunk_index INTEGER,
+  available_at TIMESTAMP,
+  pit_grade VARCHAR,
+  domain VARCHAR,
+  modality_origin VARCHAR,
+  ocr_confidence DOUBLE,
+  chunk_kind VARCHAR,
+  linked_series VARCHAR
 );
 
 CREATE TABLE IF NOT EXISTS kb_meta(key VARCHAR PRIMARY KEY, value VARCHAR);
 "#;
 
+/// 只读池连接借用守卫；Drop 时归还连接到池。
+pub struct ReadConnGuard {
+    conn: Option<Connection>,
+    pool: Arc<Mutex<Vec<Connection>>>,
+}
+
+impl Deref for ReadConnGuard {
+    type Target = Connection;
+    fn deref(&self) -> &Self::Target {
+        self.conn.as_ref().expect("ReadConnGuard 内部连接有效")
+    }
+}
+
+impl Drop for ReadConnGuard {
+    fn drop(&mut self) {
+        if let Some(conn) = self.conn.take() {
+            if let Ok(mut guard) = self.pool.lock() {
+                guard.push(conn);
+            }
+        }
+    }
+}
+
 pub struct Workspace {
     pub conn: Connection,
     pub path: PathBuf,
+    writer_conn: Arc<Mutex<Connection>>,
+    ro_pool: Arc<Mutex<Vec<Connection>>>,
 }
 
 /// 与工作区一一对应的记忆目录（`<workspace>.memory`）。
@@ -150,19 +274,66 @@ impl Workspace {
         let conn = Connection::open(path).map_err(|e| {
             KernelError::internal(format!("无法打开工作区 {}: {e}", path.display()))
         })?;
+        let writer_conn = conn
+            .try_clone()
+            .map_err(|e| KernelError::internal(format!("创建单写者连接失败: {e}")))?;
+        let pool_size = std::thread::available_parallelism()
+            .map(|n| n.get().clamp(1, 4))
+            .unwrap_or(2);
+        let mut ro_conns = Vec::with_capacity(pool_size);
+        for _ in 0..pool_size {
+            if let Ok(c) = conn.try_clone() {
+                ro_conns.push(c);
+            }
+        }
         let ws = Self {
             conn,
             path: path.to_path_buf(),
+            writer_conn: Arc::new(Mutex::new(writer_conn)),
+            ro_pool: Arc::new(Mutex::new(ro_conns)),
         };
         ws.initialize_schema()?;
         Ok(ws)
     }
 
-    /// 创建只读查询用共享连接句柄（底层共享同一 DuckDB 实例，避免只读查询与主写句柄争用）。
-    pub fn read_conn(&self) -> Result<Connection> {
-        self.conn
+    /// 借用只读连接池中的独立连接（无锁并发查询 `db.query` / `doc.read` / `kb.search`）。
+    pub fn read_conn(&self) -> Result<ReadConnGuard> {
+        let mut pool = self
+            .ro_pool
+            .lock()
+            .map_err(|_| KernelError::internal("只读连接池锁异常"))?;
+        if let Some(conn) = pool.pop() {
+            return Ok(ReadConnGuard {
+                conn: Some(conn),
+                pool: Arc::clone(&self.ro_pool),
+            });
+        }
+        drop(pool);
+        let fallback = self
+            .conn
             .try_clone()
-            .map_err(|e| KernelError::internal(format!("克隆只读连接失败: {e}")))
+            .map_err(|e| KernelError::internal(format!("扩展只读连接失败: {e}")))?;
+        Ok(ReadConnGuard {
+            conn: Some(fallback),
+            pool: Arc::clone(&self.ro_pool),
+        })
+    }
+
+    /// 获取可跨线程共享的只读连接池与单写者句柄（供 UDS 线程安全调度）。
+    pub fn shared_handles(&self) -> (Arc<Mutex<Connection>>, Arc<Mutex<Vec<Connection>>>) {
+        (Arc::clone(&self.writer_conn), Arc::clone(&self.ro_pool))
+    }
+
+    /// 序列化执行写操作（1 Single Writer）。
+    pub fn with_writer<F, T>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&Connection) -> Result<T>,
+    {
+        let guard: MutexGuard<'_, Connection> = self
+            .writer_conn
+            .lock()
+            .map_err(|_| KernelError::internal("单写者连接锁异常"))?;
+        f(&guard)
     }
 
     fn initialize_schema(&self) -> Result<()> {
@@ -214,6 +385,51 @@ impl Workspace {
         let _ = self.conn.execute_batch(
             "ALTER TABLE signals ADD COLUMN IF NOT EXISTS horizons VARCHAR",
         );
+        // v5：documents / kb_chunks 增量补齐多模态 PIT、OCR 溯源与版本链字段。
+        let _ = self.conn.execute_batch(
+            "ALTER TABLE documents ALTER COLUMN publish_time DROP NOT NULL;",
+        );
+        for ddl in [
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS snap_id VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_id VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS category VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS domain VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS canonical_url VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS final_url VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS available_at TIMESTAMP",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS updated_time TIMESTAMP",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS fetched_at TIMESTAMP",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS pit_grade VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS release_rule VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS modality_origin VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS ocr_confidence DOUBLE",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS content_hash VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS simhash64 UBIGINT",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS simhash_cluster_id VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS prev_doc_id VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS version_no INTEGER DEFAULT 1",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS cas_sha256 VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS retention_tier VARCHAR DEFAULT 'ephemeral_snap'",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS untrusted BOOLEAN DEFAULT TRUE",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS table_count INTEGER DEFAULT 0",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS char_count INTEGER DEFAULT 0",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS markdown_body VARCHAR",
+            "ALTER TABLE documents ADD COLUMN IF NOT EXISTS summary_lead VARCHAR",
+            "UPDATE documents SET available_at = publish_time WHERE available_at IS NULL AND publish_time IS NOT NULL",
+            "UPDATE documents SET source_id = source WHERE source_id IS NULL AND source IS NOT NULL",
+            "UPDATE documents SET markdown_body = body WHERE markdown_body IS NULL AND body IS NOT NULL",
+            "UPDATE documents SET canonical_url = url WHERE canonical_url IS NULL AND url IS NOT NULL",
+            "UPDATE documents SET content_hash = hash WHERE content_hash IS NULL AND hash IS NOT NULL",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS available_at TIMESTAMP",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS pit_grade VARCHAR",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS domain VARCHAR",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS modality_origin VARCHAR",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS ocr_confidence DOUBLE",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS chunk_kind VARCHAR",
+            "ALTER TABLE kb_chunks ADD COLUMN IF NOT EXISTS linked_series VARCHAR",
+        ] {
+            let _ = self.conn.execute_batch(ddl);
+        }
         self.set_meta("schema_version", &target.to_string())?;
         Ok(())
     }

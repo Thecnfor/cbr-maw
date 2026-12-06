@@ -66,4 +66,10 @@ export const monitorRouter = base.router({
     const res = await context.runtime.steward.runOnce('manual');
     return { ok: true, ...res };
   }),
+  crawlerSweep: base
+    .input(z.object({ sourceIds: z.array(z.string()).optional() }).optional())
+    .handler(async ({ input, context }) => {
+      const res = await context.runtime.monitor.runCrawlerSweep(input?.sourceIds);
+      return { ok: true, ...res };
+    }),
 });

@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cb_1",
+  "result": {
+    "job_id": "job_sweep_20261206_1800",
+    "status": "ok",
+    "fetched": 38,
+    "not_modified": 112,
+    "ingested_docs": 36,
+    "dedup_skipped": 2,
+    "need_render_urls": [],
+    "rejected": [],
+    "mediatone_dates_updated": [
+      "2026-12-06"
+    ]
+  }
+}

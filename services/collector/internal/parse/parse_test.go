@@ -144,4 +144,28 @@ func TestParseRSS(t *testing.T) {
 	if docs[0].URL == nil || *docs[0].URL != "https://example.com/1" {
 		t.Fatal("URL 丢失")
 	}
+	if docs[0].PublishTime == nil || docs[0].PitGrade != "strict" {
+		t.Fatalf("RSS 发布时间解析错误: %+v", docs[0])
+	}
+}
+
+// TestParseRSSMissingTimeNoFabrication PIT 铁律：缺失或非法 pubDate 不得伪造 time.Now()。
+func TestParseRSSMissingTimeNoFabrication(t *testing.T) {
+	body := []byte(`<?xml version="1.0"?><rss version="2.0"><channel>
+<title>Test</title>
+<item><title>No Date</title><link>https://example.com/nodate</link><description>Body</description><pubDate>yesterday</pubDate></item>
+</channel></rss>`)
+	docs, err := ParseRSS(body, "test_src", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(docs) != 1 {
+		t.Fatalf("docs = %d", len(docs))
+	}
+	if docs[0].PublishTime != nil {
+		t.Fatalf("无效发布时间必须为 nil，实际 %v", *docs[0].PublishTime)
+	}
+	if docs[0].PitGrade != "unverified_publish_time" {
+		t.Fatalf("缺失发布时间应标 unverified_publish_time，实际 %s", docs[0].PitGrade)
+	}
 }

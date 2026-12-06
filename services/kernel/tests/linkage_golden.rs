@@ -1,7 +1,7 @@
 //! `capital_linkage` 黄金向量回归：三组配对逐点一致（容差 1e-8）+ 三条防退化断言。
 //!
 //! 权威口径：`contracts/golden-vectors/capital_linkage_reference.json`
-//! （由 Python 参考实现 `data/seed/gen_tool_golden.py` 在真实 PIT 库上生成）。
+//! （由旧版 Python `data/seed/gen_tool_golden.py` 在真实 PIT 库上生成）。
 //!
 //! 数据源：`data/seed/pit_real_obs.jsonl`（真实 PIT 库导出，27 序列 / 60313 条观测）。
 //! 本测试用内存数据源（不建 DuckDB 库）：口径只依赖「日频并集日历 + 两序列取值」，
@@ -432,10 +432,12 @@ fn capital_linkage_ignores_data_after_as_of() {
 /// 防退化 ③：窗口内有效配对不足 → `insufficient_data`，且不返回 0。
 #[test]
 fn capital_linkage_insufficient_data_is_not_zero() {
-    if !seed_path().exists() {
+    let seed = seed_path();
+    if !seed.exists() {
+        eprintln!("跳过：缺少 seed");
         return;
     }
-    let mut source = SeedSource::load(&seed_path());
+    let mut source = SeedSource::load(&seed);
     let as_of = "2024-06-28";
     let (series_a, series_b) = (PAIRS[0].1, PAIRS[0].2);
     // 只保留每 3 个观测中的 1 个 → 窗口有效配对 < 50%。

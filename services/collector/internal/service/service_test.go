@@ -86,6 +86,12 @@ func (s *Service) handlers(method string) rpc.Handler {
 		return s.handleInboxIngest
 	case "events.poll":
 		return s.handleEventsPoll
+	case "crawl.fetch":
+		return s.handleCrawlFetch
+	case "crawl.transform":
+		return s.handleCrawlTransform
+	case "crawl.batch":
+		return s.handleCrawlBatch
 	}
 	panic("unknown method " + method)
 }
@@ -473,7 +479,7 @@ func TestHealthStale(t *testing.T) {
 	}
 }
 
-// TestLedgerFallsBackToLegacyYAML 配置缺失时回退YAML。
+// TestLedgerFallsBackToLegacyYAML 配置缺失时回退旧 YAML。
 func TestLedgerFallsBackToLegacyYAML(t *testing.T) {
 	repo := t.TempDir()
 	legacyDir := filepath.Join(repo, "docs", "legacy-configs")
@@ -499,6 +505,76 @@ func TestLedgerFallsBackToLegacyYAML(t *testing.T) {
 	res, _ := h.call("sources.list", map[string]any{})
 	if len(res.(map[string]any)["sources"].([]any)) != 1 {
 		t.Fatal("YAML 台账未加载")
+	}
+}
+
+func TestCrawlFetchAndTransformRPC(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/doc":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<html><head><title>央行公开市场公告</title><meta name="PubDate" content="2026-12-06 09:00:00"></head><body><p>今日开展逆回购操作。</p></body></html>`))
+		case "/spa":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<div id="root"></div><script src="bundle.js"></script>`))
+		case "/captcha":
+			w.Header().Set("Cf-Mitigated", "challenge")
+			w.WriteHeader(403)
+			_, _ = w.Write([]byte(`<div class="cf-turnstile"></div>`))
+		}
+	}))
+	defer srv.Close()
+
+	h := newHarness(t)
+	h.svc.allowLoopback = true
+	h.init()
+
+	// 1. 静态抓取写 Spool
+	res, rpcErr := h.call("crawl.fetch", map[string]any{
+		"url":             srv.URL + "/doc",
+		"category":        "policy_doc",
+		"domain":          "policy",
+		"sink":            "spool_only",
+		"idempotency_key": "rpc_cf_1",
+	})
+	if rpcErr != nil {
+		t.Fatalf("crawl.fetch 失败: %+v", rpcErr)
+	}
+	m := res.(map[string]any)
+	if m["status"] != "ok" || m["pit_grade"] != "strict" || m["spool_path"] == "" {
+		t.Fatalf("crawl.fetch 返回异常: %+v", m)
+	}
+
+	// 2. SPA 空壳返回 need_render（不抛 RPC 异常）
+	spaRes, rpcErr := h.call("crawl.fetch", map[string]any{"url": srv.URL + "/spa"})
+	if rpcErr != nil {
+		t.Fatalf("SPA 不应抛 RPC 错误: %+v", rpcErr)
+	}
+	if spaRes.(map[string]any)["status"] != "need_render" {
+		t.Fatalf("SPA 状态错误: %+v", spaRes)
+	}
+
+	// 3. 反爬挑战中止返回 E_SOURCE_UNAVAILABLE
+	_, capErr := h.call("crawl.fetch", map[string]any{"url": srv.URL + "/captcha"})
+	if capErr == nil || capErr.Kind() != "E_SOURCE_UNAVAILABLE" {
+		t.Fatalf("反爬挑战必须报 E_SOURCE_UNAVAILABLE，实际 %+v", capErr)
+	}
+
+	// 4. crawl.transform 处理本地浏览器捕获 HTML
+	rawFile := filepath.Join(h.dataDir, "outer.html")
+	_ = os.WriteFile(rawFile, []byte(`<html><head><title>渲染页</title></head><body><p>动态渲染的正文内容超过十个字。</p></body></html>`), 0o644)
+	xRes, xErr := h.call("crawl.transform", map[string]any{
+		"input_kind": "browser_capture",
+		"url":        "https://example.com/spa",
+		"raw_path":   rawFile,
+		"fetched_at": "2026-12-06T10:00:00Z",
+		"sink":       "spool_only",
+	})
+	if xErr != nil {
+		t.Fatalf("crawl.transform 失败: %+v", xErr)
+	}
+	if xRes.(map[string]any)["status"] != "ok" {
+		t.Fatalf("crawl.transform 返回异常: %+v", xRes)
 	}
 }
 

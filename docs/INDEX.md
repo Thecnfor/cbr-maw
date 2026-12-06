@@ -12,6 +12,7 @@
 | 理解进程划分与 R0–R5 | [产品与业务架构](architecture/final-design.md) |
 | 理解会话、ACI、双轨编排、Copilot 与桌面拓扑 | [Agent 编排设计](architecture/harness-redesign.md) |
 | 理解研判 Harness、X-AlertAgent 四模块与 HITL | [研判 Harness 架构](architecture/investigation-harness.md) |
+| 理解网页采集、多模态编译、离线 OCR 与冷热归档 | [网页采集与多模态归档架构](architecture/crawler-architecture.md) |
 | 改态势 / 研判 / 研究三个核心空间 | [三大核心空间产品设计](architecture/core-spaces-product-design.md) |
 | 打 tag、发版本、看产物命名 | [发布指南](guides/release.md) |
 | 编译失败、端口占用、窗口打不开 | [排障](guides/troubleshooting.md) |
@@ -29,6 +30,7 @@ docs/
 │   ├── final-design.md
 │   ├── harness-redesign.md
 │   ├── investigation-harness.md
+│   ├── crawler-architecture.md   # 采集、多模态编译、离线 OCR 与 CAS 归档
 │   ├── core-spaces-product-design.md
 │   ├── copy-style.md             # 界面文案与术语规范
 │   └── frontend-design-system.md

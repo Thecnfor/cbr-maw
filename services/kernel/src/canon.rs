@@ -1,6 +1,6 @@
-//! 规范化 JSON 与哈希（与 Python 参考实现逐字节一致）。
+//! 规范化 JSON 与哈希（与旧版 Python 逐字节一致）。
 //!
-//! 规范化输入：`sha256(json.dumps(obj, sort_keys=True, separators=(",",":"), ensure_ascii=False))`，
+//! 旧实现：`sha256(json.dumps(obj, sort_keys=True, separators=(",",":"), ensure_ascii=False))`，
 //! 浮点先过 `to_native`（NaN/Inf → null、date/datetime → isoformat）。
 //!
 //! 与 `serde_json` 的差异只在浮点字面量：Python 用 `repr(float)`，
@@ -12,7 +12,7 @@
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 
-/// 规范化为可 JSON 序列化的原生结构（对应参考实现 `to_native`）。
+/// 规范化为可 JSON 序列化的原生结构（对应旧版 `to_native`）。
 ///
 /// 递归处理：NaN/Inf → null；对象键排序；数组保序。
 pub fn to_native(value: &serde_json::Value) -> serde_json::Value {
@@ -166,8 +166,13 @@ pub fn python_repr_f64(value: f64) -> String {
 
 /// sha256 十六进制小写摘要。
 pub fn sha256_text(text: &str) -> String {
+    sha256_bytes(text.as_bytes())
+}
+
+/// 任意字节的 sha256 十六进制小写摘要（Spool / CAS 校验用）。
+pub fn sha256_bytes(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(text.as_bytes());
+    hasher.update(bytes);
     hex_lower(&hasher.finalize())
 }
 

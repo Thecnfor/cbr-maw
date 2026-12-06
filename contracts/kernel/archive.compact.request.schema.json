@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/kernel/archive.compact.request.schema.json",
+  "title": "archive.compact 请求信封",
+  "description": "JSON-RPC 2.0 请求信封；method 固定为 archive.compact。",
+  "type": "object",
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "const": "archive.compact"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "prune_ephemeral_before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compact_vectors": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "checkpoint_duckdb": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "verify_cas": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

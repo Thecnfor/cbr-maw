@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "category": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "policy_doc",
+            "media_tone",
+            "osint_general"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "domain": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "etag": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "last_modified": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "follow_attachments": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "retention_tier": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sink": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "rust_uds",
+            "spool_only"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "additionalProperties": false
+}

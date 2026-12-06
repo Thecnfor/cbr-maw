@@ -1,6 +1,6 @@
 //! 本地向量化（`fastembed` + BGE-small-zh-v1.5，512 维）。
 //!
-//! 放在 kernel 的原因：
+//! 为什么放在 kernel 而不是 Dart（docs/24 §D4）：
 //! - 端点实测没有 `/v1/embeddings`，云端向量不可用；
 //! - 离线、确定性、可复现是论文的硬要求；
 //! - kernel 是记忆的唯一写入者，向量与记录同源落盘。
@@ -48,10 +48,12 @@ impl LocalEmbedder {
         }
         // fastembed 通过环境变量读取缓存目录（无 API 参数可用）。
         std::env::set_var("FASTEMBED_CACHE_DIR", cache_dir);
+        let env = crate::ocr::shared_ort_environment()?;
         let model = TextEmbedding::try_new(
             TextInitOptions::new(EmbeddingModel::BGESmallZHV15)
                 .with_max_length(512)
-                .with_intra_threads(2),
+                .with_intra_threads(2)
+                .with_environment(env),
         )
         .map_err(|e| {
             format!(
@@ -108,6 +110,7 @@ impl LocalEmbedder {
         let mut options = InitOptionsUserDefined::default();
         options.max_length = 512;
         options.intra_threads = Some(2);
+        options.environment = Some(crate::ocr::shared_ort_environment()?);
         let embedding = TextEmbedding::try_new_from_user_defined(model, options)
             .map_err(|e| format!("离线模型加载失败：{e}"))?;
         Ok(Self {

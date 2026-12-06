@@ -1,6 +1,6 @@
 //! knowledge_search：时点过滤的知识库检索工具。
 //!
-//! 对齐参考实现 `commorcial/src/cbr/tools/kb_search.py`：工具层再做一次
+//! 对齐旧版 `commorcial/src/cbr/tools/kb_search.py`：工具层再做一次
 //! `published_at <= as_of` 防御性校验（双保险）。
 
 use super::source::DataSource;
@@ -99,5 +99,10 @@ pub fn to_kb_hit(record: &Value) -> Value {
         "locator": record["locator"].clone(),
         "published_at": record.get("published_at").cloned().unwrap_or(Value::Null),
         "source_id": record.get("source_id").cloned().unwrap_or(Value::Null),
+        "domain": record.get("domain").cloned().unwrap_or(Value::Null),
+        "available_at": record.get("available_at").cloned().unwrap_or(Value::Null),
+        "pit_grade": record.get("pit_grade").cloned().unwrap_or(Value::Null),
+        "modality_origin": record.get("modality_origin").cloned().unwrap_or(Value::Null),
+        "ocr_confidence": record.get("ocr_confidence").cloned().unwrap_or(Value::Null),
     })
 }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * ACI 无头冒烟（`pnpm smoke:aci`）。
@@ -27,12 +27,12 @@ function check(name, cond, detail = '') {
 }
 
 async function main() {
-  const core = await import(path.join(ROOT, 'packages/core/dist/index.js'));
+  const core = await import(pathToFileURL(path.join(ROOT, 'packages/core/dist/index.js')).href);
 
-  // 1) 7 个常驻动词 + tool_search
+  // 1) 8 个常驻动词 + tool_search
   const verbs = core.CORE_VERBS;
-  check('core verbs are exactly 7', verbs.length === 7, verbs.join(','));
-  for (const v of ['find', 'read', 'fetch', 'note', 'cite', 'propose', 'ask_human']) {
+  check('core verbs are exactly 8', verbs.length === 8, verbs.join(','));
+  for (const v of ['find', 'read', 'fetch', 'note', 'cite', 'propose', 'ask_human', 'investigate']) {
     check(`verb ${v} registered`, verbs.includes(v));
   }
   check('no generic compute verb', !verbs.includes('compute'));

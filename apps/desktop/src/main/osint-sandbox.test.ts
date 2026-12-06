@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  detectChallengeMarker,
   isOsintNavigationAllowed,
-  osintPermissionGranted,
+  OSINT_HEADLESS_POOL_LIMIT,
   OSINT_PARTITION,
   OSINT_WEB_PREFERENCES,
+  osintPermissionGranted,
   shouldDenyWindowOpen,
 } from './osint-sandbox.js';
 
@@ -12,6 +14,7 @@ describe('OSINT sandbox security baseline (domain B)', () => {
     expect(OSINT_PARTITION).toBe('persist:osint');
     expect(OSINT_WEB_PREFERENCES.partition).toBe('persist:osint');
     expect(OSINT_WEB_PREFERENCES.preload).toBeUndefined();
+    expect(OSINT_HEADLESS_POOL_LIMIT).toBe(2);
   });
 
   it('keeps the hardened webPreferences', () => {
@@ -38,5 +41,13 @@ describe('OSINT sandbox security baseline (domain B)', () => {
     expect(isOsintNavigationAllowed('devtools://devtools/bundled/x')).toBe(false);
     expect(isOsintNavigationAllowed('javascript:alert(1)')).toBe(false);
     expect(isOsintNavigationAllowed('not a url')).toBe(false);
+  });
+
+  it('detects anti-bot challenge gates immediately', () => {
+    expect(detectChallengeMarker(403, { 'cf-mitigated': 'challenge' }, '')).toContain('Cloudflare');
+    expect(detectChallengeMarker(200, undefined, '<div class="cf-turnstile"></div>')).toContain(
+      'cf-turnstile',
+    );
+    expect(detectChallengeMarker(200, undefined, '<html><body>正常公告正文</body></html>')).toBeNull();
   });
 });

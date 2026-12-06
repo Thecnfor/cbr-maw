@@ -1,7 +1,13 @@
 import type { SecretStore, UiCommandPayload } from '@cbr-maw/core';
 import { os } from '@orpc/server';
 import { z } from 'zod';
-import { captureOsintPage, captureOsintXhr, openOsintLogin } from './osint-capture.js';
+import {
+  captureOsintPage,
+  captureOsintXhr,
+  openOsintLogin,
+  renderOsintBundle,
+  sessionFetchOsint,
+} from './osint-capture.js';
 
 export interface MainHostContext {
   secrets: SecretStore;
@@ -39,10 +45,34 @@ export const mainHostRouter = base.router({
       .handler(async ({ input }) => {
         return await captureOsintXhr(input.url, { timeoutMs: input.timeoutMs });
       }),
-    openLogin: base.input(z.object({ url: z.string() })).handler(async ({ input }) => {
-      await openOsintLogin(input.url);
-      return { ok: true };
-    }),
+    openLogin: base
+      .input(z.object({ url: z.string(), timeoutMs: z.number().optional() }))
+      .handler(async ({ input }) => {
+        await openOsintLogin(input.url, input.timeoutMs);
+        return { ok: true };
+      }),
+    sessionFetch: base
+      .input(
+        z.object({
+          request_id: z.string(),
+          url: z.string(),
+          headers: z.record(z.string(), z.string()).optional(),
+          timeout_ms: z.number().optional(),
+          spool_dir: z.string(),
+        }),
+      )
+      .handler(({ input }) => sessionFetchOsint(input)),
+    renderBundle: base
+      .input(
+        z.object({
+          request_id: z.string(),
+          url: z.string(),
+          timeout_ms: z.number().optional(),
+          capture_xhr: z.boolean().optional(),
+          spool_dir: z.string(),
+        }),
+      )
+      .handler(({ input }) => renderOsintBundle(input)),
   },
   notify: {
     show: base

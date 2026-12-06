@@ -8,6 +8,7 @@ import {
   recall,
   resolveResearchUnit,
   saveUploadedBytes,
+  verbFetch,
   verbPropose,
   verbRead,
 } from '../../index.js';
@@ -123,6 +124,161 @@ export const knowledgeRouter = base.router({
         return { as_of: asOf, cards: [], error: err instanceof Error ? err.message : String(err) };
       }
     }),
+  documents: base
+    .input(
+      z
+        .object({
+          asOf: z.string().optional(),
+          category: z.string().optional(),
+          domain: z.string().optional(),
+          limit: z.number().int().min(1).max(200).optional(),
+        })
+        .optional(),
+    )
+    .handler(async ({ input, context }) => {
+      const asOf = input?.asOf || new Date().toISOString();
+      const filters: Record<string, unknown> = {};
+      if (input?.category) filters.category = input.category;
+      if (input?.domain) filters.domain = input.domain;
+      try {
+        const raw = await context.runtime.kernel.dbQuery<unknown[]>({
+          view: 'documents',
+          filters: Object.keys(filters).length > 0 ? filters : undefined,
+          as_of: asOf,
+          limit: input?.limit ?? 100,
+          order: 'desc',
+        });
+        return { as_of: asOf, documents: zipRows(raw.columns, raw.rows) };
+      } catch (err) {
+        return {
+          as_of: asOf,
+          documents: [],
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }),
+  docRead: base
+    .input(
+      z.object({
+        uri: z.string().min(1),
+        asOf: z.string().optional(),
+        pitStrict: z.boolean().optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+        cursor: z.string().nullable().optional(),
+      }),
+    )
+    .handler(async ({ input, context }) => {
+      const asOf = input.asOf || new Date().toISOString();
+      return context.runtime.kernel.docRead({
+        uri: input.uri,
+        as_of: asOf,
+        pit_strict: input.pitStrict ?? false,
+        offset: input.offset ?? 0,
+        limit: input.limit ?? 40,
+        cursor: input.cursor ?? null,
+      });
+    }),
+  crawlBatch: base
+    .input(
+      z
+        .object({
+          sourceIds: z.array(z.string()).optional(),
+          maxPages: z.number().int().min(1).max(500).optional(),
+        })
+        .optional(),
+    )
+    .handler(async ({ input, context }) => {
+      await context.runtime.kernel.raw.ensureStarted();
+      let targets = input?.sourceIds ?? [];
+      if (targets.length === 0) {
+        const list = (await context.runtime.collector.sourcesList()) as {
+          sources?: Array<{ id: string; category?: string }>;
+        };
+        targets = (list?.sources ?? [])
+          .filter((s) => s.category === 'policy_doc' || s.category === 'media_tone')
+          .map((s) => s.id);
+      }
+      const jobId = `batch_${Date.now().toString(36)}`;
+      if (targets.length === 0) {
+        return { ok: true, job_id: jobId, fetched: 0, ingested: 0 };
+      }
+      const res = await context.runtime.collector.crawlBatch({
+        job_id: jobId,
+        source_ids: targets,
+        discovery: 'ledger',
+        max_pages: input?.maxPages ?? 80,
+        max_depth: 1,
+        retention_tier: 'permanent_corpus',
+        sink: context.runtime.kernel.raw.rustUdsPath ? 'rust_uds' : 'spool_only',
+      });
+      return { ok: true, ...res };
+    }),
+  fetchUrl: base
+    .input(
+      z.object({
+        url: z.string().url(),
+        mode: z.enum(['auto', 'static', 'browser']).default('auto'),
+        followAttachments: z.boolean().optional(),
+        captureXhr: z.boolean().optional(),
+        asOf: z.string().optional(),
+      }),
+    )
+    .handler(async ({ input, context }) => {
+      const asOf = input.asOf || new Date().toISOString();
+      const out = await verbFetch(
+        {
+          kernel: context.runtime.kernel.raw,
+          collector: context.runtime.collector.raw,
+          dataHome: context.runtime.dataHome,
+          osint: context.runtime.osint,
+          gate: context.runtime.aciGate,
+          workspaceDir: context.runtime.dataHome,
+        },
+        {
+          sessionId: 'library_ui',
+          roleId: 'single',
+          asOf,
+          pitStrict: false,
+          tainted: false,
+          workspaceDir: context.runtime.dataHome,
+        },
+        {
+          url: input.url,
+          mode: input.mode,
+          follow_attachments: input.followAttachments ?? false,
+          capture_xhr: input.captureXhr ?? true,
+        },
+      );
+      return out.payload as Record<string, unknown>;
+    }),
+  openLogin: base.input(z.object({ url: z.string().url() })).handler(async ({ input, context }) => {
+    if (!context.runtime.osint) {
+      throw new Error('当前环境未启用桌面端隔离登录窗');
+    }
+    await context.runtime.osint.openLogin(input.url);
+    return { ok: true };
+  }),
+  mediatone: base
+    .input(
+      z
+        .object({
+          asOf: z.string().optional(),
+          domain: z.enum(['cn', 'global']).optional(),
+          start: z.string().optional(),
+          end: z.string().optional(),
+        })
+        .optional(),
+    )
+    .handler(async ({ input, context }) => {
+      const asOf = input?.asOf || new Date().toISOString();
+      return context.runtime.kernel.mediatoneCompute({
+        as_of: asOf,
+        domain: input?.domain ?? 'cn',
+        start: input?.start ?? null,
+        end: input?.end ?? null,
+      });
+    }),
   recall: base
     .input(
       z.object({
@@ -176,6 +332,9 @@ export const knowledgeRouter = base.router({
       };
       const deps = {
         kernel: context.runtime.kernel.raw,
+        collector: context.runtime.collector.raw,
+        dataHome: context.runtime.dataHome,
+        osint: context.runtime.osint,
         gate: context.runtime.aciGate,
         workspaceDir: unit.workspaceDir,
         inbox: context.runtime.inbox,
@@ -185,6 +344,7 @@ export const knowledgeRouter = base.router({
           uri: String(input.input.uri ?? ''),
           offset: Number(input.input.offset ?? 0),
           limit: Number(input.input.limit ?? 40),
+          cursor: typeof input.input.cursor === 'string' ? input.input.cursor : null,
         });
         return out.payload as Record<string, unknown>;
       }

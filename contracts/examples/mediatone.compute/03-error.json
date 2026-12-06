@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": "mt_1",
+  "error": {
+    "code": -32602,
+    "message": "参数不合法",
+    "data": {
+      "kind": "E_INVALID_PARAMS",
+      "retryable": false,
+      "detail": {
+        "reason": "mediatone.compute 必须显式提供 as_of",
+        "field": "as_of"
+      }
+    }
+  }
+}

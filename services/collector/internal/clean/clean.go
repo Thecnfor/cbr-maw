@@ -1,6 +1,6 @@
 // Package clean 实现投喂箱与抓取共用的数值/日期/编码清洗规则。
 //
-// 规则对齐参考实现 commorcial/src/cbr/ingest/inbox.py：
+// 规则对齐旧版 commorcial/src/cbr/ingest/inbox.py：
 //   - 编码探测：UTF-8(BOM) → UTF-8 → GB18030 → GBK → Latin-1
 //   - 占位符（-, N/A, null, 无, 暂无 …）→ 缺失，**不是 0**
 //   - 千分位逗号、百分号、货币符号剥离
@@ -9,7 +9,7 @@ package clean
 
 import (
 	"bytes"
-	"crypto/sha1" //nolint:gosec // 与参考实现 doc_id 口径一致，非安全用途
+	"crypto/sha1" //nolint:gosec // 与旧版 doc_id 口径一致，非安全用途
 	"crypto/sha256"
 	"encoding/hex"
 	"math"
@@ -18,7 +18,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/transform"
 )
 
@@ -56,6 +58,12 @@ func DecodeTextWithEncoding(data []byte) (string, string, error) {
 	}
 	if text, ok := decodeWith(simplifiedchinese.GBK.NewDecoder(), data); ok {
 		return text, "gbk", nil
+	}
+	if text, ok := decodeWith(traditionalchinese.Big5.NewDecoder(), data); ok {
+		return text, "big5", nil
+	}
+	if text, ok := decodeWith(japanese.ShiftJIS.NewDecoder(), data); ok {
+		return text, "shift_jis", nil
 	}
 	// Latin-1：逐字节映射到 rune。
 	var b strings.Builder
@@ -104,7 +112,7 @@ func ParseNumber(raw string) (float64, bool) {
 // ParseDate 解析日期文本为本地日期（无时区）。
 //
 // 支持：标准日期、紧凑 YYYYMMDD、中文年月日、Excel 序列号。
-// format 同时接受 Go 布局与 Python 参考实现 strftime 格式（如 %m/%d/%Y）。
+// format 同时接受 Go 布局与旧版 Python strftime 格式（如 %m/%d/%Y）。
 func ParseDate(raw, format string) (time.Time, bool) {
 	s := strings.TrimSpace(raw)
 	if IsJunk(s) {
@@ -200,19 +208,24 @@ func dateOnly(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// SHA256String 返回 64 位小写 hex。
-func SHA256String(s string) string {
-	sum := sha256.Sum256([]byte(s))
+// SHA256Hex 返回字节切片的 64 位小写 SHA-256 hex。
+func SHA256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
 
-// SHA1Hex 返回 40 位小写 hex（仅用于与参考实现 doc_id 口径对齐）。
+// SHA256String 返回 64 位小写 hex。
+func SHA256String(s string) string {
+	return SHA256Hex([]byte(s))
+}
+
+// SHA1Hex 返回 40 位小写 hex（仅用于与旧版 doc_id 口径对齐）。
 func SHA1Hex(s string) string {
 	sum := sha1.Sum([]byte(s)) //nolint:gosec // 见函数注释
 	return hex.EncodeToString(sum[:])
 }
 
-// ContentHash 返回标题+正文的 32 位内容哈希（对齐参考实现 content_hash）。
+// ContentHash 返回标题+正文的 32 位内容哈希（对齐旧版 content_hash）。
 func ContentHash(title, body string) string {
 	return SHA256String(title + "\n" + body)[:32]
 }

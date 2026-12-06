@@ -49,6 +49,9 @@ import type { ThreadStore } from './thread-store.js';
 export interface ExploreAgentDeps {
   model: LanguageModel;
   kernel: SidecarSupervisor;
+  collector?: SidecarSupervisor;
+  dataHome?: string;
+  osint?: VerbDeps['osint'];
   gate: AciGate;
   registry: PromptRegistry;
   threads: ThreadStore;
@@ -200,6 +203,9 @@ export function buildAciContext(unit: ResearchUnit, roleId: string, tainted: boo
 export function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Record<string, Tool> {
   const verbDeps: VerbDeps = {
     kernel: deps.kernel,
+    collector: deps.collector,
+    dataHome: deps.dataHome,
+    osint: deps.osint,
     gate: deps.gate,
     workspaceDir: ctx.workspaceDir,
     decisionPort: deps.decisionPort,
@@ -219,20 +225,22 @@ export function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Record<st
       execute: async (args) => (await verbFind(verbDeps, ctx, args)).payload,
     }),
     read: tool({
-      description: '按 URI 或句柄切片读取（series:// 目录元信息、ws:// 工作区文件、view://current）。',
+      description: '按 URI 或链接分片读取（series://、kb://、web://snap/、ws://、view://current）。',
       inputSchema: z.object({
         uri: z.string(),
         offset: z.number().int().min(0).optional(),
         limit: z.number().int().min(1).max(200).optional(),
+        cursor: z.string().nullable().optional(),
       }),
       execute: async (args) => (await verbRead(verbDeps, ctx, args)).payload,
     }),
     fetch: tool({
-      description: '发起外部抓取（static 走 cbr-net，browser 走桌面 OSINT 沙箱）。当前版本多为未接线。',
+      description: '受控外部抓取并结构化编译（auto 自动先走静态抓取，动态页升级至受控浏览器沙箱）。',
       inputSchema: z.object({
         url: z.string().url(),
-        mode: z.enum(['static', 'browser']),
+        mode: z.enum(['auto', 'static', 'browser']).default('auto'),
         extract: z.string().optional(),
+        follow_attachments: z.boolean().optional(),
         capture_xhr: z.boolean().optional(),
       }),
       execute: async (args) =>

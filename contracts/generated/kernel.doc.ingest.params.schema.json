@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "spool_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "minLength": 1
+    },
+    "blobs_dir": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "retention_tier": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cleanup_spool": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "spool_path",
+    "bundle_sha256",
+    "idempotency_key"
+  ],
+  "additionalProperties": false
+}

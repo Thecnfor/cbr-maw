@@ -7,8 +7,8 @@ import type { AciContext } from './gate.js';
 import { aciErr, aciOk, decodeCursor, encodeCursor, estimateTokens, MAX_ENVELOPE_TOKENS } from './envelope.js';
 import { formatUri, isSafeWorkspacePath, parseUri, workspaceUri } from './uri.js';
 import { ProposalInbox } from '../collab/inbox.js';
-import { verbCite, verbNote, verbRead } from './verbs.js';
 import type { DecisionPort } from '../llm/decision-port.js';
+import { verbCite, verbFetch, verbNote, verbRead } from './verbs.js';
 
 const roles = {
   regulator: {
@@ -224,5 +224,98 @@ describe('aci L0 HITL escalation gate', () => {
       })
     ).payload as { ok: boolean };
     expect(text.ok).toBe(true);
+  });
+});
+
+describe('aci structured doc.read and progressive fetch', () => {
+  const gate = new AciGate({ roles });
+
+  it('formats OCR-derived web slices with untrusted boundary and confidence warning', async () => {
+    const fakeKernel = {
+      request: async (method: string) => {
+        expect(method).toBe('doc.read');
+        return {
+          doc_meta: { doc_id: 'doc_1', title: '公开市场公告', available_at: '2020-03-19T18:00:00+08:00' },
+          slice_kind: 'section',
+          payload: {
+            heading: '操作明细',
+            locator: 'sec_1',
+            modality_origin: 'ocr_derived',
+            ocr_confidence: 0.91,
+            text: '逆回购操作 1000 亿元',
+          },
+          next_cursor: null,
+          provenance: { source: 'pbc.gov.cn', untrusted: true },
+        };
+      },
+    };
+    const out = await verbRead(
+      { kernel: fakeKernel as never, gate, workspaceDir: '/tmp/ws' },
+      ctx,
+      { uri: 'web://snap/s1/sec/sec_1' },
+    );
+    expect(out.tainted).toBe(true);
+    const payload = out.payload as { ok: boolean; preview?: { text?: string; ocr_warning?: string } };
+    expect(payload.ok).toBe(true);
+    expect(payload.preview?.ocr_warning).toContain('0.91');
+    expect(payload.preview?.text).toContain('<untrusted_extract>');
+  });
+
+  it('upgrades need_render static fetch to browser renderBundle + crawl.transform', async () => {
+    const calls: string[] = [];
+    const fakeKernel = { ensureStarted: async () => undefined, isReady: false };
+    const fakeCollector = {
+      request: async (method: string) => {
+        calls.push(method);
+        if (method === 'crawl.fetch') {
+          return { status: 'need_render', reason: 'SPA shell' };
+        }
+        return {
+          status: 'ok',
+          doc_id: 'doc_spa',
+          snap_id: 'snap_spa',
+          title: '动态公告页',
+          pit_grade: 'strict',
+          modality_origin: 'digital_native',
+          summary_lead: '摘要',
+          outline: [{ section_id: 's1', heading: '正文', char_count: 120 }],
+          tables_meta: [],
+        };
+      },
+    };
+    const fakeOsint = {
+      capturePage: async () => ({ url: '', title: '', text: '', need_login: false }),
+      captureXhr: async () => ({ url: '', responses: [] }),
+      openLogin: async () => undefined,
+      renderBundle: async () => {
+        calls.push('osint.renderBundle');
+        return { status: 'ok' as const, final_url: 'https://example.com/spa', raw_body_path: '/tmp/outer.html' };
+      },
+    };
+    const out = await verbFetch(
+      {
+        kernel: fakeKernel as never,
+        collector: fakeCollector as never,
+        osint: fakeOsint,
+        gate,
+        workspaceDir: '/tmp/ws',
+      },
+      ctx,
+      { url: 'https://example.com/spa', mode: 'auto' },
+    );
+    expect(calls).toEqual(['crawl.fetch', 'osint.renderBundle', 'crawl.transform']);
+    expect(out.tainted).toBe(true);
+    expect((out.payload as { ok: boolean; handle?: string }).handle).toBe('web://snap/snap_spa');
+  });
+
+  it('rejects non-http(s) protocols in verbFetch', async () => {
+    const out = await verbFetch(
+      { kernel: {} as never, gate, workspaceDir: '/tmp/ws' },
+      ctx,
+      { url: 'file:///etc/passwd', mode: 'static' },
+    );
+    const payload = out.payload as { ok: boolean; kind?: string };
+    expect(payload.ok).toBe(false);
+    expect(payload.kind).toBe('E_PERMISSION_DENIED');
   });
 });

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/kernel/doc.ingest.request.schema.json",
+  "title": "doc.ingest 请求信封",
+  "description": "JSON-RPC 2.0 请求信封；method 固定为 doc.ingest。",
+  "type": "object",
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "const": "doc.ingest"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "spool_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bundle_sha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blobs_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retention_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus",
+            null
+          ]
+        },
+        "cleanup_spool": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "spool_path",
+        "bundle_sha256",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

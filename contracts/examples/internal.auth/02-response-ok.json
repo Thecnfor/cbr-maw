@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": "auth_1",
+  "result": {
+    "authenticated": true,
+    "sidecar": "kernel",
+    "schema_version": 5
+  }
+}

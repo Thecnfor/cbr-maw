@@ -5,9 +5,10 @@
 
 ## 1. 传输
 
-- **NDJSON over stdio**：每个子进程一条 stdin/stdout，**一行一个 JSON-RPC 2.0 消息**，UTF-8，不换行内嵌。
+- **控制面（NDJSON over stdio）**：每个子进程一条 stdin/stdout，**一行一个 JSON-RPC 2.0 消息**，UTF-8，不换行内嵌。
+- **本机数据面（UDS / AF_UNIX）**：`cbr-collector` 与 `cbr-kernel` 之间的大体积结构化文档投递走同机 Unix Domain Socket（权限 `0600`），首帧经 `internal.auth` 校验一次性 `ipc_auth_token`，仅放行 `doc.ingest` 与 `crawl.watermarks`。
 - **stdout 严格只出协议消息**；日志一律写 **stderr**，每行一个 JSONL：`{"ts":"...","level":"info","sidecar":"kernel","msg":"..."}`。
-- **不使用本地端口**（避免端口冲突与防火墙弹窗）。
+- **不使用本地 TCP/HTTP 端口**（避免端口冲突与防火墙弹窗）。
 - `id` 由客户端生成，单调递增字符串；请求超时后仍可能收到迟到响应，客户端按 `id` 丢弃。
 
 ### 启动参数
@@ -72,22 +73,31 @@ sidecar.exe --workspace <path> --data-home <path> --resource-home <path> --log-l
 
 `data.detail` 至少含：`reason`（中文短句）、`source_id`（如有）、`retryable`（bool）。
 
-## 3. 方法清单（内核实现 25 项能力）
+## 3. 方法清单（内核实现 30 项能力）
 
 | 域 | 方法 | 归属 | 请求要点 | 响应要点 |
 |---|---|---|---|---|
-| 核心 | `initialize` / `shutdown` / `ping` | 两者 | 见第 1 节 | `sidecar/version/contract_version/schema_version/capabilities` |
+| 核心 | `initialize` / `shutdown` / `ping` | 两者 | 见第 1 节（支持可选 `enable_uds` / `rust_uds_path` / `ipc_auth_token`） | `sidecar/version/contract_version/schema_version/capabilities` |
+| 核心 | `internal.auth` | Rust (UDS) | `{"ipc_auth_token":"...","caller":"collector"}` | `{"authenticated":true}` |
 | 采集 | `sources.list` | Go | `{"include_disabled":false}` | `{"sources":[SourceLedgerEntry]}` |
 | 采集 | `sources.probe` | Go | `{"source_id":"em_csi300","timeout_s":20}` | `{"state":"reachable|need_auth|need_login|restricted|unreachable","detail":...}` |
 | 采集 | `sources.health` | Go | `{}` | `{"entries":[{source_id,last_success_at,stale,coverage_start,coverage_end,failure_reason,state}]}` |
 | 采集 | `collect.run` | Go | `{"source_id":"...","range":{...},"dry_run":false}` | `{"job_id":"...","status":"ok","written_files":[...],"evidence":[...]}` |
+| 采集 | `crawl.fetch` | Go | `{"url":"...","retention_tier":"ephemeral_snap","sink":"rust_uds","idempotency_key":"..."}` | `{"status":"ok\|not_modified\|need_render\|need_login","doc_id","snap_id","outline":[...],"tables_meta":[...]}` |
+| 采集 | `crawl.batch` | Go | `{"job_id":"...","source_ids":[...],"discovery":"ledger","retention_tier":"permanent_corpus","sink":"rust_uds"}` | `{"job_id":"...","status":"ok","fetched":n,"ingested":n,"unchanged":n,"failed":n}` |
+| 采集 | `crawl.transform` | Go | `{"url":"...","raw_body_path":"...","xhr_json_path":null,"sink":"rust_uds","idempotency_key":"..."}` | 同 `crawl.fetch`，将受控沙箱导出的页面包统一编译为结构化文档 |
 | 采集 | `inbox.ingest` | Go | `{"path":"<绝对路径>","declared_source":"optional","as_of":"optional"}` | `{"batch_id":"...","accepted":[{file,series_id,rows,release_time_rule,evidence}],"rejected":[{file,reason,error_file}]}` |
 | 采集 | `events.poll` | Go | `{"job_id":"optional"}` | `{"events":[{ts,type,job_id,payload}]}` |
 | 内核 | `db.query` | Rust | `{"view":"market_daily","filters":{"series_id":"...","start":"...","end":"..."},"as_of":"...","limit":1000}` | `{"columns":[...],"rows":[...],"as_of":"...","truncated":false}` |
 | 内核 | `db.write` | Rust | `{"table":"pit_observations","rows":[...],"idempotency_key":"..."}` | `{"written":n,"idempotency_key":"..."}` |
 | 内核 | `pit.ingest` | Rust | `{"source":"intermediate-file","path":"...","declared":{...},"idempotency_key":"..."}` | `{"series":[{"series_id","rows","release_time_rule","coverage"}],"derived_recomputed":[...],"coverage_gate":{"passed":true,"baseline":...,"current":...}}` |
+| 内核 | `doc.ingest` | Rust | `{"doc":{...},"retention_tier":"permanent_corpus","idempotency_key":"..."}` | `{"doc_id":"...","sections":n,"tables":n,"ocr_pages":n,"chunks":n}` |
+| 内核 | `doc.read` | Rust | `{"uri":"kb://...\|web://snap/...","as_of":"...","pit_strict":false,"offset":0,"limit":40}` | `{"uri":"...","doc_meta":{...},"payload":{...},"next_cursor":null,"provenance":{...}}` |
+| 内核 | `crawl.watermarks` | Rust | `{"source_ids":[...]}` | `{"watermarks":[{"source_id","etag","last_modified","last_url_hash","last_publish_time"}]}` |
+| 内核 | `mediatone.compute` | Rust | `{"as_of":"...","start?":"...","end?":"...","persist":false}` | `{"as_of":"...","daily":[{"trade_date","tone_index","dispersion","doc_count","neg_hits","pos_hits"}]}` |
+| 内核 | `archive.compact` | Rust | `{"prune_ephemeral_before":"...","compact_vectors":true,"checkpoint_duckdb":true,"idempotency_key":"..."}` | `{"pruned_docs":n,"pruned_cas_blobs":n,"checkpointed":true}` |
 | 内核 | `kb.index` | Rust | `{"corpus_dir":"...","force":false}` | `{"documents":n,"chunks":n,"index_version":"kb-bm25-v1"}` |
-| 内核 | `kb.search` | Rust | `{"query":"...","as_of":"...","top_k":5,"filters":{...}}`（`as_of` 必填） | `{"hits":[{"chunk_id","score","text","document_id","locator","published_at","source_id"}]}` |
+| 内核 | `kb.search` | Rust | `{"query":"...","as_of":"...","top_k":5,"filters":{...}}`（`as_of` 必填） | `{"hits":[{"chunk_id","score","text","document_id","locator","published_at","available_at","pit_grade","modality_origin","ocr_confidence","source_id"}]}` |
 | 内核 | `series.suggest` | Rust | `{"q":"csi 300","limit":3}` | `{"suggestions":[{"series_id","name","score"}]}` |
 | 内核 | `workspace.info` | Rust | `{}` | `{"path","size_bytes","schema_version","series_count","obs_count","last_ingest_at"}` |
 | 内核 | `workspace.migrate` | Rust | `{"target_version":n}` | `{"from":n,"to":n}` |
@@ -110,7 +120,7 @@ sidecar.exe --workspace <path> --data-home <path> --resource-home <path> --log-l
 ```
 
 - `as_of` 由 kernel **强制注入**过滤，客户端无法绕过时点过滤。
-- 视图白名单：`market_daily`、`macro_monthly`、`pit_observations`、`data_cards`、`documents`、`signals`、`cfsi_history`、`series_catalog`、`ingest_batches`、`audit_events`。
+- 视图白名单：`market_daily`、`macro_monthly`、`pit_observations`、`data_cards`、`documents`、`media_tone_daily`、`signals`、`cfsi_history`、`series_catalog`、`ingest_batches`、`audit_events`。
 
 ## 4. 工具注册表（真源：`contracts/tools/tools.json`）
 

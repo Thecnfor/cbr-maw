@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": "ing_01",
+  "method": "doc.ingest",
+  "params": {
+    "spool_path": "/tmp/spool/job_01/batch_001.bundle.ndjson",
+    "bundle_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "blobs_dir": "/tmp/spool/job_01",
+    "retention_tier": "permanent_corpus",
+    "cleanup_spool": true,
+    "idempotency_key": "doc_ingest_job01_b001"
+  }
+}

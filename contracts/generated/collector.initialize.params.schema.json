@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "type": "string"
+    },
+    "client_version": {
+      "type": "string"
+    },
+    "workspace": {
+      "type": "string"
+    },
+    "data_home": {
+      "type": "string"
+    },
+    "resource_home": {
+      "type": "string"
+    },
+    "capabilities": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rust_uds_path": {
+      "type": "string"
+    },
+    "ipc_auth_token": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "contract_version",
+    "client_version",
+    "workspace",
+    "data_home",
+    "resource_home",
+    "capabilities"
+  ],
+  "additionalProperties": false
+}

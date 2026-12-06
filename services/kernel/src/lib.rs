@@ -3,8 +3,10 @@
 //! 契约：`contracts/README.md`。stdout 只出协议消息，日志一律写 stderr（JSONL）。
 
 pub mod canon;
+pub mod cas;
 pub mod cfsi;
 pub mod db;
+pub mod doc_ingest;
 pub mod embedder;
 pub mod error;
 pub mod eval;
@@ -12,12 +14,15 @@ pub mod features;
 pub mod horizons;
 pub mod ingest;
 pub mod kb;
+pub mod mediatone;
 pub mod memory;
 pub mod numeric;
+pub mod ocr;
 pub mod pit;
 pub mod reflection;
 pub mod signal;
 pub mod tools;
+pub mod uds;
 pub mod workspace;
 mod rpc_core;
 mod rpc_eval;
@@ -33,13 +38,18 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const CONTRACT_VERSION: &str = "2.0.0";
 
 /// 本内核实现的方法（`initialize.result.capabilities`）。
-pub const CAPABILITIES: [&str; 25] = [
+pub const CAPABILITIES: [&str; 30] = [
     "initialize",
     "shutdown",
     "ping",
     "db.query",
     "db.write",
     "pit.ingest",
+    "crawl.watermarks",
+    "doc.ingest",
+    "doc.read",
+    "mediatone.compute",
+    "archive.compact",
     "kb.index",
     "kb.search",
     "series.suggest",
@@ -63,17 +73,19 @@ pub const CAPABILITIES: [&str; 25] = [
 
 /// 运行期上下文。
 pub struct Kernel {
-    pub(crate)workspace: Option<Workspace>,
-    pub(crate)data_home: Option<String>,
-    pub(crate)resource_home: Option<String>,
-    pub(crate)catalog: pit::SeriesCatalog,
-    pub(crate)memory: Option<memory::Memory>,
-    pub(crate)embedding_error: Option<String>,
+    pub(crate) workspace: Option<Workspace>,
+    pub(crate) data_home: Option<String>,
+    pub(crate) resource_home: Option<String>,
+    pub(crate) catalog: pit::SeriesCatalog,
+    pub(crate) memory: Option<memory::Memory>,
+    pub(crate) embedding_error: Option<String>,
+    pub(crate) ocr_engine: Option<std::sync::Arc<ocr::OcrEngine>>,
+    pub(crate) uds_server: Option<uds::UdsServer>,
     /// 模型目录覆盖（`--model-dir`，缺省 `<workspace>/models`）。
-    pub(crate)model_dir: Option<String>,
-    pub(crate)initialized: bool,
-    pub(crate)shutdown_requested: bool,
-    pub(crate)log_level: String,
+    pub(crate) model_dir: Option<String>,
+    pub(crate) initialized: bool,
+    pub(crate) shutdown_requested: bool,
+    pub(crate) log_level: String,
 }
 
 impl Default for Kernel {
@@ -85,6 +97,8 @@ impl Default for Kernel {
             catalog: pit::SeriesCatalog::builtin(),
             memory: None,
             embedding_error: None,
+            ocr_engine: None,
+            uds_server: None,
             model_dir: None,
             initialized: false,
             shutdown_requested: false,
@@ -274,6 +288,27 @@ pub(crate) fn require_i64(params: &Value, key: &str) -> Result<i64> {
             "field": key,
         }))
     })
+}
+
+pub(crate) fn same_workspace_path(a: &std::path::Path, b: &std::path::Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => {
+            #[cfg(windows)]
+            {
+                a.to_string_lossy()
+                    .replace('/', "\\")
+                    .eq_ignore_ascii_case(&b.to_string_lossy().replace('/', "\\"))
+            }
+            #[cfg(not(windows))]
+            {
+                false
+            }
+        }
+    }
 }
 
 /// 主循环：逐行读 stdin，响应写 stdout。

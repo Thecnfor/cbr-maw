@@ -1,0 +1,15 @@
+{
+  "jsonrpc": "2.0",
+  "id": "ct_1",
+  "error": {
+    "code": -32700,
+    "message": "文本质量不达标",
+    "data": {
+      "kind": "E_PARSE",
+      "retryable": false,
+      "detail": {
+        "reason": "解码后乱码率 4.2% 超过 2% 门禁阈值"
+      }
+    }
+  }
+}

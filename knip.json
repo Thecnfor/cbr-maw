@@ -2,5 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignore": ["apps/desktop/src/renderer/public/**"],
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["Xvfb"]
+  "ignoreBinaries": ["Xvfb"],
+  "workspaces": {
+    "apps/desktop": {
+      "entry": ["scripts/*.mjs", "src/renderer/main.tsx"]
+    }
+  }
 }

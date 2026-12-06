@@ -147,6 +147,29 @@
           "type": "string",
           "description": "模态（text/speech/image/video/numeric）"
         },
+        "category": {
+          "type": "string",
+          "enum": [
+            "timeseries",
+            "policy_doc",
+            "media_tone",
+            "osint_general"
+          ],
+          "description": "数据域分类（crawler-architecture.md §2.1）"
+        },
+        "domain": {
+          "type": "string",
+          "description": "细粒度信息域标签（如 macro/fx/equity/bond/policy/media）"
+        },
+        "retention_tier": {
+          "type": "string",
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus"
+          ],
+          "description": "归档保留策略档位"
+        },
         "subject": {
           "type": "string",
           "description": "采集对象"

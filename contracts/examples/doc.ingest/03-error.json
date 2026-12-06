@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": "ing_01",
+  "error": {
+    "code": -32602,
+    "message": "参数不合法",
+    "data": {
+      "kind": "E_INVALID_PARAMS",
+      "retryable": false,
+      "detail": {
+        "reason": "bundle_sha256 与 Spool 文件实际校验值不匹配",
+        "field": "bundle_sha256"
+      }
+    }
+  }
+}

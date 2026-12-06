@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "input_kind": {
+      "type": "string",
+      "enum": [
+        "browser_capture",
+        "local_file"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "raw_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "xhr_json_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fetched_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "category": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "policy_doc",
+            "media_tone",
+            "osint_general"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "domain": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "retention_tier": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sink": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "rust_uds",
+            "spool_only"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "input_kind",
+    "url",
+    "raw_path",
+    "fetched_at"
+  ],
+  "additionalProperties": false
+}

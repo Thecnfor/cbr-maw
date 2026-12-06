@@ -1,0 +1,18 @@
+{
+  "jsonrpc": "2.0",
+  "id": "ct_1",
+  "method": "crawl.transform",
+  "params": {
+    "input_kind": "browser_capture",
+    "url": "https://www.boj.or.jp/en/mopo/mpmdeci/state_2026/index.htm",
+    "raw_path": "/tmp/spool/osint_req13/outer.html",
+    "xhr_json_path": "/tmp/spool/osint_req13/xhr.json",
+    "fetched_at": "2026-12-06T04:30:00Z",
+    "source_id": "boj_mpm",
+    "category": "policy_doc",
+    "domain": "policy",
+    "retention_tier": "permanent_corpus",
+    "sink": "rust_uds",
+    "idempotency_key": "xform_req13"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "prune_ephemeral_before": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "compact_vectors": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "checkpoint_duckdb": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "verify_cas": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "idempotency_key"
+  ],
+  "additionalProperties": false
+}

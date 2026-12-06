@@ -1,0 +1,21 @@
+{
+  "jsonrpc": "2.0",
+  "id": "mt_1",
+  "result": {
+    "lexicon_version": "fin-lexicon-v2.0",
+    "min_clusters": 5,
+    "series": [
+      {
+        "obs_date": "2026-12-06",
+        "release_time": "2026-12-06T18:00:00+08:00",
+        "media_tone": 0.142,
+        "positive_ratio": 0.45,
+        "negative_ratio": 0.31,
+        "dispersion": 0.284,
+        "raw_doc_count": 47,
+        "cluster_count": 19,
+        "degraded": false
+      }
+    ]
+  }
+}

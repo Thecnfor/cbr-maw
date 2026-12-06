@@ -1,0 +1,23 @@
+{
+  "jsonrpc": "2.0",
+  "id": "ct_1",
+  "result": {
+    "status": "ok",
+    "doc_id": "doc_18aa99b201c40011",
+    "snap_id": "snap_20261206_0430b1",
+    "canonical_url": "https://www.boj.or.jp/en/mopo/mpmdeci/state_2026/index.htm",
+    "final_url": "https://www.boj.or.jp/en/mopo/mpmdeci/state_2026/index.htm",
+    "http_status": 200,
+    "title": "Statement on Monetary Policy",
+    "publish_time": "2026-12-06T03:00:00Z",
+    "available_at": "2026-12-06T03:00:00Z",
+    "pit_grade": "strict",
+    "modality_origin": "digital_native",
+    "summary_lead": "At the Monetary Policy Meeting held today, the Policy Board decided to maintain policy guidelines.",
+    "outline": [],
+    "tables_meta": [],
+    "attachments": [],
+    "spool_path": "/tmp/spool/xform_req13/batch_001.bundle.ndjson",
+    "bundle_sha256": "8d11223344556677889900aabbccddeeff00112233445566778899aabbccdde0"
+  }
+}

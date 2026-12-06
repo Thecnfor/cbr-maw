@@ -14,11 +14,13 @@ import (
 	"sync"
 	"time"
 
+	"cbr-maw/services/collector/internal/crawl"
 	"cbr-maw/services/collector/internal/fetch"
 	"cbr-maw/services/collector/internal/logx"
 	"cbr-maw/services/collector/internal/rpc"
 	"cbr-maw/services/collector/internal/series"
 	"cbr-maw/services/collector/internal/sources"
+	"cbr-maw/services/collector/internal/uds"
 )
 
 // Version 是 collector sidecar 版本（构建期可由 -ldflags 注入）。
@@ -34,6 +36,7 @@ const SchemaVersion = 3
 var capabilities = []string{
 	"sources.list", "sources.probe", "sources.health",
 	"collect.run", "inbox.ingest", "events.poll",
+	"crawl.fetch", "crawl.transform", "crawl.batch",
 	"initialize", "shutdown", "ping",
 }
 
@@ -50,8 +53,11 @@ type Service struct {
 	resourceHome string
 	repoRoot     string
 
-	ledger *sources.Ledger
-	client *fetch.Client
+	ledger        *sources.Ledger
+	client        *fetch.Client
+	udsClient     *uds.Client
+	crawlEngine   *crawl.Engine
+	allowLoopback bool
 
 	// 运行期健康状态，按 source_id 索引。
 	health map[string]*sourceHealth
@@ -108,6 +114,9 @@ func (s *Service) Register(srv *rpc.Server) {
 	srv.Register("collect.run", s.handleCollectRun)
 	srv.Register("inbox.ingest", s.handleInboxIngest)
 	srv.Register("events.poll", s.handleEventsPoll)
+	srv.Register("crawl.fetch", s.handleCrawlFetch)
+	srv.Register("crawl.transform", s.handleCrawlTransform)
+	srv.Register("crawl.batch", s.handleCrawlBatch)
 }
 
 // StopCh 供 main 在 shutdown 后退出。
@@ -124,6 +133,8 @@ type initializeParams struct {
 	DataHome        string   `json:"data_home"`
 	ResourceHome    string   `json:"resource_home"`
 	Capabilities    []string `json:"capabilities"`
+	RustUDSPath     string   `json:"rust_uds_path"`
+	IPCAuthToken    string   `json:"ipc_auth_token"`
 }
 
 func (s *Service) handleInitialize(_ *string, raw json.RawMessage) (any, *rpc.Error) {
@@ -167,6 +178,20 @@ func (s *Service) handleInitialize(_ *string, raw json.RawMessage) (any, *rpc.Er
 		time.Duration(ledger.Defaults.TimeoutSeconds)*time.Second,
 		ledger.Defaults.Retries,
 		time.Duration(ledger.Defaults.MinIntervalSeconds)*time.Second)
+	if s.udsClient != nil {
+		s.udsClient.Close()
+		s.udsClient = nil
+	}
+	if p.RustUDSPath != "" && p.IPCAuthToken != "" {
+		s.udsClient = uds.New(p.RustUDSPath, p.IPCAuthToken, ContractVersion)
+	}
+	s.crawlEngine = &crawl.Engine{
+		HTTP:          s.client,
+		Ledger:        ledger,
+		UDS:           s.udsClient,
+		DataHome:      p.DataHome,
+		AllowLoopback: s.allowLoopback,
+	}
 	s.ready = true
 	s.mu.Unlock()
 
@@ -189,7 +214,12 @@ func (s *Service) handleInitialize(_ *string, raw json.RawMessage) (any, *rpc.Er
 func (s *Service) handleShutdown(_ *string, _ json.RawMessage) (any, *rpc.Error) {
 	s.mu.Lock()
 	s.stopping = true
+	udsCli := s.udsClient
+	s.udsClient = nil
 	s.mu.Unlock()
+	if udsCli != nil {
+		udsCli.Close()
+	}
 	s.persistHealth()
 	select {
 	case <-s.stopCh:

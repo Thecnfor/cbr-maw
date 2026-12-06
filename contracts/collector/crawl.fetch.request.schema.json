@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/collector/crawl.fetch.request.schema.json",
+  "title": "crawl.fetch 请求信封",
+  "description": "JSON-RPC 2.0 请求信封；method 固定为 crawl.fetch。",
+  "type": "object",
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "const": "crawl.fetch"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "policy_doc",
+            "media_tone",
+            "osint_general",
+            null
+          ]
+        },
+        "domain": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_modified": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "follow_attachments": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "retention_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus",
+            null
+          ]
+        },
+        "sink": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "rust_uds",
+            "spool_only",
+            null
+          ],
+          "default": "spool_only"
+        },
+        "idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

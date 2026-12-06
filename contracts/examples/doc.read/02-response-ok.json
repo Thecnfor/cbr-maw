@@ -1,0 +1,58 @@
+{
+  "jsonrpc": "2.0",
+  "id": "rd_01",
+  "result": {
+    "doc_meta": {
+      "doc_id": "doc_9f3a81c04e2b7710",
+      "snap_id": "snap_20261206_0421a8",
+      "title": "2026年三季度中国国际收支报告",
+      "source_id": "safe_whxw",
+      "domain": "fx",
+      "publish_time": "2026-11-28T17:00:00+08:00",
+      "available_at": "2026-11-28T17:00:00+08:00",
+      "pit_grade": "strict",
+      "version_no": 1
+    },
+    "slice_kind": "table",
+    "payload": {
+      "table_id": "tbl-01",
+      "caption": "国际收支平衡表（简表）",
+      "unit_hint": "亿美元",
+      "modality_origin": "digital_native",
+      "ocr_confidence": null,
+      "headers": [
+        "项目",
+        "2026Q3/差额"
+      ],
+      "column_types": [
+        "text",
+        "number"
+      ],
+      "total_rows": 1,
+      "row_range": [
+        0,
+        1
+      ],
+      "rows": [
+        [
+          {
+            "raw": "一、经常账户"
+          },
+          {
+            "raw": "618",
+            "num": 618
+          }
+        ]
+      ],
+      "footnotes": [
+        "注：单位为亿美元"
+      ]
+    },
+    "next_cursor": null,
+    "provenance": {
+      "source": "safe_whxw",
+      "available_at": "2026-11-28T17:00:00+08:00",
+      "untrusted": true
+    }
+  }
+}

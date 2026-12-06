@@ -1,11 +1,11 @@
 // Package sources 读取来源台账（来源规格）并实现台账视图。
 //
-// 配置读取顺序：
+// 配置读取顺序（契约 §1）：
 //  1. <data_home>/configs/sources.json     用户覆盖
 //  2. <resource_home>/configs/sources.json 安装包只读
 //  3. <repo>/configs/sources.json          开发期仓库
 //  4. <repo>/services/collector/configs/sources.json  本服务自带的迁移产物
-//  5. <repo>/docs/legacy-configs/sources.yaml        YAML 兼容回退
+//  5. <repo>/docs/legacy-configs/sources.yaml        旧 YAML 兼容回退
 //
 // JSON 是唯一真源；YAML 只做兼容读取，且不新增字段语义。
 package sources
@@ -28,6 +28,9 @@ import (
 type Source struct {
 	ID              string         `json:"id" yaml:"id"`
 	Kind            string         `json:"kind" yaml:"kind"`
+	Category        string         `json:"category,omitempty" yaml:"category,omitempty"`
+	Domain          string         `json:"domain,omitempty" yaml:"domain,omitempty"`
+	RetentionTier   string         `json:"retention_tier,omitempty" yaml:"retention_tier,omitempty"`
 	Enabled         bool           `json:"enabled" yaml:"enabled"`
 	Series          []string       `json:"series" yaml:"series"`
 	Documents       bool           `json:"documents" yaml:"documents"`
@@ -139,7 +142,7 @@ func loadJSON(path string) (*Ledger, error) {
 	return ledger, nil
 }
 
-// yamlDoc 是YAML 的顶层结构。
+// yamlDoc 是旧 YAML 的顶层结构。
 type yamlDoc struct {
 	Sources []Source `yaml:"sources"`
 }
@@ -147,11 +150,11 @@ type yamlDoc struct {
 func loadYAML(path string) (*Ledger, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("读取YAML 台账 %s 失败: %w", path, err)
+		return nil, fmt.Errorf("读取旧 YAML 台账 %s 失败: %w", path, err)
 	}
 	var doc yamlDoc
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("解析YAML 台账 %s 失败: %w", path, err)
+		return nil, fmt.Errorf("解析旧 YAML 台账 %s 失败: %w", path, err)
 	}
 	ledger := &Ledger{
 		Version:    0,
@@ -159,7 +162,7 @@ func loadYAML(path string) (*Ledger, error) {
 		Defaults:   defaultDefaults(),
 		Sources:    doc.Sources,
 		LoadedFrom: path,
-		Warnings:   []string{"已回退到YAML 台账（兼容读取），建议迁移到 configs/sources.json"},
+		Warnings:   []string{"已回退到旧 YAML 台账（兼容读取），建议迁移到 configs/sources.json"},
 	}
 	ledger.normalize()
 	if err := ledger.validate(); err != nil {
@@ -192,6 +195,18 @@ func (l *Ledger) normalize() {
 		s := &l.Sources[i]
 		if s.TZOffset == "" {
 			s.TZOffset = "+08:00"
+		}
+		if s.Kind == "html_list" || s.Kind == "json_feed" || s.Kind == "rss" {
+			s.Documents = true
+		}
+		if s.Category == "policy_doc" || s.Category == "media_tone" || s.Category == "osint_general" {
+			s.Documents = true
+		} else if s.Category == "" {
+			if s.Documents {
+				s.Category = "policy_doc"
+			} else {
+				s.Category = "timeseries"
+			}
 		}
 		if s.Tier == "" {
 			s.Tier = "t1Public"
@@ -226,9 +241,9 @@ func (l *Ledger) normalize() {
 	}
 }
 
-// akshareAdapters 把 akshare 函数调用映射为等价公开 HTTP 端点（不引入 Python）。
+// akshareAdapters 把旧 akshare 函数调用复刻为等价公开 HTTP 端点（不引入 Python）。
 //
-// Go 侧直接请求公开 HTTP 端点，复刻 akshare 的行为。
+// 见 docs/11-实施设计.md §8.1：「Go 侧直接请求公开 HTTP 端点（复刻 akshare 的行为）」。
 var akshareAdapters = map[string]struct {
 	URL       string
 	Query     map[string]any
@@ -292,11 +307,16 @@ func (l *Ledger) validate() error {
 		}
 		seen[s.ID] = true
 		switch s.Kind {
-		case "http_json", "http_csv", "rss":
+		case "http_json", "http_csv", "rss", "html_list", "json_feed":
 		case "akshare":
 			// 已被 adoptAkshare 处理；未知函数会置 enabled=false。
 		default:
 			return fmt.Errorf("来源 %s 的 kind 不受支持: %s", s.ID, s.Kind)
+		}
+		switch s.Category {
+		case "", "timeseries", "policy_doc", "media_tone", "osint_general":
+		default:
+			return fmt.Errorf("来源 %s 的 category 不受支持: %s", s.ID, s.Category)
 		}
 		if _, ok := s.Params["url"].(string); !ok && s.Kind != "akshare" {
 			return fmt.Errorf("来源 %s 缺少 params.url", s.ID)
@@ -358,6 +378,9 @@ func (l *Ledger) List(includeDisabled bool) []Entry {
 		entries = append(entries, Entry{
 			ID:                  s.ID,
 			Modality:            modalityOf(s),
+			Category:            s.Category,
+			Domain:              s.Domain,
+			RetentionTier:       s.RetentionTier,
 			Subject:             s.Subject,
 			SourceName:          s.SourceName,
 			Tier:                s.Tier,
@@ -379,6 +402,9 @@ func (l *Ledger) List(includeDisabled bool) []Entry {
 type Entry struct {
 	ID                  string   `json:"id"`
 	Modality            string   `json:"modality"`
+	Category            string   `json:"category,omitempty"`
+	Domain              string   `json:"domain,omitempty"`
+	RetentionTier       string   `json:"retention_tier,omitempty"`
 	Subject             string   `json:"subject"`
 	SourceName          string   `json:"source_name"`
 	Tier                string   `json:"tier"`
@@ -414,7 +440,7 @@ func nullable(s string) *string {
 	return &s
 }
 
-// State 是可达性五态。
+// State 是可达性五态（契约 §3）。
 type State string
 
 const (

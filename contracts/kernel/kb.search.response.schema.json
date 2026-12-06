@@ -172,6 +172,54 @@
             "null"
           ],
           "description": "来源 ID"
+        },
+        "domain": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "信息域标签"
+        },
+        "available_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PIT 可用时点（RFC3339）"
+        },
+        "pit_grade": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "strict",
+            "derived",
+            "unverified_publish_time",
+            null
+          ],
+          "description": "PIT 时点等级"
+        },
+        "modality_origin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "digital_native",
+            "hybrid_pdf",
+            "ocr_derived",
+            "transcript",
+            null
+          ],
+          "description": "模态来源"
+        },
+        "ocr_confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "OCR 平均置信度（仅 ocr_derived 有值）"
         }
       },
       "required": [

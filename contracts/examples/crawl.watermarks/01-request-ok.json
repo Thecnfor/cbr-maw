@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": "w_1",
+  "method": "crawl.watermarks",
+  "params": {
+    "source_id": "safe_whxw",
+    "canonical_urls": []
+  }
+}

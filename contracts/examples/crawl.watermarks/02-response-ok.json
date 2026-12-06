@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": "w_1",
+  "result": {
+    "watermarks": [
+      {
+        "canonical_url": "https://www.safe.gov.cn/safe/2026/1128/report.html",
+        "etag": "\"67482a-12f0\"",
+        "last_modified": "Sat, 28 Nov 2026 09:00:00 GMT",
+        "last_content_hash": "81c04e2b7710",
+        "last_doc_id": "doc_9f3a81c04e2b7710",
+        "last_fetched_at": "2026-11-28T10:05:00Z"
+      }
+    ]
+  }
+}

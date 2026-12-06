@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/kernel/internal.auth.request.schema.json",
+  "title": "internal.auth 请求信封",
+  "description": "JSON-RPC 2.0 请求信封；method 固定为 internal.auth。",
+  "type": "object",
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "const": "internal.auth"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "contract_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "client": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ipc_auth_token": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "contract_version",
+        "client",
+        "ipc_auth_token"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

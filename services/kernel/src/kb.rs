@@ -1,4 +1,4 @@
-//! 知识库：BM25 + 哈希向量 + RRF 混合检索（对齐参考实现 `knowledge/{_index,vector}.py`）。
+//! 知识库：BM25 + 哈希向量 + RRF 混合检索（对齐旧版 `knowledge/{_index,vector}.py`）。
 //!
 //! 默认离线可用、无外部依赖、确定性：中文按「单字 + 相邻二元组」切分，
 //! 英文/数字按小写词切分（保留 `_ + - .`）；向量用 hashing trick（signed hash）+ L2 归一化。
@@ -84,6 +84,11 @@ pub struct Chunk {
     pub text: String,
     pub index_text: String,
     pub chunk_index: usize,
+    pub available_at: Option<String>,
+    pub pit_grade: Option<String>,
+    pub domain: Option<String>,
+    pub modality_origin: Option<String>,
+    pub ocr_confidence: Option<f64>,
 }
 
 /// 文档（语料解析中间结构）。
@@ -408,6 +413,12 @@ pub fn build_chunks(documents: &[Document]) -> Vec<Chunk> {
                 text: piece,
                 index_text,
                 chunk_index: idx,
+                // 本地语料 corpus/*.md 为人工整理的原生电子文本；可得时点未知时不伪造。
+                available_at: None,
+                pit_grade: None,
+                domain: None,
+                modality_origin: Some("digital_native".to_string()),
+                ocr_confidence: None,
             });
         }
     }
@@ -618,12 +629,13 @@ pub fn corpus_hash(corpus_dir: &str) -> Result<String> {
     Ok(crate::canon::sha256_text(&material))
 }
 
-/// 从库中读回全部切片。
+/// 从库中读回全部切片（走只读连接池）。
 pub fn load_chunks(ws: &Workspace) -> Result<Vec<Chunk>> {
-    let mut stmt = ws
-        .conn
+    let ro = ws.read_conn()?;
+    let mut stmt = ro
         .prepare(
-            "SELECT chunk_id, doc_id, title, source, publish_time, url, tags, section, text, index_text, chunk_index \
+            "SELECT chunk_id, doc_id, title, source, publish_time, url, tags, section, text, index_text, chunk_index, \
+                    CAST(available_at AS VARCHAR), pit_grade, domain, modality_origin, ocr_confidence \
              FROM kb_chunks ORDER BY chunk_id",
         )
         .map_err(|e| KernelError::internal(e.to_string()))?;
@@ -658,6 +670,11 @@ pub fn load_chunks(ws: &Workspace) -> Result<Vec<Chunk>> {
             text: row.get(8).unwrap_or_default(),
             index_text: row.get(9).unwrap_or_default(),
             chunk_index: row.get::<usize, i64>(10).unwrap_or(0) as usize,
+            available_at: row.get::<usize, Option<String>>(11).ok().flatten(),
+            pit_grade: row.get::<usize, Option<String>>(12).ok().flatten(),
+            domain: row.get::<usize, Option<String>>(13).ok().flatten(),
+            modality_origin: row.get::<usize, Option<String>>(14).ok().flatten(),
+            ocr_confidence: row.get::<usize, Option<f64>>(15).ok().flatten(),
         });
     }
     Ok(chunks)
@@ -704,9 +721,22 @@ pub fn search(
         .and_then(|f| f.get("source_id"))
         .and_then(|v| v.as_str());
 
+    let pit_strict = filters
+        .and_then(|f| f.get("pit_strict"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
     let candidates: Vec<&Chunk> = chunks
         .iter()
-        .filter(|c| c.publish_time.as_str() <= day)
+        .filter(|c| {
+            let eff = c
+                .available_at
+                .as_deref()
+                .map(|s| &s[..10.min(s.len())])
+                .unwrap_or(c.publish_time.as_str());
+            eff <= day
+        })
+        .filter(|c| !pit_strict || c.pit_grade.as_deref() != Some("unverified_publish_time"))
         .filter(|c| {
             wanted_tags.is_empty()
                 || wanted_tags.is_subset(&c.tags.iter().map(|t| t.to_lowercase()).collect())
@@ -776,6 +806,11 @@ pub fn search(
                 "title": chunk.title,
                 "url": chunk.url,
                 "tags": chunk.tags,
+                "domain": chunk.domain,
+                "available_at": chunk.available_at.clone().unwrap_or_else(|| chunk.publish_time.clone()),
+                "pit_grade": chunk.pit_grade.clone().unwrap_or_else(|| "strict".to_string()),
+                "modality_origin": chunk.modality_origin.clone().unwrap_or_else(|| "digital_native".to_string()),
+                "ocr_confidence": chunk.ocr_confidence,
             })
         })
         .collect())

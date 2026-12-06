@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/collector/crawl.transform.request.schema.json",
+  "title": "crawl.transform 请求信封",
+  "description": "JSON-RPC 2.0 请求信封；method 固定为 crawl.transform。",
+  "type": "object",
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "const": "crawl.transform"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "input_kind": {
+          "type": "string",
+          "enum": [
+            "browser_capture",
+            "local_file"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "raw_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "xhr_json_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fetched_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "policy_doc",
+            "media_tone",
+            "osint_general",
+            null
+          ]
+        },
+        "domain": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retention_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus",
+            null
+          ]
+        },
+        "sink": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "rust_uds",
+            "spool_only",
+            null
+          ],
+          "default": "spool_only"
+        },
+        "idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "input_kind",
+        "url",
+        "raw_path",
+        "fetched_at"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

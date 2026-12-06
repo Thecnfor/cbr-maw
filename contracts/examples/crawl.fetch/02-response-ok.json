@@ -1,0 +1,45 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cf_1",
+  "result": {
+    "status": "ok",
+    "doc_id": "doc_9f3a81c04e2b7710",
+    "snap_id": "snap_20261206_0421a8",
+    "canonical_url": "https://www.safe.gov.cn/safe/2026/1128/report.html",
+    "final_url": "https://www.safe.gov.cn/safe/2026/1128/report.html",
+    "http_status": 200,
+    "title": "2026年三季度中国国际收支报告",
+    "publish_time": "2026-11-28T17:00:00+08:00",
+    "available_at": "2026-11-28T17:00:00+08:00",
+    "pit_grade": "strict",
+    "modality_origin": "digital_native",
+    "summary_lead": "2026年前三季度，我国经常账户顺差保持在合理均衡区间。",
+    "outline": [
+      {
+        "section_id": "sec-1",
+        "level": 2,
+        "heading": "一、经常账户运行情况",
+        "char_count": 1420,
+        "table_ids": [
+          "tbl-01"
+        ]
+      }
+    ],
+    "tables_meta": [
+      {
+        "table_id": "tbl-01",
+        "caption": "国际收支平衡表（简表）",
+        "unit_hint": "亿美元",
+        "headers": [
+          "项目",
+          "2026Q3/差额"
+        ],
+        "row_count": 12,
+        "modality_origin": "digital_native"
+      }
+    ],
+    "attachments": [],
+    "spool_path": "/tmp/spool/fetch_sess01_8f91c2/batch_001.bundle.ndjson",
+    "bundle_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "as_of": {
+      "type": "string",
+      "minLength": 1
+    },
+    "domain": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "cn",
+            "global"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "start": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "end": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aggregation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "mean",
+            "median"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "as_of"
+  ],
+  "additionalProperties": false
+}

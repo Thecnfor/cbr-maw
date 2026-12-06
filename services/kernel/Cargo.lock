@@ -912,13 +912,18 @@ dependencies = [
  "duckdb",
  "fastembed",
  "futures",
+ "image",
  "lance-index",
  "lancedb",
+ "ndarray 0.17.2",
+ "ort",
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "socket2",
  "tempfile",
  "tokio",
+ "zstd 0.13.6",
 ]
 
 [[package]]

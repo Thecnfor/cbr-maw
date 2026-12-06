@@ -1,0 +1,15 @@
+{
+  "jsonrpc": "2.0",
+  "id": "auth_1",
+  "error": {
+    "code": -32008,
+    "message": "UDS 未鉴权",
+    "data": {
+      "kind": "E_NOT_INITIALIZED",
+      "retryable": false,
+      "detail": {
+        "reason": "UDS 首帧鉴权令牌无效或缺失"
+      }
+    }
+  }
+}

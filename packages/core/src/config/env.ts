@@ -82,7 +82,11 @@ export function extractUiFlags(env: CbrEnv = getCbrEnv()): UiRuntimeFlags {
 
 /** 解析桌面端与 CLI/MCP 共享的本地 IPC Socket（Unix UDS / Windows Named Pipe）。 */
 export function resolveIpcSocketPath(dataHome: string, env: CbrEnv = getCbrEnv()): string {
-  if (env.CBR_SOCKET_PATH) return path.resolve(env.CBR_SOCKET_PATH);
+  if (env.CBR_SOCKET_PATH) {
+    return env.CBR_SOCKET_PATH.startsWith('\\\\.\\pipe\\')
+      ? env.CBR_SOCKET_PATH
+      : path.resolve(env.CBR_SOCKET_PATH);
+  }
   if (process.platform === 'win32') {
     const hash = crypto.createHash('sha1').update(dataHome).digest('hex').slice(0, 10);
     return `\\\\.\\pipe\\cbr-maw-${hash}`;

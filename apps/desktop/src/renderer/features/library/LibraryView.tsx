@@ -37,6 +37,8 @@ import { orpcClient } from '../../lib/orpc';
 import type { SituationOverview } from '../../lib/types';
 import { useCaseStore } from '../../store/case';
 import { useRegisterPageContext, useRegisterViewContext } from '../../store/pageContext';
+import { LibraryCapturePanel } from './LibraryCapturePanel';
+import { LibraryDocumentsPanel } from './LibraryDocumentsPanel';
 import { UploadWizard } from './UploadWizard';
 
 const DIMENSIONS = [
@@ -57,7 +59,7 @@ const SOURCE_STATE: Record<string, { label: string; tone: Tone }> = {
   unknown: { label: '未探测', tone: 'neutral' },
 };
 
-type LibraryTab = 'sources' | 'inbox' | 'memory';
+type LibraryTab = 'sources' | 'documents' | 'capture' | 'inbox' | 'memory';
 
 /** v9 用显式特性树：只注册排序与文本比较器，避免把全部内建排序函数打进包里。 */
 const sourceFeatures = tableFeatures({
@@ -91,17 +93,15 @@ export const LibraryView: React.FC = () => {
     refetch: refetchMemory,
     isLoading: memoryLoading,
   } = useQuery({
-    queryKey: ['library-memory', memQuery],
-    queryFn: async () =>
-      (await orpcClient.situation.overview()) as unknown as {
-        hits?: Array<Record<string, unknown>>;
-      },
+    queryKey: ['library-memory', memQuery, asOf],
+    queryFn: () => orpcClient.knowledge.memory({ q: memQuery, as_of: asOf }),
     enabled: tab === 'memory',
   });
 
   const sources: Array<Record<string, unknown>> = sourcesData?.list?.sources ?? [];
   const healthEntries: Array<Record<string, unknown>> = sourcesData?.health?.entries ?? [];
-  const hits: Array<Record<string, unknown>> = memoryData?.hits ?? [];
+  const memResult = (memoryData?.res ?? {}) as { hits?: Array<Record<string, unknown>> };
+  const hits: Array<Record<string, unknown>> = memResult.hits ?? [];
 
   interface SourceRow {
     id: string;
@@ -288,6 +288,8 @@ export const LibraryView: React.FC = () => {
 
         <TabsList ariaLabel="资料库分区" className="mt-3">
           <TabsTrigger value="sources">数据源台账</TabsTrigger>
+          <TabsTrigger value="documents">入库文档</TabsTrigger>
+          <TabsTrigger value="capture">网页采集</TabsTrigger>
           <TabsTrigger value="inbox">上传解析</TabsTrigger>
           <TabsTrigger value="memory">案例记忆</TabsTrigger>
         </TabsList>
@@ -364,6 +366,14 @@ export const LibraryView: React.FC = () => {
               </dl>
             </div>
           </Sheet>
+        </TabsPanel>
+
+        <TabsPanel value="documents">
+          <LibraryDocumentsPanel asOf={asOf} />
+        </TabsPanel>
+
+        <TabsPanel value="capture">
+          <LibraryCapturePanel asOf={asOf} />
         </TabsPanel>
 
         <TabsPanel value="inbox" className="space-y-3">

@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cmp_1",
+  "method": "archive.compact",
+  "params": {
+    "prune_ephemeral_before": "2026-11-22T00:00:00Z",
+    "compact_vectors": true,
+    "checkpoint_duckdb": true,
+    "verify_cas": true,
+    "idempotency_key": "compact_20261206"
+  }
+}

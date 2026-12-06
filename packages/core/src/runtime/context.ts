@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DecisionCard, NotifyConfig } from '@cbr-maw/contracts';
@@ -8,6 +9,7 @@ import { InvestigationOrchestrator } from '../agents/orchestrator.js';
 import { AnnotationStore } from '../collab/annotations.js';
 import { BrainstormSandbox } from '../collab/brainstorm.js';
 import { ProposalInbox } from '../collab/inbox.js';
+import { getCbrEnv } from '../config/env.js';
 import { ensureDataLayout } from '../config/paths.js';
 import { TrajectoryRecorder } from '../evaluation/trajectory.js';
 import type { ExperimentReport } from '../experiments/runner.js';
@@ -22,6 +24,16 @@ import { StewardService } from '../monitor/steward.js';
 import { FileSecretStore, type SecretStore } from '../secrets/secret-store.js';
 import { SidecarSupervisor } from '../sidecar/supervisor.js';
 import { CollectorClient, KernelClient } from '../sidecar/typed-client.js';
+
+export interface OsintBundleResult {
+  status: 'ok' | 'need_login' | 'restricted' | 'blocked_navigation' | 'timeout' | 'error';
+  final_url?: string;
+  http_status?: number;
+  raw_body_path?: string;
+  raw_sha256?: string;
+  xhr_json_path?: string | null;
+  reason?: string;
+}
 
 export interface OsintBridge {
   capturePage(
@@ -40,7 +52,21 @@ export interface OsintBridge {
     url: string;
     responses: Array<{ url: string; json: unknown }>;
   }>;
-  openLogin(url: string): Promise<void>;
+  sessionFetch?(input: {
+    request_id: string;
+    url: string;
+    headers?: Record<string, string>;
+    timeout_ms?: number;
+    spool_dir: string;
+  }): Promise<OsintBundleResult>;
+  renderBundle?(input: {
+    request_id: string;
+    url: string;
+    timeout_ms?: number;
+    capture_xhr?: boolean;
+    spool_dir: string;
+  }): Promise<OsintBundleResult>;
+  openLogin(url: string, timeoutMs?: number): Promise<void>;
 }
 
 export interface CoreRuntimeOptions {
@@ -113,14 +139,25 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
   const workspace = path.join(dataHome, 'workspaces', 'default.duckdb');
   fs.mkdirSync(path.dirname(workspace), { recursive: true });
 
+  const env = getCbrEnv();
+  const ipcAuthToken = crypto.randomBytes(32).toString('hex');
   const ext = process.platform === 'win32' ? '.exe' : '';
+  const kernelArgs = ['--workspace', workspace, '--data-home', dataHome, '--resource-home', repoRoot];
+  if (env.CBR_MODEL_DIR) {
+    kernelArgs.push('--model-dir', env.CBR_MODEL_DIR);
+  }
   const kernelSupervisor = new SidecarSupervisor({
     name: 'kernel',
     binaryPath: path.join(repoRoot, 'build', 'bin', `cbr-kernel${ext}`),
-    args: ['--workspace', workspace, '--data-home', dataHome, '--resource-home', repoRoot],
+    args: kernelArgs,
     workspace,
     dataHome,
     resourceHome: repoRoot,
+    extraInitParams: {
+      enable_uds: true,
+      ipc_auth_token: ipcAuthToken,
+      ...(env.CBR_MODEL_DIR ? { model_dir: env.CBR_MODEL_DIR } : {}),
+    },
   });
 
   const collectorSupervisor = new SidecarSupervisor({
@@ -130,6 +167,16 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
     workspace,
     dataHome,
     resourceHome: repoRoot,
+    extraInitParams: async () => {
+      try {
+        await kernelSupervisor.ensureStarted();
+      } catch {
+        // 内核未就绪时不阻塞采集器独立做台账与静态探测
+      }
+      return kernelSupervisor.rustUdsPath
+        ? { rust_uds_path: kernelSupervisor.rustUdsPath, ipc_auth_token: ipcAuthToken }
+        : {};
+    },
   });
 
   const kernel = new KernelClient(kernelSupervisor);
@@ -176,6 +223,7 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
   const monitor = new MonitorService({
     dataHome,
     kernel: kernelSupervisor,
+    collector: collectorSupervisor,
     runInvestigation: (asOf) =>
       orchestrator.run({
         asOf,

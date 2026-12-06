@@ -51,6 +51,7 @@ for (const prompt of registry.prompts ?? []) {
     parts.push(
       fs
         .readFileSync(file, 'utf8')
+        .replace(/\r\n/g, '\n')
         .replace(VAR_RE, (_all, name) => (name in vars ? vars[name] : `{{${name}}}`)),
     );
   }
@@ -71,7 +72,7 @@ for (const prompt of registry.prompts ?? []) {
     fs.writeFileSync(snapFile, rendered, 'utf8');
     written++;
   } else {
-    const prev = fs.readFileSync(snapFile, 'utf8');
+    const prev = fs.readFileSync(snapFile, 'utf8').replace(/\r\n/g, '\n');
     if (prev !== rendered) {
       problems.push(`${prompt.id}: 快照不一致（如属预期变更，运行 pnpm prompts:test -- --update）`);
     }

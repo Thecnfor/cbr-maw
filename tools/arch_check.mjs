@@ -45,7 +45,7 @@ function walk(dir) {
     ) {
       continue;
     }
-    const rel = path.relative(ROOT, full);
+    const rel = path.relative(ROOT, full).replace(/\\/g, '/');
     const content = fs.readFileSync(full, 'utf8');
     const codeOnly = stripComments(content);
     const lines = content.split('\n').length;

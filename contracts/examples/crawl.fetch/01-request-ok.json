@@ -1,0 +1,15 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cf_1",
+  "method": "crawl.fetch",
+  "params": {
+    "url": "https://www.safe.gov.cn/safe/2026/1128/report.html",
+    "source_id": "safe_whxw",
+    "category": "policy_doc",
+    "domain": "fx",
+    "follow_attachments": true,
+    "retention_tier": "ephemeral_snap",
+    "sink": "rust_uds",
+    "idempotency_key": "fetch_sess01_8f91c2"
+  }
+}

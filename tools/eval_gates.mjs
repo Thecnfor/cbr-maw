@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * 评测硬门槛 CLI。
@@ -22,7 +22,7 @@ const dataHome = arg('data-home', process.env.CBR_DATA_HOME || path.join(ROOT, '
 const limit = Number(arg('limit', '200'));
 const tracesDir = path.join(dataHome, 'traces');
 
-const { evaluateCards } = await import(path.join(ROOT, 'packages/core/dist/index.js'));
+const { evaluateCards } = await import(pathToFileURL(path.join(ROOT, 'packages/core/dist/index.js')).href);
 
 if (!fs.existsSync(tracesDir)) {
   console.log(`评测：未找到 traces 目录（${tracesDir}），无决策卡可评测，按通过处理。`);

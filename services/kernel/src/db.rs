@@ -6,11 +6,15 @@ use crate::workspace::Workspace;
 use duckdb::types::Value as DuckValue;
 use serde_json::{json, Map, Value};
 
-/// 视图白名单。
-pub const VIEWS: [&str; 10] = [
+/// 视图白名单（contracts/README.md §3）。
+pub const VIEWS: [&str; 14] = [
     "market_daily",
     "macro_monthly",
     "documents",
+    "doc_sections",
+    "doc_tables",
+    "mediatone_daily",
+    "crawl_state",
     "series_catalog",
     "pit_observations",
     "data_cards",
@@ -55,9 +59,33 @@ fn spec_for(view: &str) -> Option<ViewSpec> {
         },
         "documents" => ViewSpec {
             source: "documents",
-            as_of_column: Some("publish_time"),
-            filters: &[("source", "source"), ("doc_id", "doc_id"), ("start", "publish_time"), ("end", "publish_time")],
-            order_by: "publish_time ASC",
+            as_of_column: Some("COALESCE(available_at, publish_time)"),
+            filters: &[("source", "source"), ("source_id", "source_id"), ("category", "category"), ("domain", "domain"), ("doc_id", "doc_id"), ("start", "COALESCE(available_at, publish_time)"), ("end", "COALESCE(available_at, publish_time)")],
+            order_by: "COALESCE(available_at, publish_time) ASC",
+        },
+        "doc_sections" => ViewSpec {
+            source: "doc_sections",
+            as_of_column: None,
+            filters: &[("doc_id", "doc_id"), ("section_id", "section_id")],
+            order_by: "start_line ASC",
+        },
+        "doc_tables" => ViewSpec {
+            source: "doc_tables",
+            as_of_column: None,
+            filters: &[("doc_id", "doc_id"), ("table_id", "table_id"), ("modality_origin", "modality_origin")],
+            order_by: "table_id ASC",
+        },
+        "mediatone_daily" => ViewSpec {
+            source: "mediatone_daily",
+            as_of_column: Some("release_time"),
+            filters: &[("domain", "domain"), ("start", "obs_date"), ("end", "obs_date")],
+            order_by: "obs_date ASC",
+        },
+        "crawl_state" => ViewSpec {
+            source: "crawl_state",
+            as_of_column: None,
+            filters: &[("source_id", "source_id"), ("canonical_url", "canonical_url"), ("last_status", "last_status")],
+            order_by: "last_fetched_at DESC",
         },
         "data_cards" => ViewSpec {
             source: "series_meta",
@@ -260,8 +288,8 @@ pub fn query_ordered(
         effective_limit + 1
     );
 
-    let read_conn = ws.read_conn()?;
-    let mut stmt = read_conn
+    let ro = ws.read_conn()?;
+    let mut stmt = ro
         .prepare(&sql)
         .map_err(|e| KernelError::internal(format!("准备查询失败: {e}")))?;
     let param_refs: Vec<&dyn duckdb::ToSql> = params.iter().map(|p| p.as_ref()).collect();

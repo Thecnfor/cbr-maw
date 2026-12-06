@@ -302,9 +302,17 @@ func extractDocuments(table Table) []parse.Document {
 		if sourceIdx >= 0 && strings.TrimSpace(row[sourceIdx]) != "" {
 			source = strings.TrimSpace(row[sourceIdx])
 		}
+		var pubPtr *string
+		pitGrade := "unverified_publish_time"
+		if publish != "" {
+			p := publish
+			pubPtr = &p
+			pitGrade = "strict"
+		}
 		out = append(out, parse.Document{
 			DocID:       docID,
-			PublishTime: publish,
+			PublishTime: pubPtr,
+			PitGrade:    pitGrade,
 			Source:      source,
 			Title:       title,
 			Body:        body,

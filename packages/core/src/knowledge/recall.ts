@@ -40,6 +40,10 @@ interface KbHit {
   source_id?: string;
   score?: number;
   published_at?: string;
+  available_at?: string;
+  pit_grade?: string;
+  modality_origin?: string;
+  ocr_confidence?: number | null;
   /** 可选的信息域标签，由内核在具备时回填。 */
   domain?: string;
 }
@@ -114,9 +118,12 @@ export async function recall(deps: RecallDeps, req: RecallRequest): Promise<Reca
         query: req.query,
         as_of: req.as_of,
         top_k: req.limit,
+        filters: { pit_strict: req.pit_strict },
       })) as { hits?: KbHit[] };
       for (const hit of res?.hits ?? []) {
-        const record = { available_at: hit.published_at };
+        if (req.pit_strict && hit.pit_grade === 'unverified_publish_time') continue;
+        const effectiveAvail = hit.available_at ?? hit.published_at;
+        const record = { available_at: effectiveAvail };
         if (!pitOk(record, req)) continue;
         if (allowed.length > 0 && !tagDomainAllowed(allowed, hit.domain)) continue;
         hits.push({
@@ -125,8 +132,13 @@ export async function recall(deps: RecallDeps, req: RecallRequest): Promise<Reca
           title: String(hit.document_id ?? '知识库片段').slice(0, 120),
           excerpt: String(hit.text ?? '').slice(0, 240),
           score: typeof hit.score === 'number' ? hit.score : null,
-          ...(hit.published_at ? { available_at: hit.published_at } : {}),
-          provenance: { source_id: hit.source_id ?? null },
+          ...(effectiveAvail ? { available_at: effectiveAvail } : {}),
+          provenance: {
+            source_id: hit.source_id ?? null,
+            ...(hit.pit_grade ? { pit_grade: hit.pit_grade } : {}),
+            ...(hit.modality_origin ? { modality_origin: hit.modality_origin } : {}),
+            ...(hit.ocr_confidence !== undefined ? { ocr_confidence: hit.ocr_confidence } : {}),
+          },
         });
       }
     } catch {

@@ -130,7 +130,8 @@ export function computeLedgerStats(entries: LedgerEntry[]): LedgerStats {
 export interface MonitorServiceOptions {
   dataHome: string;
   kernel: SidecarSupervisor;
-  /** 执行一次完整研判（由 server 注入，避免 core 反向依赖 orchestrator 实例）。 */
+  collector?: SidecarSupervisor;
+  /** 执行一次完整研判（由宿主注入，避免反向依赖编排器实例）。 */
   runInvestigation: (asOf: string) => Promise<DecisionCard>;
   /** 读取指定 run 的决策卡。 */
   resolveCard: ResolveCard;
@@ -398,5 +399,61 @@ export class MonitorService {
 
   getLedger(): LedgerEntry[] {
     return this.ledger;
+  }
+
+  /**
+   * 后台增量文档巡检：拉取启用中的政策公告与媒体情绪源直投内核，并按需清理过期临时快照。
+   */
+  async runCrawlerSweep(sourceIds?: string[]): Promise<{
+    crawled: unknown;
+    compacted: unknown;
+  }> {
+    if (!this.opts.collector) {
+      throw new Error('采集器未注入，无法执行后台文档巡检');
+    }
+    let targets = sourceIds ?? [];
+    if (targets.length === 0) {
+      const list = (await this.opts.collector.request('sources.list', { include_disabled: false })) as {
+        sources?: Array<{ id: string; category?: string }>;
+      };
+      targets = (list?.sources ?? [])
+        .filter((s) => s.category === 'policy_doc' || s.category === 'media_tone')
+        .map((s) => s.id);
+    }
+    await this.opts.kernel.ensureStarted();
+    const jobId = `monitor_sweep_${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    const crawled =
+      targets.length > 0
+        ? await this.opts.collector.request(
+            'crawl.batch',
+            {
+              job_id: jobId,
+              source_ids: targets,
+              discovery: 'ledger',
+              max_pages: 120,
+              max_depth: 1,
+              retention_tier: 'permanent_corpus',
+              sink: 'rust_uds',
+            },
+            180_000,
+          )
+        : { job_id: jobId, status: 'ok', fetched: 0 };
+
+    const cutoff = new Date(Date.now() - 14 * 86_400_000).toISOString();
+    const compacted = await this.opts.kernel
+      .request(
+        'archive.compact',
+        {
+          prune_ephemeral_before: cutoff,
+          compact_vectors: true,
+          checkpoint_duckdb: true,
+          verify_cas: false,
+          idempotency_key: `compact_${jobId}`,
+        },
+        60_000,
+      )
+      .catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
+
+    return { crawled, compacted };
   }
 }

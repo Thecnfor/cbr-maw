@@ -1,0 +1,15 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cmp_1",
+  "error": {
+    "code": -32603,
+    "message": "归档校验异常",
+    "data": {
+      "kind": "E_INTERNAL",
+      "retryable": false,
+      "detail": {
+        "reason": "CAS 校验发现损坏归档块"
+      }
+    }
+  }
+}

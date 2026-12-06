@@ -3,7 +3,10 @@
 use crate::error::{KernelError, Result};
 use crate::rpc_eval::kernel_hash;
 use crate::workspace::Workspace;
-use crate::{db, embedder, eval, ingest, kb, memory, pit, tools, workspace, Kernel, CAPABILITIES, CONTRACT_VERSION, VERSION};
+use crate::{
+    db, doc_ingest, embedder, eval, ingest, kb, mediatone, memory, ocr, pit, tools, uds, workspace,
+    Kernel, CAPABILITIES, CONTRACT_VERSION, VERSION,
+};
 use serde_json::{json, Value};
 
 impl Kernel {
@@ -11,6 +14,9 @@ impl Kernel {
         match method {
             "initialize" => self.initialize(params),
             "shutdown" => {
+                if let Some(uds_srv) = self.uds_server.take() {
+                    uds_srv.stop();
+                }
                 self.shutdown_requested = true;
                 Ok(json!({"stopped": true}))
             }
@@ -40,6 +46,11 @@ impl Kernel {
             "db.query" => self.db_query(params),
             "db.write" => self.db_write(params),
             "pit.ingest" => self.pit_ingest(params),
+            "crawl.watermarks" => doc_ingest::crawl_watermarks(&self.doc_context()?, params),
+            "doc.ingest" => doc_ingest::doc_ingest(&self.doc_context()?, params),
+            "doc.read" => doc_ingest::doc_read(&self.doc_context()?, params),
+            "mediatone.compute" => mediatone::compute(self.workspace()?, params),
+            "archive.compact" => doc_ingest::archive_compact(&self.doc_context()?, params),
             "kb.index" => self.kb_index(params),
             "kb.search" => self.kb_search(params),
             "series.suggest" => self.series_suggest(params),
@@ -90,9 +101,26 @@ impl Kernel {
         if let Some(data_home) = params.get("data_home").and_then(|v| v.as_str()) {
             self.data_home = Some(data_home.to_string());
         }
+        if let Some(model_dir) = params.get("model_dir").and_then(|v| v.as_str()) {
+            if !model_dir.is_empty() {
+                self.model_dir = Some(model_dir.to_string());
+            }
+        }
+        if let Some(old_uds) = self.uds_server.take() {
+            old_uds.stop();
+        }
         if let Some(workspace) = params.get("workspace").and_then(|v| v.as_str()) {
             if !workspace.is_empty() {
-                self.workspace = Some(Workspace::open(std::path::Path::new(workspace))?);
+                let target = std::path::Path::new(workspace);
+                let already_open = self
+                    .workspace
+                    .as_ref()
+                    .map(|ws| crate::same_workspace_path(&ws.path, target))
+                    .unwrap_or(false);
+                if !already_open {
+                    self.workspace = None;
+                    self.workspace = Some(Workspace::open(target)?);
+                }
             }
         }
         if let Some(ws) = &self.workspace {
@@ -125,12 +153,67 @@ impl Kernel {
                     }
                 };
             self.memory = Some(memory::Memory::open(&root, embedder)?);
+
+            let ocr_dir = self
+                .model_dir
+                .clone()
+                .or_else(|| std::env::var("CBR_MODEL_DIR").ok())
+                .map(|p| std::path::PathBuf::from(p).join("ocr"))
+                .unwrap_or_else(|| {
+                    ws.path
+                        .parent()
+                        .unwrap_or(std::path::Path::new("."))
+                        .join("models")
+                        .join("ocr")
+                });
+            self.ocr_engine = Some(std::sync::Arc::new(ocr::OcrEngine::load(&ocr_dir)));
         }
+
+        let mut uds_path_out: Option<String> = None;
+        let auth_token = params
+            .get("ipc_auth_token")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let enable_uds = params
+            .get("enable_uds")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(!auth_token.is_empty());
+        if enable_uds && !auth_token.is_empty() {
+            if let (Some(ws), Some(dh)) = (&self.workspace, &self.data_home) {
+                let explicit_path = params
+                    .get("rust_uds_path")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(std::path::PathBuf::from);
+                let sock_path = explicit_path
+                    .unwrap_or_else(|| uds::default_uds_path(std::path::Path::new(dh), &ws.path));
+                let doc_ctx = self.doc_context()?;
+                match uds::UdsServer::start(
+                    sock_path,
+                    auth_token.to_string(),
+                    CONTRACT_VERSION,
+                    doc_ctx,
+                ) {
+                    Ok(srv) => {
+                        uds_path_out = Some(srv.path().display().to_string());
+                        self.uds_server = Some(srv);
+                    }
+                    Err(e) => {
+                        self.log(
+                            "warn",
+                            "UDS 启动失败，回退仅 stdio 模式",
+                            json!({"error": e.message}),
+                        );
+                    }
+                }
+            }
+        }
+
         self.initialized = true;
         self.log(
             "info",
             "initialize 完成",
-            json!({"contract_version": contract_version}),
+            json!({"contract_version": contract_version, "uds_enabled": uds_path_out.is_some()}),
         );
         Ok(json!({
             "sidecar": "kernel",
@@ -138,7 +221,30 @@ impl Kernel {
             "contract_version": CONTRACT_VERSION,
             "schema_version": workspace::SCHEMA_VERSION,
             "capabilities": CAPABILITIES,
+            "uds_enabled": uds_path_out.is_some(),
+            "rust_uds_path": uds_path_out,
         }))
+    }
+
+    fn doc_context(&mut self) -> Result<doc_ingest::DocContext> {
+        let data_home = self.data_home.clone().unwrap_or_else(|| {
+            self.workspace
+                .as_ref()
+                .and_then(|w| w.path.parent().map(|p| p.display().to_string()))
+                .unwrap_or_else(|| ".".to_string())
+        });
+        let catalog = self.catalog.clone();
+        let ocr = self
+            .ocr_engine
+            .clone()
+            .unwrap_or_else(|| std::sync::Arc::new(ocr::OcrEngine::unavailable("未初始化 OCR")));
+        let ws = self.workspace()?;
+        Ok(doc_ingest::DocContext::from_workspace(
+            ws,
+            std::path::Path::new(&data_home),
+            catalog,
+            ocr,
+        ))
     }
 
     fn db_query(&mut self, params: &Value) -> Result<Value> {

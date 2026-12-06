@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": "mt_1",
+  "method": "mediatone.compute",
+  "params": {
+    "as_of": "2026-12-06T18:00:00+08:00",
+    "domain": "cn",
+    "start": "2026-11-01",
+    "end": "2026-12-06",
+    "aggregation": "mean"
+  }
+}

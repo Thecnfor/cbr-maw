@@ -339,6 +339,9 @@ export async function* streamAgentChat(
         {
           model,
           kernel: runtime.kernel.raw,
+          collector: runtime.collector.raw,
+          dataHome: runtime.dataHome,
+          osint: runtime.osint,
           gate,
           registry,
           threads: runtime.threads,

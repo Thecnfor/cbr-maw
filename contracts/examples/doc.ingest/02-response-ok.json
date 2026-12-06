@@ -1,0 +1,29 @@
+{
+  "jsonrpc": "2.0",
+  "id": "ing_01",
+  "result": {
+    "batch_id": "docbatch_7712a9",
+    "accepted_docs": [
+      {
+        "doc_id": "doc_9f3a81c04e2b7710",
+        "snap_id": "snap_20261206_0421a8",
+        "dedup_action": "inserted",
+        "version_no": 1,
+        "prev_doc_id": null,
+        "ocr_pages": 0,
+        "ocr_confidence": null,
+        "chunks_written": 14,
+        "tables_written": 3,
+        "linked_series": [
+          "market.fx.usdcny"
+        ]
+      }
+    ],
+    "ingested_obs_rows": 0,
+    "mediatone_dates_updated": [
+      "2026-11-28"
+    ],
+    "rejected_docs": [],
+    "index_version": "kb-hybrid-v2"
+  }
+}

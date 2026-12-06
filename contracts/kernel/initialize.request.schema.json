@@ -54,6 +54,20 @@
             "type": "string"
           },
           "description": "客户端能力清单"
+        },
+        "ipc_auth_token": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "可选：UDS 首帧 internal.auth 鉴权令牌；非空时启用本地 UDS 监听"
+        },
+        "enable_uds": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "可选：显式开关本地 AF_UNIX UDS 监听"
         }
       },
       "required": [

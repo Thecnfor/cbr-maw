@@ -53,6 +53,7 @@ export const CbrEnvSchema = z.object({
   CBR_PROFILE: ProfileModeSchema.optional(),
   CBR_IPC_SOCKET: z.enum(['auto', '1', '0']).default('auto'),
   CBR_SOCKET_PATH: z.string().optional(),
+  CBR_MODEL_DIR: z.string().optional(),
   CBR_EMBEDDING: z.enum(['on', 'off']).default('on'),
   ELECTRON_RENDERER_URL: z.string().optional(),
 
@@ -128,6 +129,7 @@ export const ENV_VAR_DESCRIPTORS: readonly EnvVarDescriptor[] = [
     description: '本地 UDS/Named Pipe 开关（auto | 1 | 0），供 CLI/MCP 直连桌面',
   },
   { key: 'CBR_SOCKET_PATH', group: 'runtime', description: '显式覆盖本地 IPC Socket 路径' },
+  { key: 'CBR_MODEL_DIR', group: 'runtime', description: '本地离线模型目录（ONNX 向量与 OCR 模型）' },
   { key: 'CBR_EMBEDDING', group: 'runtime', description: 'Rust 内核向量模型加载开关：on | off' },
   { key: 'CBR_WELCOME', group: 'ui_dev', description: '欢迎页门控覆写：auto | force | skip' },
   { key: 'CBR_WELCOME_STEP', group: 'ui_dev', description: '直达欢迎页步骤：welcome | appearance | model' },

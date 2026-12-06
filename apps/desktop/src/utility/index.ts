@@ -70,8 +70,10 @@ const runtime = createCoreRuntime({
   osint: {
     capturePage: (url, opts) => mainClient.osint.capturePage({ url, ...opts }),
     captureXhr: (url, opts) => mainClient.osint.captureXhr({ url, ...opts }),
-    openLogin: async (url) => {
-      await mainClient.osint.openLogin({ url });
+    sessionFetch: (input) => mainClient.osint.sessionFetch(input),
+    renderBundle: (input) => mainClient.osint.renderBundle(input),
+    openLogin: async (url, timeoutMs) => {
+      await mainClient.osint.openLogin({ url, timeoutMs });
     },
   },
   desktopNotifier: (msg) => {

@@ -54,6 +54,20 @@
             "type": "string"
           },
           "description": "客户端能力清单"
+        },
+        "rust_uds_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "可选：启用 Go→Rust 直连投递的本地 UDS 套接字路径"
+        },
+        "ipc_auth_token": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "可选：UDS 首帧 internal.auth 鉴权令牌"
         }
       },
       "required": [

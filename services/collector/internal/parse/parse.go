@@ -33,7 +33,8 @@ type Observation struct {
 // Document 是规范化文档行。
 type Document struct {
 	DocID       string  `json:"doc_id"`
-	PublishTime string  `json:"publish_time"`
+	PublishTime *string `json:"publish_time"`
+	PitGrade    string  `json:"pit_grade,omitempty"`
 	Source      string  `json:"source"`
 	Title       string  `json:"title"`
 	Body        string  `json:"body"`
@@ -273,13 +274,24 @@ func ParseRSS(body []byte, sourceName string, limit int) ([]Document, error) {
 			return
 		}
 		publish := parseFeedTime(pub)
+		var pubPtr *string
+		pitGrade := "unverified_publish_time"
+		if publish != "" {
+			pubPtr = &publish
+			pitGrade = "strict"
+		}
 		var urlPtr *string
 		if link != "" {
 			urlPtr = &link
 		}
+		docIDKey := publish
+		if docIDKey == "" {
+			docIDKey = clean.ContentHash(title, text)
+		}
 		out = append(out, Document{
-			DocID:       DocID(urlPtr, title, publish),
-			PublishTime: publish,
+			DocID:       DocID(urlPtr, title, docIDKey),
+			PublishTime: pubPtr,
+			PitGrade:    pitGrade,
 			Source:      sourceName,
 			Title:       title,
 			Body:        text,
@@ -305,12 +317,29 @@ func ParseRSS(body []byte, sourceName string, limit int) ([]Document, error) {
 
 func parseFeedTime(raw string) string {
 	raw = strings.TrimSpace(raw)
-	for _, layout := range []string{time.RFC1123Z, time.RFC1123, time.RFC3339, "Mon, 02 Jan 2006 15:04:05 MST", "2006-01-02T15:04:05Z"} {
+	if raw == "" {
+		return ""
+	}
+	layouts := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		time.RFC1123Z,
+		time.RFC1123,
+		time.RFC822Z,
+		time.RFC822,
+		"Mon, 02 Jan 2006 15:04:05 MST",
+		"Mon, 2 Jan 2006 15:04:05 -0700",
+		"2006-01-02T15:04:05Z",
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+	}
+	for _, layout := range layouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return t.Format(time.RFC3339)
 		}
 	}
-	return time.Now().Format(time.RFC3339)
+	// PIT 硬约束：解析不到发布时间严格返回空字符串（对应 JSON null），绝不回退 time.Now()。
+	return ""
 }
 
 // lookupPath 支持 "a.b.c" 字符串路径或 []string 键序列。
@@ -446,7 +475,7 @@ func stripTags(s string) string {
 	return out
 }
 
-// DocID 由 URL/标题/发布时间生成稳定文档 ID（对齐参考实现 doc_id_for）。
+// DocID 由 URL/标题/发布时间生成稳定文档 ID（对齐旧版 doc_id_for）。
 func DocID(urlPtr *string, title, publishTime string) string {
 	u := ""
 	if urlPtr != nil {

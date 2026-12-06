@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": "cf_1",
+  "error": {
+    "code": -32003,
+    "message": "来源受限",
+    "data": {
+      "kind": "E_SOURCE_UNAVAILABLE",
+      "retryable": false,
+      "detail": {
+        "reason": "命中反机器人挑战门禁，已按合规红线中止抓取",
+        "source_id": "ad_hoc_osint"
+      }
+    }
+  }
+}

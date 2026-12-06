@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/collector/crawl.batch.request.schema.json",
+  "title": "crawl.batch 请求信封",
+  "description": "JSON-RPC 2.0 请求信封；method 固定为 crawl.batch。",
+  "type": "object",
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "const": "crawl.batch"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seed_urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "discovery": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ledger",
+            "sitemap",
+            "feed",
+            "css_links",
+            "none",
+            null
+          ],
+          "default": "ledger"
+        },
+        "allow_prefixes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_pages": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 500,
+          "default": 200
+        },
+        "max_depth": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2,
+          "default": 1
+        },
+        "retention_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ephemeral_snap",
+            "session_pinned",
+            "permanent_corpus",
+            null
+          ]
+        },
+        "sink": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "rust_uds",
+            "spool_only",
+            null
+          ],
+          "default": "rust_uds"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
