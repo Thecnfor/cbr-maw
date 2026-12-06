@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Database, PanelRight, PanelRightClose } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import { useAppCommand } from '../../lib/appCommands';
 import { makeEvidenceResolver } from '../../lib/evidenceResolver';
 import { orpcClient } from '../../lib/orpc';
 import type { AgentDreamResponse } from '../../lib/types';
+import { usePanelDisclosure } from '../../lib/usePanelDisclosure';
 import { useAgentSessionStore } from '../../store/agentSession';
 import { useCaseStore } from '../../store/case';
 import { useChatSlice, useChatStore } from '../../store/chat';
@@ -81,24 +82,11 @@ export const AgentStage: React.FC = () => {
   const drawerLayout = useUiStore((s) => s.drawerLayout);
   const setDrawerLayout = useUiStore((s) => s.setDrawerLayout);
   const drawerPanelRef = usePanelRef();
-  const drawerReady = useRef(false);
-  const [drawerAnimating, setDrawerAnimating] = useState(false);
-  useLayoutEffect(() => {
-    const panel = drawerPanelRef.current;
-    if (!panel) return;
-    if (!drawerReady.current) {
-      drawerReady.current = true;
-      if (!drawerOpen) panel.collapse();
-      return;
-    }
-    setDrawerAnimating(true);
-    const frame = requestAnimationFrame(() => (drawerOpen ? panel.expand() : panel.collapse()));
-    const timer = window.setTimeout(() => setDrawerAnimating(false), 360);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [drawerOpen, drawerPanelRef]);
+  const drawerDisclosure = usePanelDisclosure({
+    panelRef: drawerPanelRef,
+    open: drawerOpen,
+    setOpen: setDrawerOpen,
+  });
   const running = slice?.running ?? false;
   const attached = slice?.attached ?? false;
   const sessionsQuery = useQuery({
@@ -325,7 +313,10 @@ export const AgentStage: React.FC = () => {
           orientation="horizontal"
           defaultLayout={drawerLayout ?? undefined}
           onLayoutChanged={(layout, meta) => drawerOpen && meta.isUserInteraction && setDrawerLayout(layout)}
-          className={cn('min-w-0 flex-1 overflow-hidden', drawerAnimating && 'shell-panel-animating')}
+          className={cn(
+            'min-w-0 flex-1 overflow-hidden',
+            drawerDisclosure.animating && 'shell-panel-animating',
+          )}
         >
           <Panel id="stage" minSize={420} className="min-w-0">
             <section className="@container flex h-full min-w-0 flex-col bg-[var(--surface-sunken)]">
@@ -431,6 +422,7 @@ export const AgentStage: React.FC = () => {
             minSize={240}
             maxSize="45%"
             className="min-w-0"
+            onResize={drawerDisclosure.onResize}
           >
             <aside
               aria-label="本轮洞察"

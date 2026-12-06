@@ -20,6 +20,7 @@ import { AI_DOCK_MIN_WIDTH_PX, MAIN_MIN_WIDTH_PX, resolveShellLayout } from '../
 import { isSpace, SPACE_META, type SpaceId } from '../lib/spaces';
 import type { ResearchUnit, SituationOverview } from '../lib/types';
 import { useAgentUiSync } from '../lib/useAgentUiSync';
+import { usePanelDisclosure } from '../lib/usePanelDisclosure';
 import type { Search as SearchParams } from '../router';
 import { useAgentSessionStore } from '../store/agentSession';
 import { useCaseStore } from '../store/case';
@@ -135,8 +136,6 @@ export const AppShell: React.FC = () => {
   const indicatorPlaced = useRef(false);
   // AI 侧栏展开/收起：Panel 常驻，用 collapse/expand 触发宽度过渡，而不是整块挂载卸载。
   const dockPanelRef = usePanelRef();
-  const dockReady = useRef(false);
-  const [dockAnimating, setDockAnimating] = useState(false);
 
   const { data: status, isError: statusError } = useQuery({
     queryKey: ['init-status'],
@@ -225,32 +224,12 @@ export const AppShell: React.FC = () => {
   const sidebarDisplayedCollapsed = layout.railCollapsed;
   // 宽屏且不在 AI 全屏舞台时，侧栏用内联分栏承载；窄屏仍走覆盖层。
   const wideDock = space !== 'ai' && !layout.aiDockAsOverlay;
-  // 打开/收起 AI 侧栏时让 Panel 宽度过渡；首次挂载直接按持久化状态就位，不播放动画。
-  useLayoutEffect(() => {
-    if (!wideDock) {
-      dockReady.current = false;
-      setDockAnimating(false);
-      return;
-    }
-    const panel = dockPanelRef.current;
-    if (!panel) return;
-    if (!dockReady.current) {
-      dockReady.current = true;
-      if (!aiDockOpen) panel.collapse();
-      return;
-    }
-    setDockAnimating(true);
-    // 等过渡类落进 DOM 后再改 flex-grow，否则尺寸变化会抢在过渡前完成、看起来是瞬切。
-    const frame = requestAnimationFrame(() => {
-      if (aiDockOpen) panel.expand();
-      else panel.collapse();
-    });
-    const timer = window.setTimeout(() => setDockAnimating(false), 360);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [aiDockOpen, wideDock, dockPanelRef]);
+  const dockDisclosure = usePanelDisclosure({
+    panelRef: dockPanelRef,
+    open: aiDockOpen,
+    setOpen: setAiDockOpen,
+    enabled: wideDock,
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -535,7 +514,10 @@ export const AppShell: React.FC = () => {
               onLayoutChanged={(layout, meta) =>
                 meta.isUserInteraction && aiDockOpen && setDockLayout(layout)
               }
-              className={cn('min-w-0 flex-1 overflow-hidden', dockAnimating && 'shell-panel-animating')}
+              className={cn(
+                'min-w-0 flex-1 overflow-hidden',
+                dockDisclosure.animating && 'shell-panel-animating',
+              )}
             >
               <Panel id="main-panel" minSize={MAIN_MIN_WIDTH_PX} className="min-w-0">
                 <main id="main" ref={mainRef} className="@container h-full min-w-0 overflow-hidden">
@@ -557,6 +539,7 @@ export const AppShell: React.FC = () => {
                 minSize={AI_DOCK_MIN_WIDTH_PX}
                 maxSize="45%"
                 className="min-w-0"
+                onResize={dockDisclosure.onResize}
               >
                 <div
                   className={cn(

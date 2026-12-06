@@ -13,6 +13,7 @@ import type {
   TopologyPatchEvent,
   ViewContext,
 } from '@cbr-maw/contracts';
+import { useUiStore } from '../store/ui.js';
 import { orpcClient } from './orpc.js';
 import type { ChatRetryProgress, ChatSessionEvent } from './types.js';
 
@@ -145,6 +146,7 @@ export async function streamAgentChat(params: {
         pageContext: params.pageContext,
         viewContext: params.viewContext,
         history: params.history,
+        reasoningEffort: useUiStore.getState().reasoningEffort,
         editOf: params.editOf,
         regenerateOf: params.regenerateOf,
       },

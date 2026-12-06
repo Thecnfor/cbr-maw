@@ -5,6 +5,7 @@ import { uiRuntimeFlags } from '../lib/desktop';
 
 export type Theme = 'dark' | 'light';
 export type ThemePreference = Theme | 'system';
+export type ReasoningEffort = 'low' | 'medium' | 'high';
 export type ChecklistTaskId = 'model' | 'data' | 'situation' | 'investigation' | 'shortcuts';
 
 function systemTheme(): Theme {
@@ -48,6 +49,8 @@ interface UiState {
   toggleTheme: () => void;
   colorConvention: MarketColorConvention;
   setColorConvention: (c: MarketColorConvention) => void;
+  reasoningEffort: ReasoningEffort;
+  setReasoningEffort: (effort: ReasoningEffort) => void;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
   cmdkOpen: boolean;
@@ -203,6 +206,8 @@ export const useUiStore = create<UiState>()(
         }),
       stopTutorial: () => set({ spotlightTaskId: null, spotlightStepIndex: 0 }),
       scrollPositions: {},
+      reasoningEffort: 'medium',
+      setReasoningEffort: (effort) => set({ reasoningEffort: effort }),
       setScrollPosition: (key, top) =>
         set((s) => {
           if (!Number.isFinite(top)) return s;
@@ -228,6 +233,7 @@ export const useUiStore = create<UiState>()(
         checklistDismissed: s.checklistDismissed,
         checklistIntroSeen: s.checklistIntroSeen,
         scrollPositions: s.scrollPositions,
+        reasoningEffort: s.reasoningEffort,
       }),
       onRehydrateStorage: () => (state) => {
         const overrideTheme = RUNTIME_FLAGS?.theme;
