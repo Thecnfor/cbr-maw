@@ -26,7 +26,7 @@ UI 硬规则。违反任意一条，评审直接拒绝。完整令牌与组件�
 
 - 焦点必须可见；禁止 `outline-none` 裸奔。
 - 键盘行为用 Radix：Esc、方向键、焦点陷阱。禁止手写 `tabindex`。
-- 按下只改底色/描边，不做缩放位移。动效只表达状态变化，尊重 `prefers-reduced-motion`。
+- 一切交互与状态切换必须有过渡动画：弹层/抽屉复用 `@cbr-maw/design-system` 的 `Dialog` / `Popover`（自带淡入缩放过渡），折叠区复用 `Collapse`，可交互卡片/按钮使用 `transition-colors duration-[var(--dur-fast)]`，动态新增节点使用 `motion`。按下只改底色/描边，不做缩放位移；尊重 `prefers-reduced-motion`。
 - 空状态 = 一句现状 + 一个下一步。错误就地显示，并给出下一步动作。
 
 ## 文案

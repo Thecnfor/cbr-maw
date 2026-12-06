@@ -34,6 +34,32 @@ export const Surface: React.FC<SurfaceProps> = ({
   </div>
 );
 
+export interface CollapseProps {
+  /** 是否展开；内容始终挂载，只过渡高度与透明度。 */
+  open: boolean;
+  children: React.ReactNode;
+  className?: string;
+  /** 内容层附加类名，例如内边距、分隔线。 */
+  contentClassName?: string;
+}
+
+/**
+ * 折叠容器。内容常驻 DOM，用 grid 行轨道 0fr ↔ 1fr 过渡高度，
+ * 避免条件渲染造成的突现突隐；收起时对辅助技术和指针一并隐藏。
+ */
+export const Collapse: React.FC<CollapseProps> = ({ open, children, className, contentClassName }) => (
+  <div data-slot="collapse" data-open={open ? 'true' : 'false'} className={cn('collapse-rows', className)}>
+    <div
+      aria-hidden={!open}
+      inert={!open}
+      className={cn('min-h-0 overflow-hidden', !open && 'pointer-events-none')}
+    >
+      {/* 内边距/边框放内层：直接挂在 grid 项上会让 0fr 行仍残留 padding 高度。 */}
+      <div className={contentClassName}>{children}</div>
+    </div>
+  </div>
+);
+
 export interface PageHeaderProps {
   title: React.ReactNode;
   description?: React.ReactNode;

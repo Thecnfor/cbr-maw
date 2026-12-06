@@ -1,5 +1,7 @@
+import { gsap } from 'gsap';
 import { Tabs as RTabs, ToggleGroup as RToggleGroup } from 'radix-ui';
 import type React from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { cn } from '../index.js';
 
 // ---------------------------------------------------------------------------
@@ -11,15 +13,83 @@ export const TabsList: React.FC<{ children: React.ReactNode; className?: string;
   children,
   className,
   ariaLabel,
-}) => (
-  <RTabs.List
-    data-slot="tabs-list"
-    aria-label={ariaLabel}
-    className={cn('flex shrink-0 items-center gap-1 border-b border-[var(--border-subtle)]', className)}
-  >
-    {children}
-  </RTabs.List>
-);
+}) => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const hasPositionedRef = useRef(false);
+
+  const syncRef = useRef((_animate: boolean) => {});
+  syncRef.current = (animate: boolean) => {
+    const list = listRef.current;
+    const indicator = indicatorRef.current;
+    if (!list || !indicator) return;
+    const active = list.querySelector<HTMLElement>('[data-state="active"]');
+    if (!active) return;
+    const x = active.offsetLeft;
+    const width = active.offsetWidth;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reduce || !hasPositionedRef.current) {
+      gsap.killTweensOf(indicator);
+      gsap.set(indicator, { x, width, autoAlpha: 1 });
+      hasPositionedRef.current = true;
+      return;
+    }
+    gsap.to(indicator, {
+      x,
+      width,
+      autoAlpha: 1,
+      duration: 0.24,
+      ease: 'power3.out',
+      overwrite: 'auto',
+    });
+  };
+
+  useLayoutEffect(() => {
+    syncRef.current(false);
+  }, []);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const mo = new MutationObserver(() => syncRef.current(true));
+    mo.observe(list, { attributes: true, attributeFilter: ['data-state'], subtree: true });
+
+    let lastWidth = list.clientWidth;
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (list.clientWidth === lastWidth) return;
+            lastWidth = list.clientWidth;
+            syncRef.current(false);
+          })
+        : null;
+    ro?.observe(list);
+
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+    };
+  }, []);
+
+  return (
+    <RTabs.List
+      ref={listRef}
+      data-slot="tabs-list"
+      aria-label={ariaLabel}
+      className={cn(
+        'relative flex shrink-0 items-center gap-1 border-b border-[var(--border-subtle)]',
+        className,
+      )}
+    >
+      {children}
+      <span
+        ref={indicatorRef}
+        aria-hidden
+        className="pointer-events-none absolute -bottom-px left-0 h-0.5 rounded-full bg-[var(--text-primary)] opacity-0"
+      />
+    </RTabs.List>
+  );
+};
 
 export const TabsTrigger: React.FC<{ value: string; children: React.ReactNode; className?: string }> = ({
   value,
@@ -33,8 +103,6 @@ export const TabsTrigger: React.FC<{ value: string; children: React.ReactNode; c
       'relative -mb-px inline-flex h-9 items-center gap-2 rounded-t-md px-3 text-body text-[var(--text-tertiary)]',
       'transition-colors duration-[var(--dur-fast)] hover:text-[var(--text-secondary)]',
       'data-[state=active]:text-[var(--text-primary)]',
-      "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-transparent after:content-['']",
-      'data-[state=active]:after:bg-[var(--text-primary)]',
       className,
     )}
   >

@@ -22,11 +22,12 @@ export * from './ui/toast.js';
 // ---------------------------------------------------------------------------
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
 
+// 颜色已由徽标底色表达，文案不再重复颜色词，只保留等级。
 export const RISK_META: Record<RiskLevel, { label: string; short: string; tone: Tone }> = {
-  low: { label: '蓝色低风险', short: '低', tone: 'info' },
-  medium: { label: '黄色中度风险', short: '中', tone: 'warn' },
-  high: { label: '橙色高风险', short: '高', tone: 'warn' },
-  critical: { label: '红色极高风险', short: '极高', tone: 'danger' },
+  low: { label: '低风险', short: '低', tone: 'info' },
+  medium: { label: '中度风险', short: '中', tone: 'warn' },
+  high: { label: '高风险', short: '高', tone: 'warn' },
+  critical: { label: '极高风险', short: '极高', tone: 'danger' },
 };
 
 export function riskMeta(level: string | null | undefined) {

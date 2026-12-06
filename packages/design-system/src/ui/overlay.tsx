@@ -99,7 +99,11 @@ export const PopoverContent: React.FC<{
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        'z-[var(--z-modal)] w-64 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-overlay)] p-2.5 text-[var(--text-primary)] shadow-[var(--shadow-e3)] outline-none',
+        'z-[var(--z-modal)] w-64 origin-[var(--radix-popover-content-transform-origin)] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-overlay)] p-2.5 text-[var(--text-primary)] shadow-[var(--shadow-e3)] outline-none',
+        'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+        'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+        'data-[side=bottom]:data-[state=open]:slide-in-from-top-1',
+        'data-[side=top]:data-[state=open]:slide-in-from-bottom-1',
         className,
       )}
     >

@@ -42,7 +42,8 @@ Token 数量只有一个展示口径：`formatTokenCount`（过万用「万」�
 
 | 场景 | 组件 |
 | --- | --- |
-| 操作 | `Button`（primary/secondary/ghost/danger/subtle，`loading`）、`IconButton`（必填 `label`） |
+| 操作 | `Button`（primary/secondary/ghost/text/danger/subtle，`loading`）、`IconButton`（必填 `label`）；`text` 专用于折叠触发器等纯文字操作，hover 只变色、不出现底色块 |
+| 折叠 | `Collapse`（内容常驻，`grid-template-rows` 0fr ↔ 1fr 双向过渡；收起时 `inert` + `aria-hidden`）——所有内容展开一律用它，禁止 `open ? … : null` 突现 |
 | 状态 | `Badge`、`StatusDot`、`Alert`、`RiskBadge`（风险等级唯一口径 `RISK_META`） |
 | 容器 | `Surface`、`Card` 内容一律用 `Surface padding="sm"` |
 | 表单 | `Field`、`SelectField`、`Textarea`、`Label`、`Switch`（.field 基类已统一外观与 focus） |
@@ -56,7 +57,8 @@ Token 数量只有一个展示口径：`formatTokenCount`（过万用「万」�
 
 ## 4. 交互规则
 
-- **按下即反馈**：只改变底色/描边，不做缩放与位移（Vercel 克制基线）；反馈时长 `--dur-fast`。
+- **按下即反馈**：只改变底色/描边，不做缩放与位移（Vercel 克制基线）；反馈时长 `--dur-fast`。折叠触发器例外：用 `Button variant="text"`，hover 只改变文字颜色，不铺底色。
+- **折叠只走一种实现**：触发器用 `Button variant="text"`，内容用 `Collapse`，双向都有过渡；不允许条件渲染直接挂载/卸载内容。`pnpm arch:check` 会拦截手写 `grid-rows-[0fr/1fr]` 以及声明了 `aria-expanded` 却没用 `Collapse` 的文件。
 - **焦点可见**：全局 `:focus-visible` 统一 2px `--focus-ring` + 2px offset；输入框由 `.field` 或容器 `focus-within` 承担，不允许 `outline-none` 裸奔。
 - **键盘**：`Ctrl/⌘ K` 命令面板；Radix 对话框 Esc 关闭、焦点陷阱、关闭后焦点回到触发元素；Tabs 方向键切换。
 - **错误就地显示**：错误出现在触发它的控件旁；危险操作有撤销或确认。

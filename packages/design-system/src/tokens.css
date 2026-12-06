@@ -416,6 +416,21 @@
   }
 }
 
+/* ── 折叠容器：内容常驻，用 grid 行轨道 0fr ↔ 1fr 过渡高度 ──────────── */
+.collapse-rows {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-base) var(--ease-out);
+}
+.collapse-rows[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+/* 收起时不淡出内容：高度与裁切同步收拢，双向都能看到形变。
+   只做淡出会让人误以为“直接消失”。 */
+.collapse-rows > * {
+  overflow: hidden;
+}
+
 /* ── 无障碍：三种独立偏好，各自给等效替代 ─────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

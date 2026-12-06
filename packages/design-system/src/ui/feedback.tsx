@@ -26,6 +26,7 @@ const buttonVariants = cva(
           'hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]',
         ghost:
           'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]',
+        text: 'text-[var(--text-secondary)] transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] hover:text-[var(--text-primary)]',
         danger:
           'border border-[var(--danger-border)] bg-[var(--danger-tint)] text-[var(--danger-ink)] hover:bg-[var(--danger-border)]',
         subtle: 'bg-[var(--surface-inset)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
@@ -40,7 +41,7 @@ const buttonVariants = cva(
   },
 );
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'subtle';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'text' | 'danger' | 'subtle';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps
@@ -188,7 +189,12 @@ export const Badge: React.FC<BadgeProps> = ({
   children,
   ...rest
 }) => (
-  <span data-slot="badge" className={cn(badgeVariants({ tone, pill }), className)} {...rest}>
+  <span
+    data-slot="badge"
+    // 徽标是短状态词，任何容器变窄都不应换行或压扁成多行文字块。
+    className={cn('shrink-0 whitespace-nowrap', badgeVariants({ tone, pill }), className)}
+    {...rest}
+  >
     {children}
   </span>
 );
