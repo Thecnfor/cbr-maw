@@ -21,7 +21,6 @@ import {
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { SessionList } from '../features/ai/SessionList';
-import { OnboardingChecklistCard } from '../features/tutorial/OnboardingChecklistCard';
 import { orpcClient } from '../lib/orpc';
 import { SPACE_GROUPS, SPACE_META, type SpaceId } from '../lib/spaces';
 import type { SituationOverview } from '../lib/types';
@@ -247,8 +246,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       })}
     </div>
 
-    <OnboardingChecklistCard collapsed={sidebarCollapsed} />
-
     <div className="shrink-0 border-t border-[var(--border-subtle)] p-2">
       <PersonalSpace
         collapsed={sidebarCollapsed}
@@ -421,6 +418,16 @@ export const AppShellHeader: React.FC<AppShellHeaderProps> = ({
 
         <AgentPill onOpenRun={onOpenRun} onNewRun={onNewRun} onOpenAi={onOpenAi} />
 
+        <Tooltip content={theme === 'dark' ? '切换到浅色' : '切换到深色'} side="bottom">
+          <IconButton label={theme === 'dark' ? '切换到浅色' : '切换到深色'} onClick={onToggleTheme}>
+            {theme === 'dark' ? (
+              <Sun className="size-4" strokeWidth={1.6} />
+            ) : (
+              <Moon className="size-4" strokeWidth={1.6} />
+            )}
+          </IconButton>
+        </Tooltip>
+
         {space === 'ai' ? null : (
           <Tooltip content={`${aiDockOpen ? '收起' : '打开'} AI 侧栏（${aiDockShortcut}）`} side="bottom">
             <IconButton
@@ -433,16 +440,6 @@ export const AppShellHeader: React.FC<AppShellHeaderProps> = ({
             </IconButton>
           </Tooltip>
         )}
-
-        <Tooltip content={theme === 'dark' ? '切换到浅色' : '切换到深色'} side="bottom">
-          <IconButton label={theme === 'dark' ? '切换到浅色' : '切换到深色'} onClick={onToggleTheme}>
-            {theme === 'dark' ? (
-              <Sun className="size-4" strokeWidth={1.6} />
-            ) : (
-              <Moon className="size-4" strokeWidth={1.6} />
-            )}
-          </IconButton>
-        </Tooltip>
 
         <WindowControls className="ml-0.5" />
       </div>

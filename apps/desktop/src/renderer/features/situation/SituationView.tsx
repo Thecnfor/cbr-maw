@@ -6,12 +6,12 @@ import {
   PageHeader,
   RiskBadge,
   riskMeta,
+  SegmentedControl,
   Skeleton,
-  Surface,
 } from '@cbr-maw/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Activity, AlertTriangle, ArrowRight, Clock, Database, GitBranch, RefreshCw } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Clock, Database, RefreshCw } from 'lucide-react';
 import React from 'react';
 import { EChartBox } from '../../components/EChartBox';
 import { useSetSpace } from '../../lib/nav';
@@ -21,6 +21,7 @@ import { useCssVars } from '../../lib/useCssVar';
 import { useCaseStore } from '../../store/case';
 import { useRegisterPageContext, useRegisterViewContext } from '../../store/pageContext';
 import { fmtAgo, SituationDetails } from './SituationDetails';
+import { SituationDimsPanel } from './SituationDimsPanel';
 
 const DIM_ORDER = ['equity', 'bond', 'credit', 'fx', 'crossborder', 'global'] as const;
 
@@ -37,7 +38,6 @@ function fmtTime(iso: string): string {
   return new Date(iso).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-/** 维度值可能是 0–1 的标准化压力，也可能是 0–100 的分位；统一到 0–100。 */
 function toScore(value: number | null | undefined): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, value <= 1 ? value * 100 : value));
@@ -63,44 +63,17 @@ function parseDimRecord(raw: unknown): Record<string, number> {
   return out;
 }
 
-const DimBar: React.FC<{ value: number; tone: 'danger' | 'warn' | 'info' }> = ({ value, tone }) => (
-  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-inset)]" aria-hidden>
-    <div
-      className={`h-full rounded-full ${
-        tone === 'danger'
-          ? 'bg-[var(--danger-solid)]'
-          : tone === 'warn'
-            ? 'bg-[var(--warn-solid)]'
-            : 'bg-[var(--info-solid)]'
-      }`}
-      style={{ width: `${Math.max(2, value)}%` }}
-    />
-  </div>
-);
-
-const SectionHead: React.FC<{
-  icon?: React.ReactNode;
-  title: string;
-  meta?: React.ReactNode;
-  action?: React.ReactNode;
-}> = ({ icon, title, meta, action }) => (
-  <div className="mb-2.5 flex items-center justify-between gap-2">
-    <h2 className="flex items-center gap-1.5 text-dense font-semibold text-[var(--text-primary)]">
-      {icon}
-      {title}
-    </h2>
-    <div className="flex shrink-0 items-center gap-2">
-      {meta ? <span className="meta">{meta}</span> : null}
-      {action}
-    </div>
-  </div>
-);
-
 export const SituationView: React.FC = () => {
   const asOf = useCaseStore((s) => s.asOf);
+  const focusDims = useCaseStore((s) => s.focusDims);
+  const toggleFocusDim = useCaseStore((s) => s.toggleFocusDim);
+  const clearFocusDims = useCaseStore((s) => s.clearFocusDims);
   const setSpace = useSetSpace();
   const navigate = useNavigate();
-  const [showLimits, setShowLimits] = React.useState(false);
+
+  const [range, setRange] = React.useState<'30d' | '90d' | '1y'>('30d');
+  const [dimView, setDimView] = React.useState<'rank' | 'radar'>('rank');
+  const [todoCollapsed, setTodoCollapsed] = React.useState(false);
 
   const colors = useCssVars({
     info: '--info-solid',
@@ -126,6 +99,17 @@ export const SituationView: React.FC = () => {
   const actorSnapshot = data?.actor_snapshot ?? null;
   const rows = (data?.history?.rows ?? []) as Array<Record<string, unknown>>;
 
+  const historySeries = React.useMemo(() => {
+    const parsed = rows
+      .map((r) => ({
+        date: String(r.as_of ?? '').slice(0, 10),
+        cfsi: typeof r.cfsi === 'number' ? r.cfsi : null,
+      }))
+      .filter((p): p is { date: string; cfsi: number } => Boolean(p.date) && p.cfsi !== null);
+    const limit = range === '30d' ? 30 : range === '90d' ? 90 : 365;
+    return parsed.slice(-limit);
+  }, [rows, range]);
+
   const dims = React.useMemo(() => {
     const source = cfsi?.dims ?? {};
     return DIM_ORDER.map((key) => {
@@ -141,7 +125,6 @@ export const SituationView: React.FC = () => {
     });
   }, [cfsi?.dims]);
 
-  // 与上一观测点比较：历史行里的 dims 是 JSON 字符串，解析后做差。
   const previousDims = React.useMemo(() => {
     if (rows.length < 2) return {} as Record<string, number>;
     for (let i = rows.length - 2; i >= 0; i -= 1) {
@@ -163,8 +146,6 @@ export const SituationView: React.FC = () => {
   }, [dims, previousDims]);
 
   const dominant = rankedDims[0] ?? null;
-  const deteriorating = rankedDims.filter((d) => typeof d.delta === 'number' && d.delta >= 2).slice(0, 3);
-  const easing = rankedDims.filter((d) => typeof d.delta === 'number' && d.delta <= -2).slice(0, 3);
   const missing = cfsi?.missing_dims ?? [];
   const horizonMissing =
     typeof horizons?.h5 !== 'number' ||
@@ -176,6 +157,13 @@ export const SituationView: React.FC = () => {
     return hit && !hit.missing ? Number(hit.value.toFixed(1)) : 0;
   });
 
+  const delta1d = React.useMemo(() => {
+    if (historySeries.length < 2) return null;
+    const last = historySeries[historySeries.length - 1]?.cfsi;
+    const prev = historySeries[historySeries.length - 2]?.cfsi;
+    return typeof last === 'number' && typeof prev === 'number' ? last - prev : null;
+  }, [historySeries]);
+
   const transmission = latest?.transmission_chain ?? [];
   const drivers = (latest?.drivers ?? []).filter((d) => typeof d.contribution === 'number').slice(0, 4);
   const pendingTriage =
@@ -185,11 +173,11 @@ export const SituationView: React.FC = () => {
     { label: 'CFSI', value: typeof cfsi?.cfsi === 'number' ? cfsi.cfsi.toFixed(1) : '—' },
     { label: '定级', value: cfsi?.level ? riskMeta(cfsi.level).short : '—' },
     { label: '覆盖', value: coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal} 维` : '—' },
-    { label: '最近研判', value: latest ? fmtAgo(latest.created_at) : '无' },
+    ...(focusDims.length > 0 ? [{ label: '聚焦', value: focusDims.join('、') }] : []),
   ]);
 
   useRegisterViewContext({
-    resources: latest ? [`run://${latest.run_id}`] : [],
+    resources: [...(latest ? [`run://${latest.run_id}`] : []), ...focusDims.map((d) => `series://cfsi.${d}`)],
   });
 
   const openRun = (runId: string) => {
@@ -202,13 +190,13 @@ export const SituationView: React.FC = () => {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[1240px] space-y-3 px-4 py-4 @2xl:px-6 @2xl:py-5">
+      <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-4 @2xl:px-6 @2xl:py-5">
         <PageHeader
           title="市场态势"
           description={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <Clock className="size-3" strokeWidth={1.6} />
-              时点 {fmtTime(asOf)}
+              时点 {fmtTime(asOf)} · 全局宏观快照只读
             </span>
           }
           badges={
@@ -244,33 +232,57 @@ export const SituationView: React.FC = () => {
           }
         />
 
-        {/* 今日态势条：压力位置 / 预警窗口 / 需要你处理 */}
+        {/* 会话上下文叠加条 */}
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-base)] px-3 py-1.5 text-meta">
+          <span className="size-1.5 rounded-full bg-[var(--info-solid)]" aria-hidden />
+          <span className="text-[var(--text-secondary)]">当前研究单元聚焦：</span>
+          {focusDims.length === 0 ? (
+            <span className="text-[var(--text-tertiary)]">全局六维（点击下方任意维度可加入会话聚焦）</span>
+          ) : (
+            focusDims.map((dim) => (
+              <Badge key={dim} tone="info" pill={false}>
+                {DIM_LABEL[dim] ?? dim}
+              </Badge>
+            ))
+          )}
+          {focusDims.length > 0 ? (
+            <Button variant="ghost" size="sm" className="ml-auto h-6 px-2" onClick={clearFocusDims}>
+              清除聚焦
+            </Button>
+          ) : null}
+        </div>
+
+        {/* 无框三列 KPI 指标带 */}
         <section
           data-tutorial="situation-today"
-          className="grid grid-cols-1 gap-2.5 @3xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)]"
+          className="grid grid-cols-1 border-b border-[var(--border-subtle)] pb-4 @3xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)_minmax(0,0.9fr)]"
         >
-          <Surface padding="sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-dense font-semibold text-[var(--text-primary)]">压力分位</span>
+          <div className="pb-3 @3xl:pb-0 @3xl:pr-5">
+            <div className="flex items-center justify-between text-meta text-[var(--text-tertiary)]">
+              <span>压力分位</span>
+              <span>经验分位，非绝对风险</span>
             </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
+            <div className="mt-1.5 flex items-baseline gap-2.5">
               <span className="font-mono-code text-display font-semibold tabular-nums text-[var(--text-primary)]">
                 {typeof cfsi?.cfsi === 'number' ? cfsi.cfsi.toFixed(1) : '—'}
               </span>
-              <span className="text-dense text-[var(--text-tertiary)]">分位</span>
               {cfsi?.level ? <RiskBadge level={cfsi.level as never} /> : null}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-[var(--text-tertiary)]">
-              <span>覆盖 {coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal} 维` : '—'}</span>
-              <span>τ {typeof cfsi?.tau === 'number' ? cfsi.tau.toFixed(1) : '—'}</span>
-              <span>最近研判 {latest ? fmtAgo(latest.created_at) : '尚无'}</span>
+            <div className="mt-2 flex flex-wrap gap-x-3 text-meta">
+              {delta1d !== null ? (
+                <span className={delta1d >= 0 ? 'text-[var(--danger-ink)]' : 'text-[var(--ok-ink)]'}>
+                  Δ1日 {delta1d >= 0 ? '+' : '−'}
+                  {Math.abs(delta1d).toFixed(1)}
+                </span>
+              ) : null}
+              <span className="text-[var(--text-tertiary)]">主导 {dominant?.label ?? '—'}</span>
             </div>
-          </Surface>
+          </div>
 
-          <Surface padding="sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-dense font-semibold text-[var(--text-primary)]">预警窗口</span>
-              <span className="meta">进入高压概率</span>
+          <div className="border-t border-[var(--border-subtle)] py-3 @3xl:border-l @3xl:border-t-0 @3xl:px-5 @3xl:py-0">
+            <div className="flex items-center justify-between text-meta text-[var(--text-tertiary)]">
+              <span>预警窗口</span>
+              <span>未来进入高压概率</span>
             </div>
             <div className="mt-2 flex flex-col gap-1.5">
               {[
@@ -278,15 +290,15 @@ export const SituationView: React.FC = () => {
                 { label: '10 日', value: horizons?.h10 ?? null },
                 { label: '20 日', value: horizons?.h20 ?? null },
               ].map((h) => {
-                const missing = h.value === null || typeof h.value !== 'number';
-                const pct = missing ? 0 : Math.max(0, Math.min(100, h.value! * 100));
+                const isMissing = h.value === null || typeof h.value !== 'number';
+                const pct = isMissing ? 0 : Math.max(0, Math.min(100, (h.value as number) * 100));
                 return (
                   <div key={h.label} className="flex items-center gap-2.5">
                     <span className="w-10 shrink-0 text-meta text-[var(--text-secondary)]">{h.label}</span>
                     <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--surface-inset)]">
                       <div
                         className={`h-full rounded-full ${
-                          missing
+                          isMissing
                             ? 'bg-[var(--border-default)]'
                             : pct >= 50
                               ? 'bg-[var(--danger-solid)]'
@@ -294,68 +306,88 @@ export const SituationView: React.FC = () => {
                                 ? 'bg-[var(--warn-solid)]'
                                 : 'bg-[var(--info-solid)]'
                         }`}
-                        style={{ width: `${missing ? 0 : Math.max(2, pct)}%` }}
+                        style={{ width: `${isMissing ? 0 : Math.max(2, pct)}%` }}
                       />
                     </div>
-                    <span
-                      className={`w-14 shrink-0 text-right font-mono-code text-dense tabular-nums ${
-                        missing ? 'text-[var(--text-tertiary)]' : 'text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {missing ? '未接入' : `${pct.toFixed(1)}%`}
+                    <span className="w-14 shrink-0 text-right font-mono-code text-dense tabular-nums text-[var(--text-primary)]">
+                      {isMissing ? '未接入' : `${pct.toFixed(1)}%`}
                     </span>
                   </div>
                 );
               })}
             </div>
             {horizonMissing ? (
-              <p className="mt-1.5 text-meta leading-relaxed text-[var(--text-tertiary)]">
-                未接入的期限缺少预测数据，补齐资料库后重算。
+              <p className="mt-1.5 text-meta text-[var(--text-tertiary)]">
+                未接入期限缺少预测数据，补齐资料库后重算。
               </p>
             ) : null}
-          </Surface>
+          </div>
 
-          <Surface padding="sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-dense font-semibold text-[var(--text-primary)]">需要你处理</span>
-              <span className="meta">{todos.length} 项</span>
-            </div>
-            {todos.length === 0 ? (
-              <p className="mt-2 text-dense text-[var(--text-tertiary)]">暂无待办。</p>
-            ) : (
-              <ul className="mt-1.5 flex flex-col gap-1">
-                {todos.slice(0, 4).map((todo, idx) => (
-                  <li key={`${todo.kind}-${idx}`}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (todo.kind === 'data') setSpace('library');
-                        else if (todo.run_id) openRun(todo.run_id);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-md border border-transparent px-1.5 py-1 text-left transition-colors duration-[var(--dur-fast)] hover:border-[var(--border-default)] hover:bg-[var(--surface-inset)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-                    >
-                      <AlertTriangle
-                        className={`size-3 shrink-0 ${
-                          todo.kind === 'data' ? 'text-[var(--warn-ink)]' : 'text-[var(--danger-ink)]'
-                        }`}
-                        strokeWidth={1.7}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-dense text-[var(--text-primary)]">
-                          {todo.title}
-                        </span>
-                        <span className="block truncate text-meta text-[var(--text-tertiary)]">
-                          {todo.detail}
-                        </span>
-                      </span>
-                      <ArrowRight className="size-3 shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.6} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Surface>
+          <div className="border-t border-[var(--border-subtle)] pt-3 @3xl:border-l @3xl:border-t-0 @3xl:pl-5 @3xl:pt-0">
+            <div className="text-meta text-[var(--text-tertiary)]">运行与覆盖</div>
+            <dl className="mt-2 space-y-1.5 text-dense">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-secondary)]">覆盖维度</dt>
+                <dd className="font-mono-code tabular-nums text-[var(--text-primary)]">
+                  {coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal} 维` : '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-secondary)]">指数 τ 参数</dt>
+                <dd className="font-mono-code tabular-nums text-[var(--text-primary)]">
+                  {typeof cfsi?.tau === 'number' ? cfsi.tau.toFixed(1) : '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-secondary)]">最近研判</dt>
+                <dd className="font-mono-code text-[var(--text-primary)]">
+                  {latest ? fmtAgo(latest.created_at) : '尚无'}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </section>
+
+        {/* 条件式待办行动条 */}
+        {todos.length > 0 ? (
+          <section className="overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--surface-base)]">
+            <div className="flex items-center justify-between bg-[var(--surface-inset)] px-3 py-1.5 text-meta text-[var(--text-secondary)]">
+              <span className="flex items-center gap-1.5">
+                <AlertTriangle className="size-3 text-[var(--warn-ink)]" strokeWidth={1.7} />
+                需要你处理（{todos.length} 项）
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2"
+                onClick={() => setTodoCollapsed((v) => !v)}
+              >
+                {todoCollapsed ? '展开' : '收起'}
+              </Button>
+            </div>
+            {!todoCollapsed ? (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {todos.slice(0, 4).map((todo, idx) => (
+                  <button
+                    key={`${todo.kind}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      if (todo.kind === 'data') setSpace('library');
+                      else if (todo.run_id) openRun(todo.run_id);
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-dense transition-colors duration-[var(--dur-fast)] hover:bg-[var(--surface-elevated)]"
+                  >
+                    <span className="min-w-0 truncate text-[var(--text-primary)]">
+                      <span className="font-medium">{todo.title}</span>
+                      <span className="ml-2 text-meta text-[var(--text-tertiary)]">{todo.detail}</span>
+                    </span>
+                    <ArrowRight className="size-3.5 shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.6} />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         {coverage && coverage.tier !== 'official' ? (
           <Alert
@@ -373,201 +405,92 @@ export const SituationView: React.FC = () => {
           </Alert>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-3 @4xl:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)]">
-          <Surface data-tutorial="situation-dims">
-            <SectionHead icon={<Activity className="size-3.5" strokeWidth={1.6} />} title="六维压力结构" />
+        {/* 主视觉 70/30 分栏：CFSI 历史走势 + 六维结构 */}
+        <section className="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+          <div>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h2 className="text-dense font-semibold text-[var(--text-primary)]">
+                跨境压力指数（CFSI）走势
+              </h2>
+              <SegmentedControl
+                ariaLabel="走势周期"
+                value={range}
+                onChange={setRange}
+                options={[
+                  { value: '30d', label: '30 日' },
+                  { value: '90d', label: '90 日' },
+                  { value: '1y', label: '1 年' },
+                ]}
+              />
+            </div>
             {isLoading ? (
-              <Skeleton className="h-[280px] w-full" />
-            ) : rankedDims.length === 0 ? (
+              <Skeleton className="h-[260px] w-full" />
+            ) : historySeries.length < 2 ? (
               <EmptyState
-                icon={<Database className="size-6" strokeWidth={1.5} />}
-                title="当前时点没有可用维度"
-                description="先在资料库补齐数据。"
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => setSpace('library')}>
-                    去资料库
-                  </Button>
-                }
+                icon={<Activity className="size-6" strokeWidth={1.5} />}
+                title="历史序列样本不足"
+                description="当前区间不足 2 个观测点，无法绘制趋势曲线。"
               />
             ) : (
-              <>
-                <EChartBox
-                  label={`六维压力雷达，主导维度为${dominant?.label ?? '无'}，压力值 ${dominant?.value.toFixed(1) ?? '—'}`}
-                  className="h-[280px] w-full"
-                  option={{
-                    backgroundColor: 'transparent',
-                    tooltip: { trigger: 'item' },
-                    radar: {
-                      center: ['50%', '52%'],
-                      radius: '66%',
-                      indicator: DIM_ORDER.map((key) => ({
-                        name: DIM_LABEL[key] ?? key,
-                        max: 100,
-                      })),
-                      axisName: { color: colors.label, fontSize: 11 },
-                      axisLine: { lineStyle: { color: colors.grid } },
-                      splitLine: { lineStyle: { color: colors.grid } },
-                      splitArea: { show: false },
-                    },
-                    series: [
-                      {
-                        type: 'radar',
-                        symbolSize: 4,
+              <EChartBox
+                label={`跨境压力指数近 ${range} 走势，最新分位 ${historySeries[historySeries.length - 1]?.cfsi.toFixed(1) ?? '—'}`}
+                className="h-[260px] w-full"
+                option={{
+                  backgroundColor: 'transparent',
+                  grid: { left: 36, right: 16, top: 18, bottom: 24 },
+                  tooltip: { trigger: 'axis' },
+                  xAxis: {
+                    type: 'category',
+                    data: historySeries.map((p) => p.date),
+                    axisLine: { lineStyle: { color: colors.grid } },
+                    axisLabel: { color: colors.label, fontSize: 11 },
+                  },
+                  yAxis: {
+                    type: 'value',
+                    min: 0,
+                    max: 100,
+                    splitLine: { lineStyle: { color: colors.grid } },
+                    axisLabel: { color: colors.label, fontSize: 11 },
+                  },
+                  series: [
+                    {
+                      type: 'line',
+                      data: historySeries.map((p) => p.cfsi),
+                      smooth: false,
+                      showSymbol: false,
+                      lineStyle: { width: 2, color: colors.info },
+                      areaStyle: { color: colors.infoTint },
+                      markLine: {
+                        silent: true,
+                        symbol: 'none',
+                        label: { color: colors.label, fontSize: 11, position: 'insideEndTop' },
                         data: [
-                          {
-                            value: radarValues,
-                            name: '当前压力',
-                            lineStyle: { width: 2, color: colors.info },
-                            itemStyle: { color: colors.info },
-                            areaStyle: { color: colors.infoTint },
-                          },
+                          { yAxis: 75, lineStyle: { color: colors.warn, type: 'dashed' }, name: '75 高压' },
+                          { yAxis: 90, lineStyle: { color: colors.danger, type: 'dashed' }, name: '90 极高' },
                         ],
                       },
-                    ],
-                  }}
-                />
-                <div className="mt-1 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-meta text-[var(--text-tertiary)]">
-                  <span>
-                    主导维度
-                    <span className="ml-1 font-medium text-[var(--text-primary)]">
-                      {dominant?.label ?? '—'}
-                    </span>
-                  </span>
-                  <span className="font-mono-code">
-                    τ {typeof cfsi?.tau === 'number' ? cfsi.tau.toFixed(1) : '—'}，分位{' '}
-                    {typeof cfsi?.cfsi === 'number' ? `${cfsi.cfsi.toFixed(1)}%` : '—'}
-                  </span>
-                </div>
-              </>
+                    },
+                  ],
+                }}
+              />
             )}
-          </Surface>
+          </div>
 
-          <Surface>
-            <SectionHead
-              icon={<GitBranch className="size-3.5" strokeWidth={1.6} />}
-              title="维度驱动与异常"
-              meta={rankedDims.length > 0 ? '按压力值排序' : undefined}
-            />
-            {isLoading ? (
-              <div className="space-y-2">
-                {DIM_ORDER.map((key) => (
-                  <Skeleton key={key} className="h-9 w-full" />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {rankedDims.map((dim, index) => {
-                  const tone = dim.value >= 75 ? 'danger' : dim.value >= 50 ? 'warn' : 'info';
-                  return (
-                    <div
-                      key={dim.key}
-                      className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-dense text-[var(--text-primary)]">{dim.label}</span>
-                          {index === 0 ? (
-                            <Badge tone="warn" pill={false} className="shrink-0">
-                              主导
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          {typeof dim.delta === 'number' && Math.abs(dim.delta) >= 0.05 ? (
-                            <span
-                              className={`font-mono-code text-meta tabular-nums ${
-                                dim.delta > 0 ? 'text-[var(--danger-ink)]' : 'text-[var(--ok-ink)]'
-                              }`}
-                            >
-                              {dim.delta > 0 ? '+' : '−'}
-                              {Math.abs(dim.delta).toFixed(1)}
-                            </span>
-                          ) : (
-                            <span className="meta">持平</span>
-                          )}
-                          <span className="w-9 text-right font-mono-code text-dense tabular-nums text-[var(--text-primary)]">
-                            {dim.value.toFixed(1)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="mt-1.5">
-                        <DimBar value={dim.value} tone={tone} />
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-meta text-[var(--text-tertiary)]">
-                        <span>权重 {typeof dim.weight === 'number' ? dim.weight.toFixed(3) : '—'}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-                {missing.length > 0 ? (
-                  <div className="rounded-md border border-[var(--warn-border)] bg-[var(--warn-tint)] px-2.5 py-2 text-dense text-[var(--warn-ink)]">
-                    缺失 {missing.length} 维：{missing.map((m) => DIM_LABEL[m] ?? m).join('、')}
-                  </div>
-                ) : null}
-
-                {(deteriorating.length > 0 || easing.length > 0) && (
-                  <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-2 @lg:grid-cols-2">
-                    <div>
-                      <div className="text-meta text-[var(--text-tertiary)]">恶化</div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {deteriorating.length === 0 ? (
-                          <span className="meta">无</span>
-                        ) : (
-                          deteriorating.map((d) => (
-                            <Badge key={d.key} tone="danger" pill={false}>
-                              {d.label} +{Math.abs(d.delta ?? 0).toFixed(1)}
-                            </Badge>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-meta text-[var(--text-tertiary)]">缓和</div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {easing.length === 0 ? (
-                          <span className="meta">无</span>
-                        ) : (
-                          easing.map((d) => (
-                            <Badge key={d.key} tone="ok" pill={false}>
-                              {d.label} {Math.abs(d.delta ?? 0).toFixed(1)}
-                            </Badge>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {cfsi?.limitations && cfsi.limitations.length > 0 ? (
-                  <div className="border-t border-[var(--border-subtle)] pt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowLimits((v) => !v)}
-                      aria-expanded={showLimits}
-                      className="h-auto px-0 py-0 text-meta text-[var(--text-tertiary)] hover:bg-transparent hover:text-[var(--text-secondary)]"
-                    >
-                      <AlertTriangle className="size-3" strokeWidth={1.6} />
-                      口径局限 {cfsi.limitations.length} 条（{showLimits ? '收起' : '展开'}）
-                    </Button>
-                    {showLimits ? (
-                      <ul className="mt-1.5 space-y-1">
-                        {cfsi.limitations.map((l, i) => (
-                          <li
-                            key={i}
-                            className="text-meta leading-relaxed text-pretty text-[var(--text-tertiary)]"
-                          >
-                            · {l}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </Surface>
-        </div>
+          <SituationDimsPanel
+            isLoading={isLoading}
+            dimView={dimView}
+            onChangeDimView={setDimView}
+            rankedDims={rankedDims}
+            dominantLabel={dominant?.label ?? '无'}
+            dimOrder={DIM_ORDER}
+            dimLabel={DIM_LABEL}
+            radarValues={radarValues}
+            focusDims={focusDims}
+            onToggleFocus={toggleFocusDim}
+            onGoLibrary={() => setSpace('library')}
+            colors={colors}
+          />
+        </section>
 
         <SituationDetails
           actorSnapshot={actorSnapshot}

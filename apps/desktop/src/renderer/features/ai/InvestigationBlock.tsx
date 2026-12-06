@@ -1,5 +1,5 @@
 import type { AgentMessagePart, DecisionCard, RoleRiskCard, StageSnapshot } from '@cbr-maw/contracts';
-import { Badge, cn, formatTokenCount, RiskBadge } from '@cbr-maw/design-system';
+import { Badge, Collapse, cn, formatTokenCount, RiskBadge } from '@cbr-maw/design-system';
 import { AlertTriangle, CheckCircle2, ChevronDown, GitBranch, Loader2, Sparkles } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
@@ -225,52 +225,50 @@ export const InvestigationBlock: React.FC<{ part: InvestigationPart; live?: bool
         })}
       </div>
 
-      {open ? (
-        <div className="space-y-2 border-t border-[var(--border-subtle)] px-3 py-2.5">
-          {card ? (
-            <p className="text-dense font-medium leading-snug text-pretty text-[var(--text-primary)]">
-              {card.headline}
-            </p>
+      <Collapse open={open} contentClassName="space-y-2 border-t border-[var(--border-subtle)] px-3 py-2.5">
+        {card ? (
+          <p className="text-dense font-medium leading-snug text-pretty text-[var(--text-primary)]">
+            {card.headline}
+          </p>
+        ) : null}
+        <ul className="space-y-1.5">
+          {part.snapshots.map((snap) => (
+            <li key={snap.stage} className="flex items-start gap-2 text-meta">
+              <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--surface-inset)] font-mono-code text-[10px] text-[var(--text-tertiary)]">
+                {snap.stage}
+              </span>
+              <span className="min-w-0 text-pretty text-[var(--text-secondary)]">
+                {snap.summary ?? STAGE_TITLE[snap.stage]}
+              </span>
+            </li>
+          ))}
+          {part.snapshots.length === 0 ? (
+            <li className="flex items-center gap-1.5 text-meta text-[var(--text-tertiary)]">
+              <Sparkles className="size-3" strokeWidth={1.8} />
+              尚无阶段产物
+            </li>
           ) : null}
-          <ul className="space-y-1.5">
-            {part.snapshots.map((snap) => (
-              <li key={snap.stage} className="flex items-start gap-2 text-meta">
-                <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--surface-inset)] font-mono-code text-[10px] text-[var(--text-tertiary)]">
-                  {snap.stage}
-                </span>
-                <span className="min-w-0 text-pretty text-[var(--text-secondary)]">
-                  {snap.summary ?? STAGE_TITLE[snap.stage]}
-                </span>
-              </li>
-            ))}
-            {part.snapshots.length === 0 ? (
-              <li className="flex items-center gap-1.5 text-meta text-[var(--text-tertiary)]">
-                <Sparkles className="size-3" strokeWidth={1.8} />
-                尚无阶段产物
-              </li>
-            ) : null}
-          </ul>
-          {card && card.conflicts.length > 0 ? (
-            <div className="rounded-md border border-[var(--border-subtle)] px-2 py-1.5">
-              <div className="flex items-center gap-1.5 text-meta font-medium text-[var(--text-secondary)]">
-                {card.verification.unresolved_conflicts > 0 ? (
-                  <AlertTriangle className="size-3 text-[var(--warn-ink)]" strokeWidth={1.9} />
-                ) : (
-                  <CheckCircle2 className="size-3 text-[var(--ok-ink)]" strokeWidth={1.9} />
-                )}
-                跨主体分歧 {card.conflicts.filter((c) => c.resolved).length}/{card.conflicts.length} 已处置
-              </div>
-              <ul className="mt-1 space-y-0.5">
-                {card.conflicts.slice(0, 4).map((c) => (
-                  <li key={c.conflict_id} className="text-meta text-[var(--text-tertiary)]">
-                    {c.topic} · {c.resolution_note || c.resolved_by}
-                  </li>
-                ))}
-              </ul>
+        </ul>
+        {card && card.conflicts.length > 0 ? (
+          <div className="rounded-md border border-[var(--border-subtle)] px-2 py-1.5">
+            <div className="flex items-center gap-1.5 text-meta font-medium text-[var(--text-secondary)]">
+              {card.verification.unresolved_conflicts > 0 ? (
+                <AlertTriangle className="size-3 text-[var(--warn-ink)]" strokeWidth={1.9} />
+              ) : (
+                <CheckCircle2 className="size-3 text-[var(--ok-ink)]" strokeWidth={1.9} />
+              )}
+              跨主体分歧 {card.conflicts.filter((c) => c.resolved).length}/{card.conflicts.length} 已处置
             </div>
-          ) : null}
-        </div>
-      ) : null}
+            <ul className="mt-1 space-y-0.5">
+              {card.conflicts.slice(0, 4).map((c) => (
+                <li key={c.conflict_id} className="text-meta text-[var(--text-tertiary)]">
+                  {c.topic} · {c.resolution_note || c.resolved_by}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </Collapse>
     </section>
   );
 };

@@ -3,6 +3,8 @@ import { gsap } from 'gsap';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAgentSessionStore } from '../store/agentSession';
+import { useChatStore } from '../store/chat';
 import { useRunStore } from '../store/run';
 
 /**
@@ -119,8 +121,22 @@ export interface AgentPillProps {
 }
 
 export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpenAi }) => {
-  const isRunning = useRunStore((s) => s.isRunning);
+  const investigationRunning = useRunStore((s) => s.isRunning);
   const runEvents = useRunStore((s) => s.runEvents);
+
+  // 胶囊要同时反映「研判」和「AI 工作台对话」两种运行态，
+  // 否则在对话里提问时标题栏永远停在待命，动态胶囊不会展开。
+  const activeSessionId = useAgentSessionStore((s) => s.activeSessionId);
+  const chatRunning = useChatStore((s) =>
+    activeSessionId ? Boolean(s.slices[activeSessionId]?.running) : false,
+  );
+  const chatStatus = useChatStore((s) =>
+    activeSessionId ? (s.slices[activeSessionId]?.statusText ?? '') : '',
+  );
+  const chatPhase = useChatStore((s) =>
+    activeSessionId ? (s.slices[activeSessionId]?.phase ?? 'idle') : 'idle',
+  );
+  const isRunning = investigationRunning || chatRunning;
 
   const [open, setOpen] = useState(false);
   const [interrupted, setInterrupted] = useState(false);
@@ -145,11 +161,17 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
     [runEvents],
   );
 
-  const lastMessage = runEvents.length > 0 ? runEvents[runEvents.length - 1].message : '还没有开始研判';
+  const lastMessage =
+    !chatRunning || investigationRunning
+      ? runEvents.length > 0
+        ? runEvents[runEvents.length - 1].message
+        : '还没有开始研判'
+      : '当前会话正在处理';
 
   // 流结束时事件仍可能在 rAF 批里，延后一拍再判断是否真的完成。
+  // 中断判定只针对研判；一次对话答完不算中断。
   useEffect(() => {
-    if (isRunning) {
+    if (investigationRunning) {
       hadRunning.current = true;
       setInterrupted(false);
       return;
@@ -162,7 +184,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
       setInterrupted(last?.kind !== 'done');
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [isRunning]);
+  }, [investigationRunning]);
 
   useEffect(() => {
     if (!isRunning) {
@@ -178,14 +200,34 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
 
   const state: PillState = isRunning ? 'running' : interrupted ? 'interrupted' : 'idle';
   const active = state !== 'idle';
-  const stateWord = state === 'running' ? '推演中' : state === 'interrupted' ? '本轮中断' : '待命';
+  const chatWord = chatStatus || '思考中';
+  const stateWord =
+    state === 'running'
+      ? investigationRunning
+        ? '推演中'
+        : chatWord
+      : state === 'interrupted'
+        ? '本轮中断'
+        : '待命';
   const stageLabel =
     state === 'idle'
       ? '当前没有运行中的研判'
-      : currentStage
-        ? (STAGE_LABEL[currentStage] ?? currentStage)
-        : '准备中';
-  const stageChip = currentStage ? (STAGE_CHIP[currentStage] ?? currentStage) : null;
+      : investigationRunning
+        ? currentStage
+          ? (STAGE_LABEL[currentStage] ?? currentStage)
+          : '准备中'
+        : chatStatus || '正在处理';
+  const stageChip = investigationRunning
+    ? currentStage
+      ? (STAGE_CHIP[currentStage] ?? currentStage)
+      : null
+    : chatPhase === 'answering'
+      ? '生成'
+      : chatPhase === 'tool'
+        ? '工具'
+        : chatPhase === 'thinking'
+          ? '思考'
+          : null;
   const activeIndex = currentStage ? PIPELINE.indexOf(currentStage as (typeof PIPELINE)[number]) : -1;
 
   const dismiss = () => {
@@ -355,32 +397,36 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
 
                   {state !== 'idle' ? (
                     <>
-                      <div className="mt-2.5 flex items-center gap-1" aria-hidden>
-                        {PIPELINE.map((code, index) => {
-                          const isActive = state === 'running' && index === activeIndex;
-                          const done = completedStages.has(code);
-                          return (
-                            <span
-                              key={code}
-                              className={cn(
-                                'h-1 flex-1 rounded-full',
-                                state === 'interrupted' && index === activeIndex
-                                  ? 'bg-[var(--danger-solid)]'
-                                  : isActive
-                                    ? 'bg-[var(--text-primary)] motion-safe:animate-pulse motion-reduce:animate-none'
-                                    : done
-                                      ? 'bg-[var(--text-secondary)]'
-                                      : 'bg-[var(--border-default)]',
-                              )}
-                            />
-                          );
-                        })}
-                      </div>
-                      <div className="mt-1 flex justify-between font-mono-code text-meta leading-none text-[var(--text-tertiary)]">
-                        {PIPELINE.map((code, index) => (
-                          <span key={code}>{PIPELINE_LABEL[index]}</span>
-                        ))}
-                      </div>
+                      {investigationRunning || state === 'interrupted' ? (
+                        <>
+                          <div className="mt-2.5 flex items-center gap-1" aria-hidden>
+                            {PIPELINE.map((code, index) => {
+                              const isActive = state === 'running' && index === activeIndex;
+                              const done = completedStages.has(code);
+                              return (
+                                <span
+                                  key={code}
+                                  className={cn(
+                                    'h-1 flex-1 rounded-full',
+                                    state === 'interrupted' && index === activeIndex
+                                      ? 'bg-[var(--danger-solid)]'
+                                      : isActive
+                                        ? 'bg-[var(--text-primary)] motion-safe:animate-pulse motion-reduce:animate-none'
+                                        : done
+                                          ? 'bg-[var(--text-secondary)]'
+                                          : 'bg-[var(--border-default)]',
+                                  )}
+                                />
+                              );
+                            })}
+                          </div>
+                          <div className="mt-1 flex justify-between font-mono-code text-meta leading-none text-[var(--text-tertiary)]">
+                            {PIPELINE.map((code, index) => (
+                              <span key={code}>{PIPELINE_LABEL[index]}</span>
+                            ))}
+                          </div>
+                        </>
+                      ) : null}
 
                       <div className="agent-item mt-2.5 flex items-start gap-1.5 border-t border-[var(--border-subtle)] pt-2">
                         <span
@@ -416,7 +462,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                         打开 AI 工作台
                       </Button>
                     </>
-                  ) : (
+                  ) : investigationRunning ? (
                     <>
                       <Button
                         data-agent-action
@@ -435,6 +481,21 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                         onClick={runAction(onNewRun)}
                       >
                         重新研判
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        data-agent-action
+                        variant="primary"
+                        size="sm"
+                        className="h-7 flex-1"
+                        onClick={runAction(onOpenAi)}
+                      >
+                        打开 AI 工作台
+                      </Button>
+                      <Button variant="ghost" size="sm" className="h-7 flex-1" onClick={runAction(onOpenRun)}>
+                        进入研判
                       </Button>
                     </>
                   )}

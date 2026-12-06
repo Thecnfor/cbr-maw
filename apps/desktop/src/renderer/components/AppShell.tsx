@@ -1,4 +1,4 @@
-import { Toaster, TooltipProvider } from '@cbr-maw/design-system';
+import { cn, Toaster, TooltipProvider } from '@cbr-maw/design-system';
 import { useGSAP } from '@gsap/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Outlet, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
@@ -6,9 +6,10 @@ import { gsap } from 'gsap';
 import { MessagesSquare } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import { AiDock } from '../features/ai/AiDock';
 import { WelcomeOverlay } from '../features/onboarding/WelcomeOverlay';
+import { OnboardingChecklistCard } from '../features/tutorial/OnboardingChecklistCard';
 import { TutorialSpotlight } from '../features/tutorial/TutorialSpotlight';
 import { useAppCommand } from '../lib/appCommands';
 import { buildCommandTable } from '../lib/commands';
@@ -48,11 +49,12 @@ export const AppShell: React.FC = () => {
     useUiStore();
   const aiDockOpen = useUiStore(isAiDockVisible);
   const welcomeOpen = useUiStore(isWelcomeVisible);
+  const dockLayout = useUiStore((s) => s.dockLayout);
+  const setDockLayout = useUiStore((s) => s.setDockLayout);
 
   const { asOf, setAsOf, setCurrentCard } = useCaseStore();
 
-  // 会话即研究单元：切换会话后从后端拉取该会话的研究时钟，灌回 as_of，
-  // 使态势/研判/检索都按会话自己的时点工作，而不是沿用上一个会话的时点。
+  // 会话即研究单元：切换会话后拉取该会话的研究时钟灌回 as_of，避免沿用上一会话的时点。
   const activeSessionId = useAgentSessionStore((s) => s.activeSessionId);
   useEffect(() => {
     if (!activeSessionId) return;
@@ -131,6 +133,10 @@ export const AppShell: React.FC = () => {
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const indicatorPlaced = useRef(false);
+  // AI 侧栏展开/收起：Panel 常驻，用 collapse/expand 触发宽度过渡，而不是整块挂载卸载。
+  const dockPanelRef = usePanelRef();
+  const dockReady = useRef(false);
+  const [dockAnimating, setDockAnimating] = useState(false);
 
   const { data: status, isError: statusError } = useQuery({
     queryKey: ['init-status'],
@@ -217,6 +223,34 @@ export const AppShell: React.FC = () => {
     onAiStage: space === 'ai',
   });
   const sidebarDisplayedCollapsed = layout.railCollapsed;
+  // 宽屏且不在 AI 全屏舞台时，侧栏用内联分栏承载；窄屏仍走覆盖层。
+  const wideDock = space !== 'ai' && !layout.aiDockAsOverlay;
+  // 打开/收起 AI 侧栏时让 Panel 宽度过渡；首次挂载直接按持久化状态就位，不播放动画。
+  useLayoutEffect(() => {
+    if (!wideDock) {
+      dockReady.current = false;
+      setDockAnimating(false);
+      return;
+    }
+    const panel = dockPanelRef.current;
+    if (!panel) return;
+    if (!dockReady.current) {
+      dockReady.current = true;
+      if (!aiDockOpen) panel.collapse();
+      return;
+    }
+    setDockAnimating(true);
+    // 等过渡类落进 DOM 后再改 flex-grow，否则尺寸变化会抢在过渡前完成、看起来是瞬切。
+    const frame = requestAnimationFrame(() => {
+      if (aiDockOpen) panel.expand();
+      else panel.collapse();
+    });
+    const timer = window.setTimeout(() => setDockAnimating(false), 360);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [aiDockOpen, wideDock, dockPanelRef]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -494,16 +528,44 @@ export const AppShell: React.FC = () => {
             </>
           ) : null}
 
-          {layout.aiDockSplitOpen ? (
-            <Group orientation="horizontal" className="min-w-0 flex-1 overflow-hidden">
-              <Panel minSize={MAIN_MIN_WIDTH_PX} className="min-w-0">
+          {wideDock ? (
+            <Group
+              orientation="horizontal"
+              defaultLayout={dockLayout ?? undefined}
+              onLayoutChanged={(layout, meta) =>
+                meta.isUserInteraction && aiDockOpen && setDockLayout(layout)
+              }
+              className={cn('min-w-0 flex-1 overflow-hidden', dockAnimating && 'shell-panel-animating')}
+            >
+              <Panel id="main-panel" minSize={MAIN_MIN_WIDTH_PX} className="min-w-0">
                 <main id="main" ref={mainRef} className="@container h-full min-w-0 overflow-hidden">
                   <Outlet />
                 </main>
               </Panel>
-              <Separator className="w-1 shrink-0 cursor-col-resize bg-[var(--border-subtle)] transition-colors hover:bg-[var(--border-strong)]" />
-              <Panel defaultSize="28%" minSize={AI_DOCK_MIN_WIDTH_PX} maxSize="45%" className="min-w-0">
-                <AiDock />
+              <Separator
+                className={cn(
+                  'w-1 shrink-0 cursor-col-resize bg-[var(--border-subtle)] transition-[opacity,background-color] duration-[var(--dur-base)] hover:bg-[var(--border-strong)]',
+                  !aiDockOpen && 'pointer-events-none opacity-0',
+                )}
+              />
+              <Panel
+                id="ai-dock"
+                panelRef={dockPanelRef}
+                collapsible
+                collapsedSize={0}
+                defaultSize="28%"
+                minSize={AI_DOCK_MIN_WIDTH_PX}
+                maxSize="45%"
+                className="min-w-0"
+              >
+                <div
+                  className={cn(
+                    'h-full min-w-0 transition-opacity duration-[var(--dur-slow)] ease-[var(--ease-out)]',
+                    aiDockOpen ? 'opacity-100' : 'opacity-0',
+                  )}
+                >
+                  <AiDock />
+                </div>
               </Panel>
             </Group>
           ) : (
@@ -515,7 +577,7 @@ export const AppShell: React.FC = () => {
           {layout.aiDockOverlayOpen ? (
             <>
               <ShellOverlayBackdrop label="收起 AI 侧栏" onClose={() => setAiDockOpen(false)} />
-              <div className="absolute inset-y-0 right-0 z-[var(--z-overlay)] w-[min(24rem,calc(100%-3.5rem))] border-l border-[var(--border-strong)] bg-[var(--surface-base)] shadow-[var(--shadow-e3)]">
+              <div className="absolute inset-y-0 right-0 z-[var(--z-overlay)] w-[min(24rem,calc(100%-3.5rem))] animate-in border-l border-[var(--border-strong)] bg-[var(--surface-base)] shadow-[var(--shadow-e3)] duration-200 slide-in-from-right">
                 <AiDock />
               </div>
             </>
@@ -528,6 +590,7 @@ export const AppShell: React.FC = () => {
           commandTable={commandTable}
           onRunCommand={runCommand}
         />
+        <OnboardingChecklistCard />
         <TutorialSpotlight />
         <Toaster />
       </div>

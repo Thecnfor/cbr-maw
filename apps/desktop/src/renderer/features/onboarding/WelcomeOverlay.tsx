@@ -54,7 +54,7 @@ export const WelcomeOverlay: React.FC = () => {
 
   const finishOnboarding = () => {
     completeOnboarding({ mode: 'checklist' });
-    setSpace('situation');
+    setSpace('ai');
   };
 
   useEffect(() => {

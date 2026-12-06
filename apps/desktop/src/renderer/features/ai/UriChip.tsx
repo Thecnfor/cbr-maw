@@ -4,8 +4,6 @@ import type React from 'react';
 import { useResourceDetail } from './ResourceDetail';
 import { humanizeUri, parseUri } from './uri';
 
-export { humanizeUrisInText } from './uri';
-
 /**
  * 资源句柄的可读化渲染。
  *

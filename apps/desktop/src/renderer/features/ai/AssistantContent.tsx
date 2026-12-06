@@ -5,7 +5,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Streamdown } from 'streamdown';
 export type OpenUiAction = string;
 
-import { humanizeUrisInText } from './UriChip';
+import { makeEvidenceResolver } from '../../lib/evidenceResolver';
+import { useCaseStore } from '../../store/case';
+import { useResourceDetail } from './ResourceDetail';
+import { UriChip } from './UriChip';
+import { humanizeUri, linkifyUrisInMarkdown, parseUri } from './uri';
 
 /**
  * 助手消息的统一渲染：正文走 Streamdown，结构化块走 OpenUI。
@@ -64,6 +68,9 @@ const OpenUiPart: React.FC<{
   busyAction: string | null;
 }> = ({ code, streaming, onAction, busyAction }) => {
   const [invalid, setInvalid] = useState(false);
+  const currentCard = useCaseStore((s) => s.currentCard);
+  const openDetail = useResourceDetail().open;
+  const resolveEvidence = useMemo(() => makeEvidenceResolver(currentCard), [currentCard]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 需要随代码片段或流式状态变化重置校验结果。
   useEffect(() => {
@@ -92,6 +99,11 @@ const OpenUiPart: React.FC<{
       streaming={streaming}
       onAction={onAction}
       busyAction={busyAction}
+      resolveEvidence={resolveEvidence}
+      onInspectEvidence={(evidenceId) => {
+        const uri = evidenceId.includes('://') ? evidenceId : `ev://${evidenceId}`;
+        openDetail({ title: humanizeUri(uri), uri });
+      }}
       // 流式阶段的半截语法很常见，不把它当成最终失败，免得整块闪烁。
       onValidate={(bad: boolean) => {
         if (!streaming) setInvalid(bad);
@@ -115,8 +127,30 @@ const LongProse: React.FC<{ text: string; streaming: boolean }> = ({ text, strea
         transition={{ duration: 0.18 }}
         className={expanded ? '' : 'relative max-h-72 overflow-hidden'}
       >
-        <Streamdown mode={streaming ? 'streaming' : 'static'} className="ai-prose">
-          {humanizeUrisInText(text)}
+        <Streamdown
+          mode={streaming ? 'streaming' : 'static'}
+          className="ai-prose"
+          components={{
+            a: ({ href, children, ...rest }) => {
+              if (href && parseUri(href)) {
+                return (
+                  <UriChip
+                    uri={href}
+                    title={typeof children === 'string' ? children : undefined}
+                    variant="inline"
+                    className="mx-0.5 align-baseline"
+                  />
+                );
+              }
+              return (
+                <a href={href} {...rest}>
+                  {children}
+                </a>
+              );
+            },
+          }}
+        >
+          {linkifyUrisInMarkdown(text)}
         </Streamdown>
       </motion.div>
       {collapsible ? (

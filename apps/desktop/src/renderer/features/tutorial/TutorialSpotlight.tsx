@@ -77,6 +77,9 @@ export const TutorialSpotlight: React.FC = () => {
         placement: def.placement ?? 'bottom',
         spotlightPadding: 6,
         targetWaitTimeout: 6000,
+        // 不要先落一个 beacon 让用户点一下才出卡片：暗色下 beacon 几乎不可见，
+        // 而且「点了才出现」本身就违背主动引导。直接展示提示卡。
+        disableBeacon: true,
       })),
     [task],
   );

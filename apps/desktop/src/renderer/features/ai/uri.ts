@@ -58,7 +58,6 @@ const SERIES_NAMES: Record<string, string> = {
 
 const URI_SCHEMES = 'series|ev|kb|mem|ws|web|view|run|bb|wiki|brainstorm';
 const URI_PATTERN = `(?:${URI_SCHEMES}):\\/\\/[^\\s，。；、）)】\\][\`"'<>]+`;
-export const URI_RE = new RegExp(`(${URI_PATTERN})`, 'g');
 
 export interface ParsedUri {
   scheme: UriScheme;
@@ -96,13 +95,27 @@ export function humanizeUri(uri: string): string {
     const short = path.length > 22 ? `${path.slice(0, 22)}…` : path;
     return `${parsed.meta.label} · ${short}`;
   }
-  // ev / view / run / kb / mem / bb / wiki / brainstorm：id 是机器编号，正文里只留类型。
+  if (parsed.scheme === 'ev' || parsed.scheme === 'kb') {
+    const clean = parsed.path.replace(/^ev_/, '');
+    if (clean.length > 6 && !/^[0-9a-f]{6,}$/i.test(clean)) {
+      const short = clean.length > 20 ? `${clean.slice(0, 20)}…` : clean;
+      return `${parsed.meta.label} · ${short}`;
+    }
+  }
+  // 其他机器编号只留类型。
   return parsed.meta.label;
 }
 
-/** 把 Markdown 正文里的裸 URI（含被反引号包住的）换成可读文本，降低长对话的辨认成本。 */
-export function humanizeUrisInText(text: string): string {
-  // 模型常把句柄写成 `kb://...`；先去掉反引号，否则替换后的文字仍会被当成行内代码。
-  const unwrapped = text.replace(new RegExp('`\\s*(' + URI_PATTERN + ')\\s*`', 'g'), '$1');
-  return unwrapped.replace(URI_RE, (uri) => humanizeUri(uri));
+/** 把正文里的裸 URI（非已有 Markdown 链接）转为标准 Markdown 链接，交由 Streamdown 自定义 `a` 渲染为 UriChip。 */
+export function linkifyUrisInMarkdown(text: string): string {
+  const unwrapped = text.replace(new RegExp(`\`\\s*(${URI_PATTERN})\\s*\``, 'g'), '$1');
+  const mdLinkOrUri = new RegExp(`(\\[[^\\]]*\\]\\(${URI_PATTERN}\\))|(${URI_PATTERN})`, 'g');
+  return unwrapped.replace(
+    mdLinkOrUri,
+    (full, existingLink: string | undefined, bareUri: string | undefined) => {
+      if (existingLink) return existingLink;
+      if (!bareUri) return full;
+      return `[${humanizeUri(bareUri)}](${bareUri})`;
+    },
+  );
 }

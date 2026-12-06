@@ -1,4 +1,4 @@
-import { Button, IconButton, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@cbr-maw/design-system';
+import { Button, cn, IconButton, Popover, PopoverContent, PopoverTrigger } from '@cbr-maw/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Check, Circle, Sparkles, X } from 'lucide-react';
@@ -6,7 +6,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { orpcClient } from '../../lib/orpc';
 import { useRunStore } from '../../store/run';
-import { isChecklistVisible, isWelcomeVisible, useUiStore } from '../../store/ui';
+import { isChecklistVisible, useUiStore } from '../../store/ui';
 import { CHECKLIST_TASKS, type ChecklistTaskDef } from './checklistConfig';
 
 const ProgressRing: React.FC<{ done: number; total: number }> = ({ done, total }) => {
@@ -32,21 +32,33 @@ const ProgressRing: React.FC<{ done: number; total: number }> = ({ done, total }
   );
 };
 
-export const OnboardingChecklistCard: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
+/**
+ * 上手清单：全局右下角浮层。
+ *
+ * 教程只有一次机会，所以它不缩在侧栏里等人发现——默认悬浮在右下角，
+ * 首次出现时自动展开一次说明；当引导高亮需要占用右下角时，卡片自动让到左下角。
+ */
+export const OnboardingChecklistCard: React.FC = () => {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
   const {
+    welcomeOpen,
+    checklistOpen,
+    checklistOverride,
     checklistCompleted,
+    checklistDismissed,
+    checklistIntroSeen,
+    markChecklistIntroSeen,
     markChecklistDone,
     dismissChecklist,
     focusChecklistTask,
     openWelcome,
     cmdkOpen,
+    spotlightTaskId,
   } = useUiStore();
-  const welcomeOpen = useUiStore(isWelcomeVisible);
-  const checklistOpen = useUiStore(isChecklistVisible);
 
+  const visible = isChecklistVisible({ checklistOpen, checklistOverride });
   const hasRun = useRunStore((s) => s.isRunning || s.runEvents.length > 0);
   const { data: status } = useQuery({
     queryKey: ['init-status'],
@@ -68,12 +80,21 @@ export const OnboardingChecklistCard: React.FC<{ collapsed: boolean }> = ({ coll
     if (cmdkOpen) markChecklistDone('shortcuts');
   }, [cmdkOpen, markChecklistDone]);
 
-  if (!checklistOpen || welcomeOpen) return null;
-
   const total = CHECKLIST_TASKS.length;
   const doneCount = CHECKLIST_TASKS.filter((t) => checklistCompleted[t.id]).length;
   const nextTask = CHECKLIST_TASKS.find((t) => !checklistCompleted[t.id]);
   const allDone = doneCount === total;
+
+  // 教程只主动引导一次：首次露面直接摊开清单，而不是等人去点。
+  useEffect(() => {
+    if (!visible || welcomeOpen || checklistDismissed || checklistIntroSeen) return;
+    markChecklistIntroSeen();
+    setOpen(true);
+  }, [visible, welcomeOpen, checklistDismissed, checklistIntroSeen, markChecklistIntroSeen]);
+
+  if (!visible || welcomeOpen) return null;
+
+  const flip = Boolean(spotlightTaskId);
 
   const handleSelectTask = (task: ChecklistTaskDef) => {
     setOpen(false);
@@ -86,62 +107,55 @@ export const OnboardingChecklistCard: React.FC<{ collapsed: boolean }> = ({ coll
   };
 
   return (
-    <div className="shrink-0 px-2 pb-1.5">
+    <div
+      data-tutorial="onboarding-card"
+      className={cn(
+        'fixed bottom-3 z-[var(--z-overlay)] w-[268px]',
+        'transition-[left,right] duration-[var(--dur-base)] ease-[var(--ease-out)]',
+        flip ? 'left-3' : 'right-3',
+      )}
+    >
       <Popover open={open} onOpenChange={setOpen}>
-        {collapsed ? (
-          <Tooltip content={`上手清单 ${doneCount}/${total}`} side="right">
+        <div className="rounded-lg border border-[var(--border-default)] bg-[var(--surface-overlay)] p-2.5 shadow-[var(--shadow-e2)] transition-colors duration-[var(--dur-fast)] hover:border-[var(--border-strong)]">
+          <div className="flex items-center justify-between gap-2">
             <PopoverTrigger asChild>
               <button
                 type="button"
-                aria-label={`上手清单 ${doneCount}/${total}`}
-                className="mx-auto flex size-9 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--surface-inset)] transition-colors duration-[var(--dur-fast)] hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 <ProgressRing done={doneCount} total={total} />
+                <span className="truncate text-dense font-medium text-[var(--text-primary)]">上手清单</span>
+                <span className="ml-auto font-mono-code text-meta text-[var(--text-tertiary)]">
+                  {doneCount}/{total}
+                </span>
               </button>
             </PopoverTrigger>
-          </Tooltip>
-        ) : (
-          <div className="rounded-lg border border-[var(--border-default)] bg-[var(--surface-inset)] p-2.5 transition-colors duration-[var(--dur-fast)] hover:border-[var(--border-strong)]">
-            <div className="flex items-center justify-between gap-2">
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-                >
-                  <ProgressRing done={doneCount} total={total} />
-                  <span className="truncate text-dense font-medium text-[var(--text-primary)]">上手清单</span>
-                  <span className="ml-auto font-mono-code text-meta text-[var(--text-tertiary)]">
-                    {doneCount}/{total}
-                  </span>
-                </button>
-              </PopoverTrigger>
-              <IconButton label="隐藏上手清单" onClick={dismissChecklist}>
-                <X className="size-3.5" strokeWidth={1.7} />
-              </IconButton>
-            </div>
-
-            <div
-              className="mt-2 h-0.5 w-full overflow-hidden rounded-full bg-[var(--border-default)]"
-              aria-hidden
-            >
-              <div
-                className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-[var(--dur-base)]"
-                style={{ width: `${Math.round((doneCount / total) * 100)}%` }}
-              />
-            </div>
-
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="mt-2 block w-full truncate text-left text-meta text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-              >
-                {allDone ? '5 项已全部完成' : `下一项：${nextTask?.title ?? ''}`}
-              </button>
-            </PopoverTrigger>
+            <IconButton label="隐藏上手清单" onClick={dismissChecklist}>
+              <X className="size-3.5" strokeWidth={1.7} />
+            </IconButton>
           </div>
-        )}
 
-        <PopoverContent side="right" align="end" sideOffset={10} className="w-[320px] p-0">
+          <div
+            className="mt-2 h-0.5 w-full overflow-hidden rounded-full bg-[var(--border-default)]"
+            aria-hidden
+          >
+            <div
+              className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-[var(--dur-base)]"
+              style={{ width: `${Math.round((doneCount / total) * 100)}%` }}
+            />
+          </div>
+
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="mt-2 block w-full truncate text-left text-meta text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+            >
+              {allDone ? '5 项已全部完成' : `下一项：${nextTask?.title ?? ''}`}
+            </button>
+          </PopoverTrigger>
+        </div>
+
+        <PopoverContent side={flip ? 'right' : 'left'} align="end" sideOffset={10} className="w-[320px] p-0">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
             <div>
               <div className="text-dense font-semibold text-[var(--text-primary)]">上手清单</div>

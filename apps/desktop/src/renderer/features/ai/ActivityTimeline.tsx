@@ -1,5 +1,5 @@
 import type { AgentMessagePart } from '@cbr-maw/contracts';
-import { cn } from '@cbr-maw/design-system';
+import { Collapse, cn } from '@cbr-maw/design-system';
 import {
   AlertTriangle,
   BookOpen,
@@ -15,7 +15,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type React from 'react';
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { AssistantContent, type OpenUiAction } from './AssistantContent';
 import { buildRounds, formatDuration, type ProcessItem, type Round, tail } from './timelineHelpers';
 
@@ -23,39 +23,6 @@ type Tone = 'ok' | 'danger' | 'running' | 'idle';
 
 /** 展开过程时通知外层暂停自动吸底，避免把视线带到内容底部。 */
 export const TimelineEscapeContext = createContext<() => void>(() => undefined);
-
-/** 展开速度上限：内容越高动画越久，避免长过程“啪”地弹开。 */
-const EXPAND_SPEED_PX_PER_S = 1_600;
-function expandDuration(height: number): number {
-  return Math.min(700, Math.max(220, Math.round((height / EXPAND_SPEED_PX_PER_S) * 1_000)));
-}
-
-/** 统一的折叠容器：grid 行高过渡，可随内部内容继续展开而自动撑高。 */
-const Collapsible: React.FC<{ open: boolean; children: React.ReactNode; className?: string }> = ({
-  open,
-  children,
-  className,
-}) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [duration, setDuration] = useState(240);
-  useEffect(() => {
-    if (open) setDuration(expandDuration(ref.current?.scrollHeight ?? 0));
-  }, [open]);
-  return (
-    <div
-      className={cn(
-        'grid transition-[grid-template-rows] ease-[var(--ease-out)]',
-        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        className,
-      )}
-      style={{ transitionDuration: `${duration}ms` }}
-    >
-      <div className="overflow-hidden">
-        <div ref={ref}>{children}</div>
-      </div>
-    </div>
-  );
-};
 
 function snapshotOf(round: Round): {
   tone: Tone;
@@ -146,11 +113,11 @@ const ProcessRow: React.FC<{ item: ProcessItem; active: boolean }> = ({ item, ac
             strokeWidth={1.8}
           />
         </button>
-        <Collapsible open={open}>
+        <Collapse open={open}>
           <p className="whitespace-pre-wrap px-1 pt-1 text-meta leading-relaxed text-[var(--text-tertiary)]">
             {item.text}
           </p>
-        </Collapsible>
+        </Collapse>
       </li>
     );
   }
@@ -197,7 +164,7 @@ const ProcessRow: React.FC<{ item: ProcessItem; active: boolean }> = ({ item, ac
           strokeWidth={1.8}
         />
       </button>
-      <Collapsible open={open}>
+      <Collapse open={open}>
         <div className="mt-1 space-y-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2 py-1.5">
           {trace.summary ? (
             <p className="whitespace-pre-wrap text-meta leading-relaxed text-[var(--text-secondary)]">
@@ -215,7 +182,7 @@ const ProcessRow: React.FC<{ item: ProcessItem; active: boolean }> = ({ item, ac
             </pre>
           ) : null}
         </div>
-      </Collapsible>
+      </Collapse>
     </li>
   );
 };
@@ -300,9 +267,9 @@ const RoundBlock: React.FC<{
               strokeWidth={1.8}
             />
           </button>
-          <Collapsible open={expanded}>
+          <Collapse open={expanded}>
             <ProcessDetail processes={round.processes} active={expanded} />
-          </Collapsible>
+          </Collapse>
         </div>
       ) : null}
       {!hideText && round.text.trim() ? (
@@ -377,7 +344,7 @@ const TaskSummary: React.FC<{
           strokeWidth={1.8}
         />
       </button>
-      <Collapsible open={open}>
+      <Collapse open={open}>
         <div className="space-y-3 pl-1 pt-1">
           {rounds.map((round) => (
             <RoundBlock
@@ -393,7 +360,7 @@ const TaskSummary: React.FC<{
             />
           ))}
         </div>
-      </Collapsible>
+      </Collapse>
     </div>
   );
 };

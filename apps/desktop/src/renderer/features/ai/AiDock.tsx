@@ -1,5 +1,5 @@
 import type { AgentMessage, PendingAction } from '@cbr-maw/contracts';
-import { IconButton, Tooltip } from '@cbr-maw/design-system';
+import { Collapse, IconButton, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { gsap } from 'gsap';
@@ -399,28 +399,22 @@ export const AiDock: React.FC = () => {
                 strokeWidth={1.7}
               />
             </button>
-            <div
-              className={`grid border-b border-[var(--border-subtle)] transition-[grid-template-rows] duration-[var(--dur-base)] ease-[var(--ease-out)] ${
-                contextOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-              }`}
-            >
-              <div className="overflow-hidden">
-                <dl className="space-y-1 px-3 py-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-meta text-[var(--text-tertiary)]">页面</dt>
-                    <dd className="truncate text-meta text-[var(--text-secondary)]">{context.title}</dd>
+            <Collapse open={contextOpen} contentClassName="border-b border-[var(--border-subtle)]">
+              <dl className="space-y-1 px-3 py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-meta text-[var(--text-tertiary)]">页面</dt>
+                  <dd className="truncate text-meta text-[var(--text-secondary)]">{context.title}</dd>
+                </div>
+                {context.facts.map((fact) => (
+                  <div key={fact.label} className="flex items-center justify-between gap-3">
+                    <dt className="text-meta text-[var(--text-tertiary)]">{fact.label}</dt>
+                    <dd className="truncate font-mono-code text-meta text-[var(--text-secondary)]">
+                      {fact.value}
+                    </dd>
                   </div>
-                  {context.facts.map((fact) => (
-                    <div key={fact.label} className="flex items-center justify-between gap-3">
-                      <dt className="text-meta text-[var(--text-tertiary)]">{fact.label}</dt>
-                      <dd className="truncate font-mono-code text-meta text-[var(--text-secondary)]">
-                        {fact.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
+                ))}
+              </dl>
+            </Collapse>
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col">

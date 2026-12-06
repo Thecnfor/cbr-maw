@@ -1,11 +1,11 @@
 import type { AgentMessage, PendingAction } from '@cbr-maw/contracts';
-import { Badge, Button, formatTokenCount, IconButton, Spinner, Tooltip } from '@cbr-maw/design-system';
+import { Badge, Button, cn, formatTokenCount, IconButton, Spinner, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Database, PanelRight, PanelRightClose } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import { useAppCommand } from '../../lib/appCommands';
 import { makeEvidenceResolver } from '../../lib/evidenceResolver';
 import { orpcClient } from '../../lib/orpc';
@@ -78,10 +78,29 @@ export const AgentStage: React.FC = () => {
   const [editingUser, setEditingUser] = useState<AgentMessage | null>(null);
   const drawerOpen = useUiStore((s) => s.processDrawerOpen);
   const setDrawerOpen = useUiStore((s) => s.setProcessDrawerOpen);
-
+  const drawerLayout = useUiStore((s) => s.drawerLayout);
+  const setDrawerLayout = useUiStore((s) => s.setDrawerLayout);
+  const drawerPanelRef = usePanelRef();
+  const drawerReady = useRef(false);
+  const [drawerAnimating, setDrawerAnimating] = useState(false);
+  useLayoutEffect(() => {
+    const panel = drawerPanelRef.current;
+    if (!panel) return;
+    if (!drawerReady.current) {
+      drawerReady.current = true;
+      if (!drawerOpen) panel.collapse();
+      return;
+    }
+    setDrawerAnimating(true);
+    const frame = requestAnimationFrame(() => (drawerOpen ? panel.expand() : panel.collapse()));
+    const timer = window.setTimeout(() => setDrawerAnimating(false), 360);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [drawerOpen, drawerPanelRef]);
   const running = slice?.running ?? false;
   const attached = slice?.attached ?? false;
-
   const sessionsQuery = useQuery({
     queryKey: ['agent-sessions'],
     queryFn: () => orpcClient.agent.sessionsList(),
@@ -299,12 +318,16 @@ export const AgentStage: React.FC = () => {
       ) : null}
     </div>
   );
-
   return (
     <ResourceDetailProvider>
       <div className="flex h-full min-h-0 w-full">
-        <Group orientation="horizontal" className="min-w-0 flex-1 overflow-hidden">
-          <Panel minSize={420} className="min-w-0">
+        <Group
+          orientation="horizontal"
+          defaultLayout={drawerLayout ?? undefined}
+          onLayoutChanged={(layout, meta) => drawerOpen && meta.isUserInteraction && setDrawerLayout(layout)}
+          className={cn('min-w-0 flex-1 overflow-hidden', drawerAnimating && 'shell-panel-animating')}
+        >
+          <Panel id="stage" minSize={420} className="min-w-0">
             <section className="@container flex h-full min-w-0 flex-col bg-[var(--surface-sunken)]">
               <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-4">
                 <div className="min-w-0 flex-1">
@@ -393,173 +416,182 @@ export const AgentStage: React.FC = () => {
               </div>
             </section>
           </Panel>
-          {drawerOpen ? (
-            <>
-              <Separator className="w-1 shrink-0 cursor-col-resize bg-[var(--border-subtle)] transition-colors hover:bg-[var(--border-strong)]" />
-              <Panel defaultSize="26%" minSize={240} maxSize="45%" className="min-w-0">
-                <aside
-                  aria-label="本轮洞察"
-                  className="flex h-full w-full flex-col overflow-hidden bg-[var(--surface-base)]"
-                >
-                  <div className="relative flex h-full w-full flex-col">
-                    <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3">
-                      <span className="text-dense font-medium text-[var(--text-primary)]">本轮洞察</span>
-                      <IconButton label="收起洞察" onClick={() => setDrawerOpen(false)}>
-                        <PanelRightClose className="size-4" strokeWidth={1.6} />
-                      </IconButton>
-                    </header>
+          <Separator
+            className={cn(
+              'w-1 shrink-0 cursor-col-resize bg-[var(--border-subtle)] transition-[opacity,background-color] duration-[var(--dur-base)] hover:bg-[var(--border-strong)]',
+              !drawerOpen && 'pointer-events-none opacity-0',
+            )}
+          />
+          <Panel
+            id="insight"
+            panelRef={drawerPanelRef}
+            collapsible
+            collapsedSize={0}
+            defaultSize="26%"
+            minSize={240}
+            maxSize="45%"
+            className="min-w-0"
+          >
+            <aside
+              aria-label="本轮洞察"
+              className={cn(
+                'flex h-full w-full flex-col overflow-hidden bg-[var(--surface-base)] transition-opacity duration-[var(--dur-slow)] ease-[var(--ease-out)]',
+                drawerOpen ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              <div className="relative flex h-full w-full flex-col">
+                <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3">
+                  <span className="text-dense font-medium text-[var(--text-primary)]">本轮洞察</span>
+                  <IconButton label="收起洞察" onClick={() => setDrawerOpen(false)}>
+                    <PanelRightClose className="size-4" strokeWidth={1.6} />
+                  </IconButton>
+                </header>
 
-                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-                      <section>
-                        <div className="mb-1.5 text-meta text-[var(--text-tertiary)]">本轮概览</div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <MetricTile label="工具调用" value={usage ? String(usage.tool_calls) : '—'} />
-                          <MetricTile label="检索命中" value={usage ? String(usage.recall_hits) : '—'} />
-                          <MetricTile
-                            label="总耗时"
-                            value={usage ? `${(usage.latency_ms / 1000).toFixed(1)}s` : '—'}
-                          />
-                          <MetricTile
-                            label="Tokens"
-                            value={usage?.total_tokens ? formatTokenCount(usage.total_tokens) : '—'}
-                          />
-                        </div>
-                      </section>
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+                  <section>
+                    <div className="mb-1.5 text-meta text-[var(--text-tertiary)]">本轮概览</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <MetricTile label="工具调用" value={usage ? String(usage.tool_calls) : '—'} />
+                      <MetricTile label="检索命中" value={usage ? String(usage.recall_hits) : '—'} />
+                      <MetricTile
+                        label="总耗时"
+                        value={usage ? `${(usage.latency_ms / 1000).toFixed(1)}s` : '—'}
+                      />
+                      <MetricTile
+                        label="Tokens"
+                        value={usage?.total_tokens ? formatTokenCount(usage.total_tokens) : '—'}
+                      />
+                    </div>
+                  </section>
 
-                      <section>
-                        <div className="mb-1 flex items-center justify-between">
-                          <span className="text-meta text-[var(--text-tertiary)]">引用来源</span>
-                          <span className="text-meta text-[var(--text-tertiary)]">
-                            {citationsShown.length}
-                          </span>
-                        </div>
-                        {citationsShown.length === 0 ? (
-                          <p className="text-meta text-[var(--text-tertiary)]">本轮还没有引用。</p>
-                        ) : (
-                          <div className="space-y-1.5">
-                            {citationsShown.slice(0, 6).map((citation) => (
-                              <div
-                                key={citation.id}
-                                className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2"
-                              >
-                                <div className="flex items-center gap-1.5">
-                                  <Badge
-                                    tone={
-                                      citation.kind === 'memory'
-                                        ? 'accent'
-                                        : citation.kind === 'kb'
-                                          ? 'info'
-                                          : 'neutral'
-                                    }
-                                  >
-                                    {citation.kind === 'memory'
-                                      ? '记忆'
-                                      : citation.kind === 'kb'
-                                        ? '知识'
-                                        : '研判'}
-                                  </Badge>
-                                  <span className="truncate text-meta font-medium text-[var(--text-primary)]">
-                                    {citation.title}
-                                  </span>
-                                </div>
-                                {citation.excerpt ? (
-                                  <p className="mt-1 line-clamp-3 text-meta leading-relaxed text-[var(--text-tertiary)]">
-                                    {citation.excerpt}
-                                  </p>
-                                ) : null}
-                                <div className="mt-1 flex items-center justify-between text-meta text-[var(--text-tertiary)]">
-                                  <span className="truncate">{citation.source}</span>
-                                  {typeof citation.score === 'number' ? (
-                                    <span>{citation.score.toFixed(2)}</span>
-                                  ) : null}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </section>
-
-                      <section>
-                        <div className="mb-1 flex items-center justify-between">
-                          <span className="text-meta text-[var(--text-tertiary)]">记忆命中</span>
-                          <span className="text-meta text-[var(--text-tertiary)]">
-                            {memoryHits.length} 条
-                          </span>
-                        </div>
-                        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2">
-                          <div className="flex items-center justify-between text-meta text-[var(--text-secondary)]">
-                            <span>记忆条目</span>
-                            <span className="font-mono-code">
-                              {String(
-                                (memoryStats as Record<string, unknown>).total ??
-                                  (memoryStats as Record<string, unknown>).count ??
-                                  memoryHits.length,
-                              )}
-                            </span>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="mt-1.5 w-full justify-start px-1"
-                            onClick={() =>
-                              void navigate({ to: '/$space', params: { space: 'library' }, search: {} })
-                            }
+                  <section>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-meta text-[var(--text-tertiary)]">引用来源</span>
+                      <span className="text-meta text-[var(--text-tertiary)]">{citationsShown.length}</span>
+                    </div>
+                    {citationsShown.length === 0 ? (
+                      <p className="text-meta text-[var(--text-tertiary)]">本轮还没有引用。</p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {citationsShown.slice(0, 6).map((citation) => (
+                          <div
+                            key={citation.id}
+                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2"
                           >
-                            <Database className="size-3.5" strokeWidth={1.7} />
-                            在资料库中查看
-                          </Button>
-                        </div>
-                      </section>
-
-                      <section>
-                        <div className="mb-1 flex items-center justify-between">
-                          <span className="text-meta text-[var(--text-tertiary)]">事后复盘</span>
-                          {dreamBusy ? <Spinner className="size-3" /> : null}
-                        </div>
-                        {dream ? (
-                          dream.ok ? (
-                            <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2">
-                              <DreamMetric label="精确率" value={readPerf(dream, 'precision')} />
-                              <DreamMetric label="召回率" value={readPerf(dream, 'recall')} />
-                              <DreamMetric label="提升度" value={readPerf(dream, 'lift')} />
-                              <DreamMetric label="复盘样本" value={String(dream.cases ?? 0)} />
-                              {dream.backfilled_days ? (
-                                <DreamMetric label="回填信号" value={`${dream.backfilled_days} 个交易日`} />
-                              ) : null}
-                              {dream.limitations?.length ? (
-                                <p className="pt-1 text-meta leading-relaxed text-[var(--text-tertiary)]">
-                                  {dream.limitations[0]}
-                                </p>
+                            <div className="flex items-center gap-1.5">
+                              <Badge
+                                tone={
+                                  citation.kind === 'memory'
+                                    ? 'accent'
+                                    : citation.kind === 'kb'
+                                      ? 'info'
+                                      : 'neutral'
+                                }
+                              >
+                                {citation.kind === 'memory'
+                                  ? '记忆'
+                                  : citation.kind === 'kb'
+                                    ? '知识'
+                                    : '研判'}
+                              </Badge>
+                              <span className="truncate text-meta font-medium text-[var(--text-primary)]">
+                                {citation.title}
+                              </span>
+                            </div>
+                            {citation.excerpt ? (
+                              <p className="mt-1 line-clamp-3 text-meta leading-relaxed text-[var(--text-tertiary)]">
+                                {citation.excerpt}
+                              </p>
+                            ) : null}
+                            <div className="mt-1 flex items-center justify-between text-meta text-[var(--text-tertiary)]">
+                              <span className="truncate">{citation.source}</span>
+                              {typeof citation.score === 'number' ? (
+                                <span>{citation.score.toFixed(2)}</span>
                               ) : null}
                             </div>
-                          ) : (
-                            <p className="text-meta leading-relaxed text-[var(--text-tertiary)]">
-                              {dream.error ?? '没有足够的历史样本。'}
-                            </p>
-                          )
-                        ) : (
-                          <div className="space-y-1.5">
-                            <p className="text-meta leading-relaxed text-[var(--text-tertiary)]">
-                              对照 120 个交易日的预警与事后走势。
-                            </p>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              className="w-full justify-center"
-                              onClick={() => void runDream()}
-                              disabled={dreamBusy}
-                            >
-                              运行复盘
-                            </Button>
                           </div>
-                        )}
-                      </section>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-meta text-[var(--text-tertiary)]">记忆命中</span>
+                      <span className="text-meta text-[var(--text-tertiary)]">{memoryHits.length} 条</span>
                     </div>
-                  </div>
-                </aside>
-              </Panel>
-            </>
-          ) : null}
+                    <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2">
+                      <div className="flex items-center justify-between text-meta text-[var(--text-secondary)]">
+                        <span>记忆条目</span>
+                        <span className="font-mono-code">
+                          {String(
+                            (memoryStats as Record<string, unknown>).total ??
+                              (memoryStats as Record<string, unknown>).count ??
+                              memoryHits.length,
+                          )}
+                        </span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="mt-1.5 w-full justify-start px-1"
+                        onClick={() =>
+                          void navigate({ to: '/$space', params: { space: 'library' }, search: {} })
+                        }
+                      >
+                        <Database className="size-3.5" strokeWidth={1.7} />
+                        在资料库中查看
+                      </Button>
+                    </div>
+                  </section>
+
+                  <section>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-meta text-[var(--text-tertiary)]">事后复盘</span>
+                      {dreamBusy ? <Spinner className="size-3" /> : null}
+                    </div>
+                    {dream ? (
+                      dream.ok ? (
+                        <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-2">
+                          <DreamMetric label="精确率" value={readPerf(dream, 'precision')} />
+                          <DreamMetric label="召回率" value={readPerf(dream, 'recall')} />
+                          <DreamMetric label="提升度" value={readPerf(dream, 'lift')} />
+                          <DreamMetric label="复盘样本" value={String(dream.cases ?? 0)} />
+                          {dream.backfilled_days ? (
+                            <DreamMetric label="回填信号" value={`${dream.backfilled_days} 个交易日`} />
+                          ) : null}
+                          {dream.limitations?.length ? (
+                            <p className="pt-1 text-meta leading-relaxed text-[var(--text-tertiary)]">
+                              {dream.limitations[0]}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <p className="text-meta leading-relaxed text-[var(--text-tertiary)]">
+                          {dream.error ?? '没有足够的历史样本。'}
+                        </p>
+                      )
+                    ) : (
+                      <div className="space-y-1.5">
+                        <p className="text-meta leading-relaxed text-[var(--text-tertiary)]">
+                          对照 120 个交易日的预警与事后走势。
+                        </p>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full justify-center"
+                          onClick={() => void runDream()}
+                          disabled={dreamBusy}
+                        >
+                          运行复盘
+                        </Button>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              </div>
+            </aside>
+          </Panel>
         </Group>
       </div>
     </ResourceDetailProvider>
