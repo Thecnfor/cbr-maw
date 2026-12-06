@@ -23,6 +23,7 @@ pub mod reflection;
 pub mod signal;
 pub mod tools;
 pub mod uds;
+pub mod wiki;
 pub mod workspace;
 mod rpc_core;
 mod rpc_eval;
@@ -38,7 +39,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const CONTRACT_VERSION: &str = "2.0.0";
 
 /// 本内核实现的方法（`initialize.result.capabilities`）。
-pub const CAPABILITIES: [&str; 30] = [
+pub const CAPABILITIES: [&str; 32] = [
     "initialize",
     "shutdown",
     "ping",
@@ -67,6 +68,8 @@ pub const CAPABILITIES: [&str; 30] = [
     "memory.upsert",
     "memory.search",
     "memory.stats",
+    "wiki.upsert",
+    "wiki.query",
     "eval.prediction",
     "eval.paired_ci",
 ];
@@ -78,6 +81,8 @@ pub struct Kernel {
     pub(crate) resource_home: Option<String>,
     pub(crate) catalog: pit::SeriesCatalog,
     pub(crate) memory: Option<memory::Memory>,
+    pub(crate) reranker: Option<embedder::LocalReranker>,
+    pub(crate) wiki: Option<wiki::WikiGraph>,
     pub(crate) embedding_error: Option<String>,
     pub(crate) ocr_engine: Option<std::sync::Arc<ocr::OcrEngine>>,
     pub(crate) uds_server: Option<uds::UdsServer>,
@@ -96,6 +101,8 @@ impl Default for Kernel {
             resource_home: None,
             catalog: pit::SeriesCatalog::builtin(),
             memory: None,
+            reranker: None,
+            wiki: None,
             embedding_error: None,
             ocr_engine: None,
             uds_server: None,

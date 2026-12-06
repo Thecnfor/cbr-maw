@@ -14,8 +14,9 @@ use std::sync::Mutex;
 use sha2::Digest;
 
 use fastembed::{
-    EmbeddingModel, InitOptionsUserDefined, Pooling, TextEmbedding, TextInitOptions,
-    TokenizerFiles, UserDefinedEmbeddingModel,
+    EmbeddingModel, InitOptionsUserDefined, Pooling, RerankInitOptions, RerankInitOptionsUserDefined,
+    RerankerModel, TextEmbedding, TextInitOptions, TextRerank, TokenizerFiles,
+    UserDefinedEmbeddingModel, UserDefinedRerankingModel,
 };
 
 use crate::error::{ErrorKind, KernelError, Result};
@@ -23,8 +24,12 @@ use crate::memory::Embedder;
 
 /// BGE-small-zh-v1.5 的输出维度。
 const BGE_SMALL_ZH_DIM: usize = 512;
+/// Qwen3-Embedding-0.6B 的输出维度。
+pub const QWEN3_EMBED_DIM: usize = 1024;
 /// 离线模型目录名（与 `packaging/prefetch_embedding_model.py` 保持一致）。
 const OFFLINE_DIR: &str = "bge-small-zh-v1.5";
+const QWEN3_OFFLINE_DIR: &str = "qwen3-embedding-0.6b";
+const RERANKER_OFFLINE_DIR: &str = "bge-reranker-v2-m3";
 
 /// 本地嵌入器。`TextEmbedding::embed` 需要 `&mut self`，故用互斥量串行化。
 pub struct LocalEmbedder {
@@ -137,6 +142,152 @@ impl Embedder for LocalEmbedder {
                 serde_json::json!({"reason": "本地模型推理失败", "texts": texts.len()}),
             )
         })
+    }
+}
+
+/// 辅助读取并校验离线 ONNX 目录的公共清单。
+fn read_verified_file(dir: &Path, files: &serde_json::Map<String, serde_json::Value>, name: &str) -> std::result::Result<Vec<u8>, String> {
+    let expected = files
+        .get(name)
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("模型清单缺少 {name} 的哈希"))?;
+    let bytes = std::fs::read(dir.join(name)).map_err(|e| format!("缺少模型文件 {name}：{e}"))?;
+    let actual: String = sha2::Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if actual != expected {
+        return Err(format!("模型文件 {name} 校验失败（期望 {expected}，实际 {actual}）"));
+    }
+    Ok(bytes)
+}
+
+/// 可选 Qwen3-Embedding-0.6B (ONNX INT8, 1024 维) 嵌入器，用于高精度中文金融语义检索。
+pub struct Qwen3OnnxEmbedder {
+    model: Mutex<TextEmbedding>,
+}
+
+impl Qwen3OnnxEmbedder {
+    pub fn try_from_offline(cache_dir: &Path) -> std::result::Result<Self, String> {
+        let dir = cache_dir.join(QWEN3_OFFLINE_DIR);
+        if !dir.join("manifest.json").exists() {
+            return Err("未找到 qwen3-embedding-0.6b 离线模型目录".to_string());
+        }
+        let manifest_raw = std::fs::read_to_string(dir.join("manifest.json"))
+            .map_err(|e| format!("读取 Qwen3 清单失败：{e}"))?;
+        let manifest: serde_json::Value = serde_json::from_str(&manifest_raw)
+            .map_err(|e| format!("Qwen3 清单 JSON 非法：{e}"))?;
+        let files = manifest
+            .get("files")
+            .and_then(|v| v.as_object())
+            .ok_or_else(|| "Qwen3 清单缺少 files 字段".to_string())?;
+        let tokenizer_files = TokenizerFiles {
+            tokenizer_file: read_verified_file(&dir, files, "tokenizer.json")?,
+            config_file: read_verified_file(&dir, files, "config.json")?,
+            special_tokens_map_file: read_verified_file(&dir, files, "special_tokens_map.json")?,
+            tokenizer_config_file: read_verified_file(&dir, files, "tokenizer_config.json")?,
+        };
+        let model = UserDefinedEmbeddingModel::new(read_verified_file(&dir, files, "model.onnx")?, tokenizer_files)
+            .with_pooling(Pooling::Mean);
+        let mut options = InitOptionsUserDefined::default();
+        options.max_length = 2048;
+        options.intra_threads = Some(2);
+        options.environment = Some(crate::ocr::shared_ort_environment()?);
+        let embedding = TextEmbedding::try_new_from_user_defined(model, options)
+            .map_err(|e| format!("Qwen3-Embedding-0.6B 加载失败：{e}"))?;
+        Ok(Self {
+            model: Mutex::new(embedding),
+        })
+    }
+}
+
+impl Embedder for Qwen3OnnxEmbedder {
+    fn dim(&self) -> usize {
+        QWEN3_EMBED_DIM
+    }
+
+    fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+        if texts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut model = self
+            .model
+            .lock()
+            .map_err(|_| KernelError::new(ErrorKind::Internal, "Qwen3 模型互斥量被污染"))?;
+        model
+            .embed(texts, Some(8))
+            .map_err(|e| KernelError::new(ErrorKind::Internal, format!("Qwen3 向量化失败：{e}")))
+    }
+}
+
+/// 本地双阶段精排器（`BGE-Reranker-v2-m3`），对混合召回候选做交叉编码重排。
+pub struct LocalReranker {
+    model: Mutex<TextRerank>,
+}
+
+impl LocalReranker {
+    pub fn new(cache_dir: &Path) -> std::result::Result<Self, String> {
+        let offline = cache_dir.join(RERANKER_OFFLINE_DIR);
+        let env = crate::ocr::shared_ort_environment()?;
+        if offline.join("manifest.json").exists() {
+            let manifest_raw = std::fs::read_to_string(offline.join("manifest.json"))
+                .map_err(|e| format!("读取 Reranker 清单失败：{e}"))?;
+            let manifest: serde_json::Value = serde_json::from_str(&manifest_raw)
+                .map_err(|e| format!("Reranker 清单 JSON 非法：{e}"))?;
+            let files = manifest
+                .get("files")
+                .and_then(|v| v.as_object())
+                .ok_or_else(|| "Reranker 清单缺少 files 字段".to_string())?;
+            let tokenizer_files = TokenizerFiles {
+                tokenizer_file: read_verified_file(&offline, files, "tokenizer.json")?,
+                config_file: read_verified_file(&offline, files, "config.json")?,
+                special_tokens_map_file: read_verified_file(&offline, files, "special_tokens_map.json")?,
+                tokenizer_config_file: read_verified_file(&offline, files, "tokenizer_config.json")?,
+            };
+            let user_model = UserDefinedRerankingModel::new(
+                read_verified_file(&offline, files, "model.onnx")?,
+                tokenizer_files,
+            );
+            let mut opts = RerankInitOptionsUserDefined::default();
+            opts.max_length = 512;
+            opts.intra_threads = Some(2);
+            opts.environment = Some(env);
+            let rerank = TextRerank::try_new_from_user_defined(user_model, opts)
+                .map_err(|e| format!("离线 BGE-Reranker-v2-m3 加载失败：{e}"))?;
+            return Ok(Self {
+                model: Mutex::new(rerank),
+            });
+        }
+        std::env::set_var("FASTEMBED_CACHE_DIR", cache_dir);
+        let rerank = TextRerank::try_new(
+            RerankInitOptions::new(RerankerModel::BGERerankerV2M3)
+                .with_max_length(512)
+                .with_intra_threads(2)
+                .with_environment(env),
+        )
+        .map_err(|e| format!("BGE-Reranker-v2-m3 初始化失败：{e}"))?;
+        Ok(Self {
+            model: Mutex::new(rerank),
+        })
+    }
+
+    pub fn rerank(&self, query: &str, documents: &[String], top_k: usize) -> Result<Vec<(usize, f32)>> {
+        if documents.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut model = self
+            .model
+            .lock()
+            .map_err(|_| KernelError::new(ErrorKind::Internal, "Reranker 互斥量被污染"))?;
+        let refs: Vec<&str> = documents.iter().map(String::as_str).collect();
+        let results = model
+            .rerank(query, refs, false, Some(16))
+            .map_err(|e| KernelError::new(ErrorKind::Internal, format!("精排推理失败：{e}")))?;
+        Ok(results
+            .into_iter()
+            .take(top_k)
+            .map(|r| (r.index, r.score))
+            .collect())
     }
 }
 

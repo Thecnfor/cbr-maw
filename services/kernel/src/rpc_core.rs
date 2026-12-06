@@ -4,8 +4,8 @@ use crate::error::{KernelError, Result};
 use crate::rpc_eval::kernel_hash;
 use crate::workspace::Workspace;
 use crate::{
-    db, doc_ingest, embedder, eval, ingest, kb, mediatone, memory, ocr, pit, tools, uds, workspace,
-    Kernel, CAPABILITIES, CONTRACT_VERSION, VERSION,
+    db, doc_ingest, embedder, eval, ingest, kb, mediatone, memory, ocr, pit, tools, uds, wiki,
+    workspace, Kernel, CAPABILITIES, CONTRACT_VERSION, VERSION,
 };
 use serde_json::{json, Value};
 
@@ -71,6 +71,22 @@ impl Kernel {
             "memory.upsert" => self.memory_upsert(params),
             "memory.search" => self.memory_search(params),
             "memory.stats" => self.memory_stats(),
+            "wiki.upsert" => {
+                let ws_path = self.workspace()?.path.clone();
+                let wg = self
+                    .wiki
+                    .as_ref()
+                    .ok_or_else(|| KernelError::internal("图谱 Wiki 引擎尚未初始化"))?;
+                wg.upsert(&ws_path, params)
+            }
+            "wiki.query" => {
+                let ws_path = self.workspace()?.path.clone();
+                let wg = self
+                    .wiki
+                    .as_ref()
+                    .ok_or_else(|| KernelError::internal("图谱 Wiki 引擎尚未初始化"))?;
+                wg.query(&ws_path, params)
+            }
             "eval.prediction" => {
                 let catalog = self.catalog.clone();
                 eval::prediction(self.workspace()?, &catalog, params)
@@ -153,6 +169,18 @@ impl Kernel {
                     }
                 };
             self.memory = Some(memory::Memory::open(&root, embedder)?);
+            self.wiki = Some(wiki::WikiGraph::open(&ws.path)?);
+            if !std::env::var("CBR_EMBEDDING").map(|v| v == "off").unwrap_or(false) {
+                let model_dir = self
+                    .model_dir
+                    .clone()
+                    .or_else(|| std::env::var("CBR_MODEL_DIR").ok())
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| root.join("models"));
+                if model_dir.join("bge-reranker-v2-m3").join("manifest.json").exists() {
+                    self.reranker = embedder::LocalReranker::new(&model_dir).ok();
+                }
+            }
 
             let ocr_dir = self
                 .model_dir
