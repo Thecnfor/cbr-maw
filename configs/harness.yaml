@@ -1,0 +1,34 @@
+# CBR-MAW Agent Harness 内部运行时配置（由版本库管理，不在 UI 暴露）
+# 唯一校验 Schema：packages/core/src/config/harness-config.ts
+
+explore:
+  # 探索轨道单轮最大步数（按思考强度缩放：low=减半，high=1.5x）
+  max_steps: 8
+  # OSINT 抓取内容保留相关性阈值（0-1）
+  relevance_threshold: 0.35
+  # 默认思考强度：low | medium | high
+  default_reasoning_effort: medium
+  # 对话上传文件后是否自动触发结构化解析与入库
+  auto_ingest_uploads: true
+  # 主动搜索发现默认抓取 URL 数上限
+  default_search_max_urls: 3
+
+workspace:
+  # 虚拟工作区单文件大小上限（256 KB）
+  max_file_bytes: 262144
+  # 单会话虚拟工作区总容量上限（10 MB）
+  max_workspace_bytes: 10485760
+  # prepareStep 注入上下文的工作区清单最大字符数
+  summary_max_chars: 800
+
+trace:
+  # 超过该字节数的属性自动外置到 blobs/<sha256>.txt（16 KB）
+  large_attr_bytes: 16384
+
+rsi:
+  # 研判结束自动沉淀 LLR/HLR 反思记忆到 memory + wiki
+  auto_record_reflection: true
+  # 离线 GEPA 优化单次扫描最近 Trace 文件上限
+  gepa_max_files: 50
+  # 离线 GEPA 单次抽取失败样例上限
+  gepa_max_examples: 20

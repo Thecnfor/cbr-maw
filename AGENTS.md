@@ -41,6 +41,7 @@
 | 有状态工作流图 | `@langchain/langgraph` | R0–R5 确定性 `StateGraph` |
 | 动态拓扑编排 | `@xyflow/react` · `@dagrejs/dagre` | 分层多助手协同拓扑与自动布局 |
 | 重试退避 | `p-retry` | 禁止手写指数退避循环 |
+| 轨迹可观测 | `@opentelemetry/api` · `@opentelemetry/sdk-trace-base` | 接入 `ai` `experimental_telemetry` 输出脱敏 JSONL |
 | 离线 Prompt 优化 | `@ax-llm/ax` | 仅限 `tools/gepa_optimize.mjs` 离线脚本 |
 | 动态生成式 UI | `@openuidev/react-lang` | 封装于 `@cbr-maw/design-system/a2ui` |
 | 面板拖拽改宽 | `react-resizable-panels` | 禁止手写 pointer 拖拽宽度 |

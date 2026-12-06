@@ -24,6 +24,8 @@ export const SpaceIdSchema = z.enum([
 export const DockModeSchema = z.enum(['auto', 'open', 'closed']);
 export const LlmModeSchema = z.enum(['live', 'replay', 'mock']);
 export const ThemeOverrideSchema = z.enum(['dark', 'light', 'system']);
+export const TraceLevelSchema = z.enum(['off', 'summary', 'full', '0', '1']);
+export const SearchProviderSchema = z.enum(['auto', 'tavily', 'brave', 'exa', 'searxng', 'ledger_only']);
 
 /**
  * 允许同步下发给沙箱渲染进程（`preload`）的脱敏 UI/开发开关。
@@ -70,7 +72,10 @@ export const CbrEnvSchema = z.object({
   // --- Agent / LLM / 调试重放 ---
   CBR_LLM_MODE: LlmModeSchema.default('live'),
   CBR_DSML_MIDDLEWARE: BinaryToggleSchema.default('0'),
-  CBR_AGENT_TRACE: BinaryToggleSchema.default('0'),
+  CBR_AGENT_TRACE: TraceLevelSchema.default('off'),
+  CBR_AGENT_TRACE_DIR: z.string().optional(),
+  CBR_SEARCH_PROVIDER: SearchProviderSchema.default('auto'),
+  SEARXNG_URL: z.string().optional(),
   CBR_NON_INTERACTIVE: BinaryToggleSchema.default('0'),
   CBR_AGENT_UI_BRIDGE: BinaryToggleSchema.default('1'),
 
@@ -84,6 +89,9 @@ export const CbrEnvSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   TYPESAFE_API_KEY: z.string().optional(),
+  TAVILY_API_KEY: z.string().optional(),
+  BRAVE_API_KEY: z.string().optional(),
+  EXA_API_KEY: z.string().optional(),
 
   // --- 种子 / 烟测 / CI ---
   CBR_SEED_OBS: z.string().optional(),
@@ -104,6 +112,9 @@ export const SECRET_ENV_KEYS = [
   'OPENAI_API_KEY',
   'ANTHROPIC_API_KEY',
   'TYPESAFE_API_KEY',
+  'TAVILY_API_KEY',
+  'BRAVE_API_KEY',
+  'EXA_API_KEY',
 ] as const;
 
 export type SecretEnvKey = (typeof SECRET_ENV_KEYS)[number];
@@ -146,7 +157,22 @@ export const ENV_VAR_DESCRIPTORS: readonly EnvVarDescriptor[] = [
   { key: 'CBR_DEVTOOLS', group: 'ui_dev', description: '启动时自动打开 Chromium DevTools（0 | 1）' },
   { key: 'CBR_LLM_MODE', group: 'agent_llm', description: '模型运行模式：live | replay | mock' },
   { key: 'CBR_DSML_MIDDLEWARE', group: 'agent_llm', description: '启用 DSML 中间件解析（0 | 1）' },
-  { key: 'CBR_AGENT_TRACE', group: 'agent_llm', description: '写入结构化 Agent 执行轨迹日志（0 | 1）' },
+  {
+    key: 'CBR_AGENT_TRACE',
+    group: 'agent_llm',
+    description: '结构化 Agent 执行轨迹日志级别（off | summary | full，兼容 0 | 1）',
+  },
+  {
+    key: 'CBR_AGENT_TRACE_DIR',
+    group: 'agent_llm',
+    description: '覆盖默认轨迹日志目录（默认 <dataHome>/traces）',
+  },
+  {
+    key: 'CBR_SEARCH_PROVIDER',
+    group: 'agent_llm',
+    description: '实时搜索发现引擎（auto | tavily | brave | exa | searxng | ledger_only）',
+  },
+  { key: 'SEARXNG_URL', group: 'agent_llm', description: '自托管 SearXNG 实例地址' },
   {
     key: 'CBR_NON_INTERACTIVE',
     group: 'agent_llm',
@@ -165,6 +191,9 @@ export const ENV_VAR_DESCRIPTORS: readonly EnvVarDescriptor[] = [
   { key: 'OPENAI_API_KEY', group: 'secret', description: 'OpenAI API Key', secret: true },
   { key: 'ANTHROPIC_API_KEY', group: 'secret', description: 'Anthropic API Key', secret: true },
   { key: 'TYPESAFE_API_KEY', group: 'secret', description: 'JEV 决策层 API Key', secret: true },
+  { key: 'TAVILY_API_KEY', group: 'secret', description: 'Tavily Search API Key', secret: true },
+  { key: 'BRAVE_API_KEY', group: 'secret', description: 'Brave Search API Key', secret: true },
+  { key: 'EXA_API_KEY', group: 'secret', description: 'Exa Search API Key', secret: true },
   { key: 'SMOKE_CDP_PORT', group: 'smoke', description: '桌面烟测 CDP 调试端口（默认 9333）' },
   { key: 'SMOKE_DRY', group: 'smoke', description: '仅跑桥接与 sidecar 干跑烟测（0 | 1）' },
 ];
