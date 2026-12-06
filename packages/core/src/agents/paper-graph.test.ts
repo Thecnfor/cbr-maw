@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { describe, expect, it } from 'vitest';
 import {
   buildPaperGraph,
@@ -79,19 +80,25 @@ function recordingHost(): { host: PaperGraphHost; order: string[]; states: Paper
     return next;
   };
   const host: PaperGraphHost = {
+    dataHome: os.tmpdir(),
     stageMi: node('mi'),
     stageMemory: node('memory'),
-    stageR0: node('r0'),
+    stageR0Role: async (_state, role) => {
+      order.push(`r0:${role}`);
+      return { limitations: [`r0:${role}:ok`] };
+    },
     stageR1: node('r1'),
     stageR2: node('r2'),
     stageR3: node('r3'),
     stageR4: node('r4'),
+    stageRegulatoryFeedback: async (s) => s,
     stageR5: async (state) => {
       order.push('r5');
       const next = { ...state, limitations: [...state.limitations, 'r5:ok'], card: card(state.runId) };
       states.push(next);
       return next;
     },
+    stageMemoryWriteback: async (s) => s,
   };
   return { host, order, states };
 }
@@ -120,27 +127,30 @@ describe('paper graph (R0–R5 StateGraph)', () => {
   });
 
   it('executes the R0–R5 topology in order and threads state between nodes', async () => {
-    const { host, order, states } = recordingHost();
+    const { host, order } = recordingHost();
     const graph = buildPaperGraph(host);
     const final = await graph.invoke(createInitialPaperState(input));
 
-    expect(order).toEqual(['mi', 'memory', 'r0', 'r1', 'r2', 'r3', 'r4', 'r5']);
-    // 状态在节点间累加：每经过一个节点，limitations 多一条。
-    expect(states.map((s) => s.limitations.length)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(order.slice(0, 2)).toEqual(['mi', 'memory']);
+    expect(order.slice(2, 5).sort()).toEqual(['r0:institution', 'r0:investor', 'r0:regulator']);
+    expect(order.slice(5)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
     expect(final.card?.run_id).toBe(final.runId);
-    expect(final.limitations).toHaveLength(8);
+    expect(final.limitations).toHaveLength(10);
   });
 
   it('surfaces a missing card instead of returning undefined', async () => {
     const host: PaperGraphHost = {
+      dataHome: os.tmpdir(),
       stageMi: async (s) => s,
       stageMemory: async (s) => s,
-      stageR0: async (s) => s,
+      stageR0Role: async () => ({}),
       stageR1: async (s) => s,
       stageR2: async (s) => s,
       stageR3: async (s) => s,
       stageR4: async (s) => s,
+      stageRegulatoryFeedback: async (s) => s,
       stageR5: async (s) => s,
+      stageMemoryWriteback: async (s) => s,
     };
     const graph = buildPaperGraph(host);
     const final = await graph.invoke(createInitialPaperState(input));

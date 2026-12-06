@@ -105,13 +105,27 @@ function hostWithFailure(order: string[], failAt?: string): PaperGraphHost {
     return { ...state, limitations: [...state.limitations, `${name}:ok`] };
   };
   return {
+    dataHome: os.tmpdir(),
     stageMi: node('mi'),
     stageMemory: node('memory'),
-    stageR0: node('r0'),
+    stageR0Role: async (state, role) => {
+      if (role === 'regulator') {
+        order.push('r0');
+        state.onEvent?.({
+          ts: new Date().toISOString(),
+          run_id: state.runId,
+          stage: 'R0',
+          kind: 'stage_start',
+          message: 'r0',
+        });
+      }
+      return {};
+    },
     stageR1: node('r1'),
     stageR2: node('r2'),
     stageR3: node('r3'),
     stageR4: node('r4'),
+    stageRegulatoryFeedback: async (s) => s,
     stageR5: async (state) => {
       order.push('r5');
       state.onEvent?.({
@@ -123,6 +137,7 @@ function hostWithFailure(order: string[], failAt?: string): PaperGraphHost {
       });
       return { ...state, card: card(state.runId) };
     },
+    stageMemoryWriteback: async (s) => s,
   };
 }
 

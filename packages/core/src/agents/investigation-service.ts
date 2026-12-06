@@ -1,11 +1,16 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AnalysisMode,
   DecisionCard,
+  InterruptPayload,
+  ResumeCommand,
+  RoleId,
   RoleStreamEvent,
   RunEvent,
   StageSnapshot,
+  TopologyPatchEvent,
 } from '@cbr-maw/contracts';
 import { AblationFlagsSchema, CONTRACT_VERSION } from '@cbr-maw/contracts';
 import {
@@ -17,13 +22,16 @@ import {
 import { exportDecisionBriefMarkdown } from '../export/brief.js';
 import type { CoreRuntime } from '../runtime/context.js';
 import { InvestigationStoppedError } from './orchestrator.js';
+import { listSuspendedRuns, pushSteeringDirective } from './steering-store.js';
 
 export type InvestigationStreamItem =
   | { event: 'run_event'; data: RunEvent }
   | { event: 'stage_snapshot'; data: StageSnapshot }
   | { event: 'role_stream'; data: RoleStreamEvent }
+  | { event: 'topology_patch'; data: TopologyPatchEvent }
+  | { event: 'interrupt'; data: InterruptPayload }
   | { event: 'decision_card'; data: DecisionCard }
-  | { event: 'error'; data: { message: string; stopped: boolean; run_id: string } };
+  | { event: 'error'; data: { message: string; stopped: boolean; run_id: string; thread_id?: string } };
 
 export async function* streamInvestigation(
   runtime: CoreRuntime,
@@ -34,6 +42,7 @@ export async function* streamInvestigation(
     mode?: AnalysisMode;
     weak_evidence?: boolean;
     flags?: Record<string, unknown>;
+    resumeCommand?: ResumeCommand;
     abortSignal?: AbortSignal;
   },
 ): AsyncGenerator<InvestigationStreamItem> {
@@ -43,6 +52,7 @@ export async function* streamInvestigation(
     ...(input.flags ?? {}),
   });
 
+  const threadId = input.threadId ?? `thr_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const queue: InvestigationStreamItem[] = [];
   let wake: (() => void) | null = null;
   const push = (item: InvestigationStreamItem) => {
@@ -65,11 +75,12 @@ export async function* streamInvestigation(
 
   let finished = false;
   const task = runtime.orchestrator
-    .run({
+    .runInteractive({
       asOf: input.asOf,
       campaignId: input.campaignId,
-      threadId: input.threadId,
+      threadId,
       flags,
+      resumeCommand: input.resumeCommand,
       abortSignal: input.abortSignal,
       onEvent: async (ev) => {
         runId = ev.run_id;
@@ -93,9 +104,28 @@ export async function* streamInvestigation(
         if (Date.now() - lastStreamAt < 60) return;
         flushStreams();
       },
+      onTopology: (patch) => {
+        try {
+          const topoDir = path.join(runtime.dataHome, 'traces');
+          fs.mkdirSync(topoDir, { recursive: true });
+          fs.appendFileSync(
+            path.join(topoDir, `${patch.run_id}.topology.jsonl`),
+            `${JSON.stringify(patch)}\n`,
+            'utf8',
+          );
+        } catch {
+          /* 拓扑留痕失败不阻断流程 */
+        }
+        push({ event: 'topology_patch', data: patch });
+      },
     })
-    .then((card) => {
+    .then((result) => {
       flushStreams();
+      if (result.status === 'interrupted') {
+        push({ event: 'interrupt', data: result.interrupt });
+        return;
+      }
+      const card = result.card;
       try {
         const traceDir = path.join(runtime.dataHome, 'traces');
         fs.mkdirSync(traceDir, { recursive: true });
@@ -114,9 +144,10 @@ export async function* streamInvestigation(
       push({
         event: 'error',
         data: {
-          message: stopped ? '已停止，阶段快照保留' : err instanceof Error ? err.message : String(err),
+          message: stopped ? '已停止，断点已保存可恢复' : err instanceof Error ? err.message : String(err),
           stopped,
           run_id: runId,
+          thread_id: threadId,
         },
       });
     })
@@ -235,7 +266,16 @@ export async function listInvestigationAnnotations(runtime: CoreRuntime, runId: 
 
 export async function addInvestigationAnnotation(
   runtime: CoreRuntime,
-  input: { runId: string; target: AnnotationTarget; targetId: string; text: string; author?: string },
+  input: {
+    runId: string;
+    target: AnnotationTarget;
+    targetId: string;
+    text: string;
+    author?: string;
+    quote?: string;
+    anchorId?: string;
+    parentId?: string;
+  },
 ) {
   if (!input.text.trim()) return { ok: false, error: '标注内容不能为空' };
   try {
@@ -245,8 +285,23 @@ export async function addInvestigationAnnotation(
       targetId: input.targetId,
       text: input.text,
       author: input.author,
+      quote: input.quote,
+      anchorId: input.anchorId,
+      parentId: input.parentId,
     });
     return { ok: true, annotation };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function setInvestigationAnnotationStatus(
+  runtime: CoreRuntime,
+  input: { runId: string; annotationId: string; status: 'open' | 'resolved' },
+) {
+  try {
+    await runtime.annotations.setStatus(input);
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -331,4 +386,79 @@ export function verifyInvestigationCaseFile(file: unknown) {
   const { integrity, ...rest } = file as Record<string, unknown> & { integrity: { digest: string } };
   const actual = digestCaseFile(rest as Parameters<typeof digestCaseFile>[0]);
   return { ok: actual === integrity.digest, expected: integrity.digest, actual };
+}
+
+export function getInvestigationTopology(runtime: CoreRuntime, runId: string) {
+  const p = path.join(runtime.dataHome, 'traces', `${runId}.topology.jsonl`);
+  if (!fs.existsSync(p)) {
+    return {
+      nodes: [] as TopologyPatchEvent['upsert_nodes'],
+      edges: [] as TopologyPatchEvent['upsert_edges'],
+    };
+  }
+  const nodesMap = new Map<string, TopologyPatchEvent['upsert_nodes'][number]>();
+  const edgesMap = new Map<string, TopologyPatchEvent['upsert_edges'][number]>();
+  for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const patch = JSON.parse(line) as TopologyPatchEvent;
+      for (const n of patch.upsert_nodes ?? []) nodesMap.set(n.id, n);
+      for (const e of patch.upsert_edges ?? []) edgesMap.set(e.id, e);
+    } catch {
+      /* 忽略损坏行 */
+    }
+  }
+  return {
+    nodes: [...nodesMap.values()],
+    edges: [...edgesMap.values()],
+  };
+}
+
+export function listSuspendedInvestigations(runtime: CoreRuntime) {
+  return listSuspendedRuns(runtime.dataHome);
+}
+
+export function steerInvestigation(
+  _runtime: CoreRuntime,
+  input: {
+    runId: string;
+    threadId: string;
+    targetNodeId?: string;
+    targetRole?: RoleId;
+    instruction: string;
+  },
+) {
+  if (!input.instruction.trim()) return { ok: false, error: '引导指令不能为空' };
+  pushSteeringDirective({
+    run_id: input.runId,
+    thread_id: input.threadId,
+    target_node_id: input.targetNodeId,
+    target_role: input.targetRole,
+    instruction: input.instruction.trim(),
+    created_at: new Date().toISOString(),
+  });
+  return { ok: true };
+}
+
+export async function* branchInvestigation(
+  runtime: CoreRuntime,
+  input: {
+    sourceThreadId: string;
+    upToCheckpointId?: string;
+    asOf: string;
+    campaignId?: string;
+    mode?: AnalysisMode;
+    flags?: Record<string, unknown>;
+    abortSignal?: AbortSignal;
+  },
+): AsyncGenerator<InvestigationStreamItem> {
+  const newThreadId = runtime.orchestrator.branchThread(input.sourceThreadId, input.upToCheckpointId);
+  yield* streamInvestigation(runtime, {
+    asOf: input.asOf,
+    campaignId: input.campaignId,
+    threadId: newThreadId,
+    mode: input.mode,
+    flags: input.flags,
+    abortSignal: input.abortSignal,
+  });
 }

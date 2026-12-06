@@ -1,251 +1,467 @@
-import crypto from 'node:crypto';
-import type {
-  AblationFlags,
-  AnalysisMode,
-  ConflictRecord,
-  DecisionCard,
-  EvidenceItem,
-  RiskLevel,
-  RoleRiskCard,
-  RoleStreamEvent,
-  RunEvent,
-  SemanticCheck,
-  StageSnapshot,
-} from '@cbr-maw/contracts';
-import { Annotation, type BaseCheckpointSaver, END, START, StateGraph } from '@langchain/langgraph';
-import type { CoverageAssessment } from '../research/coverage.js';
+import type { DecisionCard, InterruptPayload, ResumeCommand } from '@cbr-maw/contracts';
+import { type BaseCheckpointSaver, Command, END, interrupt, START, StateGraph } from '@langchain/langgraph';
 import type { RunInvestigationInput } from './orchestrator.js';
+import {
+  createInitialPaperState,
+  type PaperGraphHost,
+  type PaperRunState,
+  type PaperState,
+  PaperStateAnnotation,
+} from './paper-state.js';
+import { upsertRunIndex } from './steering-store.js';
+import { emitTopologyPatch, stageEdge, stageNode } from './topology-emitter.js';
 
-/**
- * 论文与风控轨道的 R0–R5 `StateGraph`。
- *
- * 设计原则：
- * - **零黑盒 Prompt**：图节点只做确定性编排与既有阶段逻辑，不引入任何新的 LLM 分支；
- * - **状态显式流转**：每个节点接收完整 `PaperRunState` 并返回新的完整状态，
- *   所有通道均为 LastValue（整体替换），避免累加型 reducer 造成重复计数；
- * - **可插拔宿主**：节点逻辑由 `PaperGraphHost` 提供（`InvestigationOrchestrator` 实现），
- *   图本身只负责拓扑与状态流转，便于离线重放、消融与单测替换。
- *
- * 拓扑：`mi → memory → r0 → r1 → r2 → r3 → r4 → r5`，与论文消融的 R0–R5 语义一一对应。
- */
-
-export interface HorizonProbs {
-  h5: number | null;
-  h10: number | null;
-  h20: number | null;
-}
-
-/** 论文轨道运行态：R0–R5 各阶段的全部累加器。 */
-export interface PaperRunState {
-  runId: string;
-  started: number;
-  asOf: string;
-  campaignId?: string;
-  mode: AnalysisMode;
-  flags: AblationFlags;
-  onEvent?: (ev: RunEvent) => void;
-  /** 阶段快照下沉：每阶段结束推送一条，供画布增量渲染。 */
-  onSnapshot?: (snap: StageSnapshot) => void;
-  /** R0 角色思考增量（只含自然语言字段）。 */
-  onRoleStream?: (ev: RoleStreamEvent) => void;
-  /** 停止信号：阶段边界与流式回调中检查。 */
-  abortSignal?: AbortSignal;
-
-  /** 共享证据池（MI 信号 + R0 各主体取证）。 */
-  evidencePool: Map<string, EvidenceItem>;
-  limitations: string[];
-  permissionViolations: number;
-
-  cfsiValue: number | null;
-  cfsiPercentile: number | null;
-  cfsiLevel: RiskLevel | null;
-  coverage: CoverageAssessment | null;
-  horizonProbs: HorizonProbs;
-  drivers: Array<Record<string, unknown>>;
-  modalityContrib: Record<string, unknown>;
-
-  memoryHits: number;
-
-  roleCards: RoleRiskCard[];
-  /** R1 显式证据共享：进入交叉验证的证据包快照。 */
-  sharedEvidence: EvidenceItem[];
-  semanticChecks: SemanticCheck[];
-  conflicts: ConflictRecord[];
-
-  card: DecisionCard | null;
-}
-
-export const PaperStateAnnotation = Annotation.Root({
-  runId: Annotation<string>,
-  started: Annotation<number>,
-  asOf: Annotation<string>,
-  campaignId: Annotation<string | undefined>,
-  mode: Annotation<AnalysisMode>,
-  flags: Annotation<AblationFlags>,
-  onEvent: Annotation<((ev: RunEvent) => void) | undefined>,
-  onSnapshot: Annotation<((snap: StageSnapshot) => void) | undefined>,
-  onRoleStream: Annotation<((ev: RoleStreamEvent) => void) | undefined>,
-  abortSignal: Annotation<AbortSignal | undefined>,
-  evidencePool: Annotation<Map<string, EvidenceItem>>,
-  limitations: Annotation<string[]>,
-  permissionViolations: Annotation<number>,
-  cfsiValue: Annotation<number | null>,
-  cfsiPercentile: Annotation<number | null>,
-  cfsiLevel: Annotation<RiskLevel | null>,
-  coverage: Annotation<CoverageAssessment | null>,
-  horizonProbs: Annotation<HorizonProbs>,
-  drivers: Annotation<Array<Record<string, unknown>>>,
-  modalityContrib: Annotation<Record<string, unknown>>,
-  memoryHits: Annotation<number>,
-  roleCards: Annotation<RoleRiskCard[]>,
-  sharedEvidence: Annotation<EvidenceItem[]>,
-  semanticChecks: Annotation<SemanticCheck[]>,
-  conflicts: Annotation<ConflictRecord[]>,
-  card: Annotation<DecisionCard | null>,
-});
-
-export type PaperState = typeof PaperStateAnnotation.State;
-
-/**
- * 图节点所需的宿主能力：由 `InvestigationOrchestrator` 实现。
- * 图只依赖阶段方法，不接触编排器内部字段，便于替换与单测。
- */
-export interface PaperGraphHost {
-  stageMi(state: PaperRunState): Promise<PaperRunState>;
-  stageMemory(state: PaperRunState): Promise<PaperRunState>;
-  stageR0(state: PaperRunState): Promise<PaperRunState>;
-  stageR1(state: PaperRunState): Promise<PaperRunState>;
-  stageR2(state: PaperRunState): Promise<PaperRunState>;
-  stageR3(state: PaperRunState): Promise<PaperRunState>;
-  stageR4(state: PaperRunState): Promise<PaperRunState>;
-  stageR5(state: PaperRunState): Promise<PaperRunState>;
-}
-
-/** 构造论文轨道初始状态（`runId` 在此生成）。 */
-export function createInitialPaperState(input: RunInvestigationInput): PaperRunState {
-  return {
-    runId: `run_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-    started: Date.now(),
-    asOf: input.asOf,
-    campaignId: input.campaignId,
-    mode: input.flags.mode,
-    flags: input.flags,
-    onEvent: input.onEvent,
-    onSnapshot: input.onSnapshot,
-    onRoleStream: input.onRoleStream,
-    abortSignal: input.abortSignal,
-    evidencePool: new Map<string, EvidenceItem>(),
-    limitations: [],
-    permissionViolations: 0,
-    cfsiValue: null,
-    cfsiPercentile: null,
-    cfsiLevel: null,
-    coverage: null,
-    horizonProbs: { h5: null, h10: null, h20: null },
-    drivers: [],
-    modalityContrib: {},
-    memoryHits: 0,
-    roleCards: [],
-    sharedEvidence: [],
-    semanticChecks: [],
-    conflicts: [],
-    card: null,
-  };
-}
+export {
+  createInitialPaperState,
+  type HorizonProbs,
+  type PaperGraphHost,
+  type PaperRunState,
+  type PaperState,
+} from './paper-state.js';
 
 export interface PaperGraphOptions {
-  /** 可选：LangGraph Checkpointer；传入后每个 superstep 都会落检查点。 */
   checkpointer?: BaseCheckpointSaver;
 }
 
-/** 论文轨道 R0–R5 拓扑。 */
 export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions = {}) {
+  const runRole = async (
+    state: PaperState,
+    role: 'regulator' | 'institution' | 'investor',
+  ): Promise<Partial<PaperRunState>> => {
+    if (state.skippedRoles.includes(role)) return {};
+    const hasCard = state.roleCards.some((c) => c.role === role);
+    const isFailed = state.failedRoles.some((f) => f.role === role);
+    const needRecheck = state.recheckRoles.includes(role);
+    if (hasCard && !isFailed && !needRecheck) return {};
+    return host.stageR0Role(state, role);
+  };
+
   const graph = new StateGraph(PaperStateAnnotation)
-    .addNode('mi', (state: PaperState) => host.stageMi(state))
-    .addNode('memory', (state: PaperState) => host.stageMemory(state))
-    .addNode('r0', (state: PaperState) => host.stageR0(state))
-    .addNode('r1', (state: PaperState) => host.stageR1(state))
-    .addNode('r2', (state: PaperState) => host.stageR2(state))
-    .addNode('r3', (state: PaperState) => host.stageR3(state))
-    .addNode('r4', (state: PaperState) => host.stageR4(state))
-    .addNode('r5', (state: PaperState) => host.stageR5(state))
+    .addNode('mi', async (state: PaperState) => {
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [
+          stageNode('SUP', 'MI', 'supervisor', '监督调度', 'running', {
+            subtitle: `时点 ${state.asOf.slice(0, 10)}`,
+          }),
+          stageNode('MI', 'MI', 'mi', '感知信号', 'running'),
+        ],
+        [stageEdge('SUP', 'MI', 'data')],
+      );
+      const next = await host.stageMi(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('MI', 'MI', 'mi', '感知信号', 'done', {
+          subtitle: next.cfsiValue !== null ? `CFSI ${next.cfsiValue.toFixed(1)}` : '完成',
+        }),
+      ]);
+      return next;
+    })
+    .addNode('memory', async (state: PaperState) => {
+      if (!state.flags.enable_mi_memory) {
+        emitTopologyPatch(
+          state.onTopology,
+          state.runId,
+          [stageNode('MEMORY', 'MEMORY', 'memory', '三层记忆', 'skipped', { subtitle: '消融关闭' })],
+          [stageEdge('MI', 'MEMORY', 'data')],
+        );
+        return state;
+      }
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('MEMORY', 'MEMORY', 'memory', '三层记忆', 'running')],
+        [stageEdge('MI', 'MEMORY', 'data')],
+      );
+      const next = await host.stageMemory(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('MEMORY', 'MEMORY', 'memory', '三层记忆', 'done', {
+          subtitle: `命中 ${next.memoryHits} 条`,
+        }),
+      ]);
+      return next;
+    })
+    .addNode('r0_dispatch', async (state: PaperState) => {
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('SUP', 'R0', 'supervisor', '监督调度', 'done', { subtitle: '并发派单三主体' }),
+      ]);
+      return { recheckRoles: [] };
+    })
+    .addNode('r0_regulator', (state: PaperState) => runRole(state, 'regulator'))
+    .addNode('r0_institution', (state: PaperState) => runRole(state, 'institution'))
+    .addNode('r0_investor', (state: PaperState) => runRole(state, 'investor'))
+    .addNode('r0_gate', async (state: PaperState) => {
+      if (state.failedRoles.length === 0) return {};
+      if (state.flags.hitl_policy === 'off') {
+        const msg = state.failedRoles.map((f) => `${f.role} 失败(${f.error})`).join('；');
+        return {
+          skippedRoles: [...state.skippedRoles, ...state.failedRoles.map((f) => f.role)],
+          failedRoles: [],
+          limitations: [...state.limitations, `部分主体降级跳过：${msg}`],
+        };
+      }
+      const payload: InterruptPayload = {
+        interrupt_id: `int_${Date.now()}`,
+        thread_id: state.threadId ?? state.runId,
+        run_id: state.runId,
+        node_id: `R0_${state.failedRoles[0].role}`,
+        kind: 'node_failure',
+        summary: `主体分析受阻：${state.failedRoles.map((f) => `${f.role}: ${f.error}`).join('；')}`,
+        options: ['retry_node', 'skip_degraded'],
+        context: { failedRoles: state.failedRoles },
+      };
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('HITL_R0', 'HITL', 'hitl', '人工异常处理', 'suspended', { subtitle: '等待恢复指令' })],
+        [stageEdge(`R0_${state.failedRoles[0].role}`, 'HITL_R0', 'hitl', { animated: true })],
+      );
+      if (state.threadId) {
+        upsertRunIndex(host.dataHome, {
+          run_id: state.runId,
+          thread_id: state.threadId,
+          as_of: state.asOf,
+          mode: state.mode,
+          status: 'suspended',
+          last_stage: 'R0',
+          interrupt: payload,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      const cmd = interrupt(payload) as ResumeCommand;
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('HITL_R0', 'HITL', 'hitl', '人工异常处理', 'done', { subtitle: cmd.action }),
+      ]);
+      if (cmd.action === 'skip_degraded') {
+        return {
+          skippedRoles: [...state.skippedRoles, ...state.failedRoles.map((f) => f.role)],
+          failedRoles: [],
+          limitations: [
+            ...state.limitations,
+            `人工确认跳过异常主体：${state.failedRoles.map((f) => f.role).join(', ')}`,
+          ],
+        };
+      }
+      return { recheckRoles: state.failedRoles.map((f) => f.role), failedRoles: [] };
+    })
+    .addNode('r1', async (state: PaperState) => {
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('R1', 'R1', 'stage', '证据共享', 'running')],
+        [
+          stageEdge('R0_regulator', 'R1', 'data'),
+          stageEdge('R0_institution', 'R1', 'data'),
+          stageEdge('R0_investor', 'R1', 'data'),
+        ],
+      );
+      const next = await host.stageR1(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('R1', 'R1', 'stage', '证据共享', 'done', {
+          subtitle: `${next.sharedEvidence.length} 条证据`,
+        }),
+      ]);
+      return next;
+    })
+    .addNode('r2', async (state: PaperState) => {
+      if (!state.flags.enable_cross_validation) {
+        emitTopologyPatch(
+          state.onTopology,
+          state.runId,
+          [stageNode('R2', 'R2', 'stage', '交叉核验', 'skipped', { subtitle: '消融关闭' })],
+          [stageEdge('R1', 'R2', 'data')],
+        );
+        return state;
+      }
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('R2', 'R2', 'stage', '交叉核验', 'running')],
+        [stageEdge('R1', 'R2', 'data')],
+      );
+      const next = await host.stageR2(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('R2', 'R2', 'stage', '交叉核验', 'done', {
+          subtitle: `${next.semanticChecks.length} 条核验`,
+        }),
+      ]);
+      return next;
+    })
+    .addNode('r3', async (state: PaperState) => {
+      if (!state.flags.enable_conflict_resolution) {
+        emitTopologyPatch(
+          state.onTopology,
+          state.runId,
+          [stageNode('R3', 'R3', 'stage', '分歧识别', 'skipped', { subtitle: '消融关闭' })],
+          [stageEdge('R2', 'R3', 'data')],
+        );
+        return state;
+      }
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('R3', 'R3', 'stage', '分歧识别', 'running')],
+        [stageEdge('R2', 'R3', 'data')],
+      );
+      const next = await host.stageR3(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('R3', 'R3', 'stage', '分歧识别', 'done', { subtitle: `${next.conflicts.length} 项分歧` }),
+      ]);
+      return next;
+    })
+    .addNode('r4', async (state: PaperState) => {
+      if (!state.flags.enable_conflict_resolution) {
+        emitTopologyPatch(
+          state.onTopology,
+          state.runId,
+          [stageNode('R4', 'R4', 'stage', '协调处置', 'skipped', { subtitle: '消融关闭' })],
+          [stageEdge('R3', 'R4', 'data')],
+        );
+        return state;
+      }
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('R4', 'R4', 'stage', '协调处置', 'running')],
+        [
+          stageEdge('R3', 'R4', 'data'),
+          stageEdge('R4', 'R2', 'recompute', {
+            label: '工具重算回边',
+            animated: state.mode === 'collaborative',
+          }),
+        ],
+      );
+      const next = await host.stageR4(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('R4', 'R4', 'stage', '协调处置', 'done', { subtitle: '完成裁决' }),
+      ]);
+      return next;
+    })
+    .addNode('hitl_gate', async (state: PaperState) => {
+      const unresolvedHigh = state.conflicts.filter(
+        (c) => !c.resolved && (c.kind === 'fact' || c.resolved_by === 'unresolved'),
+      );
+      const needGate =
+        state.flags.hitl_policy === 'every_stage' ||
+        (state.flags.hitl_policy === 'on_conflict_or_error' && unresolvedHigh.length > 0);
+      if (!needGate) return {};
+
+      const payload: InterruptPayload = {
+        interrupt_id: `int_${Date.now()}`,
+        thread_id: state.threadId ?? state.runId,
+        run_id: state.runId,
+        node_id: 'R4',
+        kind: 'conflict_arbitration',
+        summary:
+          unresolvedHigh.length > 0
+            ? `存在 ${unresolvedHigh.length} 项高严重度未决分歧，等待人工裁决或点名补查`
+            : '阶段闸门已挂起，请确认是否继续生成最终决策卡',
+        options: ['resume', 'adopt_claim', 'request_recheck', 'override'],
+        context: { unresolvedHigh },
+      };
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('HITL', 'HITL', 'hitl', '人工仲裁闸门', 'suspended', { subtitle: '等待裁决' })],
+        [stageEdge('R4', 'HITL', 'hitl', { animated: true })],
+      );
+      if (state.threadId) {
+        upsertRunIndex(host.dataHome, {
+          run_id: state.runId,
+          thread_id: state.threadId,
+          as_of: state.asOf,
+          mode: state.mode,
+          status: 'suspended',
+          last_stage: 'R4',
+          interrupt: payload,
+          updated_at: new Date().toISOString(),
+        });
+      }
+
+      const cmd = interrupt(payload) as ResumeCommand;
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('HITL', 'HITL', 'hitl', '人工仲裁闸门', 'done', { subtitle: cmd.note ?? cmd.action }),
+      ]);
+      if (
+        cmd.action === 'request_recheck' &&
+        cmd.target_role &&
+        cmd.target_role !== 'single' &&
+        cmd.target_role !== 'financing'
+      ) {
+        return { recheckRoles: [cmd.target_role] };
+      }
+      if (cmd.action === 'adopt_claim' || cmd.action === 'override') {
+        const updatedConflicts = state.conflicts.map((c) =>
+          !c.resolved
+            ? {
+                ...c,
+                resolved: true,
+                resolved_by: 'hitl' as const,
+                resolution_note: cmd.note
+                  ? `人工裁决：${cmd.note}`
+                  : `人工采纳主张 ${cmd.adopted_claim_id ?? ''}`.trim(),
+              }
+            : c,
+        );
+        return { conflicts: updatedConflicts };
+      }
+      return {};
+    })
+    .addNode('regulatory_feedback', async (state: PaperState) => {
+      if (!state.flags.enable_regulatory_feedback || state.mode !== 'collaborative') {
+        return state;
+      }
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('REG_FB', 'R4', 'feedback', '监管反馈闭环', 'running')],
+        [stageEdge('R4', 'REG_FB', 'feedback')],
+      );
+      const next = await host.stageRegulatoryFeedback(state);
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('REG_FB', 'R4', 'feedback', '监管反馈闭环', 'done', { subtitle: '已更新协同约束' })],
+        [stageEdge('REG_FB', 'R5', 'feedback')],
+      );
+      return next;
+    })
+    .addNode('r5', async (state: PaperState) => {
+      emitTopologyPatch(
+        state.onTopology,
+        state.runId,
+        [stageNode('R5', 'R5', 'stage', '交付核验', 'running')],
+        [stageEdge('R4', 'R5', 'data')],
+      );
+      const next = await host.stageR5(state);
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('R5', 'R5', 'stage', '交付核验', 'done', {
+          subtitle: next.card ? `置信 ${next.card.confidence.toFixed(2)}` : '完成',
+          metrics: next.card ? { confidence: next.card.confidence } : undefined,
+        }),
+      ]);
+      return next;
+    })
+    .addNode('memory_writeback', async (state: PaperState) => host.stageMemoryWriteback(state))
     .addEdge(START, 'mi')
     .addEdge('mi', 'memory')
-    .addEdge('memory', 'r0')
-    .addEdge('r0', 'r1')
+    .addEdge('memory', 'r0_dispatch')
+    .addEdge('r0_dispatch', 'r0_regulator')
+    .addEdge('r0_dispatch', 'r0_institution')
+    .addEdge('r0_dispatch', 'r0_investor')
+    .addEdge(['r0_regulator', 'r0_institution', 'r0_investor'], 'r0_gate')
+    .addConditionalEdges('r0_gate', (state: PaperState) =>
+      state.recheckRoles.length > 0 ? 'r0_dispatch' : 'r1',
+    )
     .addEdge('r1', 'r2')
     .addEdge('r2', 'r3')
     .addEdge('r3', 'r4')
-    .addEdge('r4', 'r5')
-    .addEdge('r5', END);
+    .addEdge('r4', 'hitl_gate')
+    .addConditionalEdges('hitl_gate', (state: PaperState) =>
+      state.recheckRoles.length > 0 ? 'r0_dispatch' : 'regulatory_feedback',
+    )
+    .addEdge('regulatory_feedback', 'r5')
+    .addEdge('r5', 'memory_writeback')
+    .addEdge('memory_writeback', END);
 
   return options.checkpointer ? graph.compile({ checkpointer: options.checkpointer }) : graph.compile();
 }
 
 export interface RunPaperGraphOptions {
   checkpointer?: BaseCheckpointSaver;
-  /**
-   * 断点续跑线程 ID。存在该线程的检查点时从最后一个完成的节点继续，
-   * 而不是重新执行 mi → r0。
-   */
   threadId?: string;
+  resumeCommand?: ResumeCommand;
 }
 
-/**
- * 检查点会丢运行期回调（函数不可序列化）。续跑时在每个节点入口重新注入
- * `onEvent`，保证重启后的阶段仍然能推送过程事件；`runId` 等可序列化状态
- * 由检查点恢复，两者互不覆盖。
- */
 function withRuntimeSink(
   host: PaperGraphHost,
   onEvent: RunInvestigationInput['onEvent'],
   onSnapshot: RunInvestigationInput['onSnapshot'],
   onRoleStream: RunInvestigationInput['onRoleStream'],
+  onTopology: RunInvestigationInput['onTopology'],
   abortSignal: RunInvestigationInput['abortSignal'],
 ): PaperGraphHost {
-  if (!onEvent && !onSnapshot && !onRoleStream && !abortSignal) return host;
   const wrap =
-    (stage: (state: PaperRunState) => Promise<PaperRunState>) =>
-    (state: PaperRunState): Promise<PaperRunState> =>
-      stage({ ...state, onEvent, onSnapshot, onRoleStream, abortSignal });
+    <T extends unknown[], R>(fn: (state: PaperRunState, ...rest: T) => Promise<R>) =>
+    (state: PaperRunState, ...rest: T): Promise<R> =>
+      fn({ ...state, onEvent, onSnapshot, onRoleStream, onTopology, abortSignal }, ...rest);
+
   return {
+    dataHome: host.dataHome,
     stageMi: wrap(host.stageMi.bind(host)),
     stageMemory: wrap(host.stageMemory.bind(host)),
-    stageR0: wrap(host.stageR0.bind(host)),
+    stageR0Role: wrap(host.stageR0Role.bind(host)),
     stageR1: wrap(host.stageR1.bind(host)),
     stageR2: wrap(host.stageR2.bind(host)),
     stageR3: wrap(host.stageR3.bind(host)),
     stageR4: wrap(host.stageR4.bind(host)),
+    stageRegulatoryFeedback: wrap(host.stageRegulatoryFeedback.bind(host)),
     stageR5: wrap(host.stageR5.bind(host)),
+    stageMemoryWriteback: wrap(host.stageMemoryWriteback.bind(host)),
   };
 }
 
-/** 运行论文轨道并返回最终决策卡；给定 threadId 时支持按阶段断点续跑。 */
+export type PaperGraphRunResult =
+  | { status: 'completed'; card: DecisionCard }
+  | { status: 'interrupted'; interrupt: InterruptPayload; runId: string; threadId: string };
+
+/** 运行或从断点恢复论文轨道。 */
 export async function runPaperGraph(
   host: PaperGraphHost,
   input: RunInvestigationInput,
   options: RunPaperGraphOptions = {},
 ): Promise<DecisionCard> {
+  const res = await runPaperGraphInteractive(host, input, options);
+  if (res.status === 'interrupted') {
+    throw new Error(`研判已挂起等待人工介入：${res.interrupt.summary}`);
+  }
+  return res.card;
+}
+
+export async function runPaperGraphInteractive(
+  host: PaperGraphHost,
+  input: RunInvestigationInput,
+  options: RunPaperGraphOptions = {},
+): Promise<PaperGraphRunResult> {
   const graph = buildPaperGraph(
-    withRuntimeSink(host, input.onEvent, input.onSnapshot, input.onRoleStream, input.abortSignal),
-    {
-      checkpointer: options.checkpointer,
-    },
+    withRuntimeSink(
+      host,
+      input.onEvent,
+      input.onSnapshot,
+      input.onRoleStream,
+      input.onTopology,
+      input.abortSignal,
+    ),
+    { checkpointer: options.checkpointer },
   );
   const config =
     options.checkpointer && options.threadId ? { configurable: { thread_id: options.threadId } } : undefined;
 
-  // 有检查点就用 `null` 输入续跑（LangGraph 会跳过已完成的节点）；
-  // 没有则按正常路径从初始状态开始。
   const resumable = config ? await options.checkpointer?.getTuple(config) : undefined;
-  const final = config
-    ? resumable
+  let final: Record<string, unknown>;
+  if (options.resumeCommand && config) {
+    final = await graph.invoke(new Command({ resume: options.resumeCommand }), config);
+  } else if (config) {
+    final = resumable
       ? await graph.invoke(null, config)
-      : await graph.invoke(createInitialPaperState(input), config)
-    : await graph.invoke(createInitialPaperState(input));
+      : await graph.invoke(createInitialPaperState(input), config);
+  } else {
+    final = await graph.invoke(createInitialPaperState(input));
+  }
 
-  if (!final.card) {
+  const intr = (final as { __interrupt__?: Array<{ value?: InterruptPayload }> }).__interrupt__;
+  if (Array.isArray(intr) && intr.length > 0 && intr[0]?.value) {
+    return {
+      status: 'interrupted',
+      interrupt: intr[0].value,
+      runId: String(final.runId ?? ''),
+      threadId: options.threadId ?? String(final.runId ?? ''),
+    };
+  }
+
+  const card = final.card as DecisionCard | null | undefined;
+  if (!card) {
     throw new Error('论文轨道未产出决策卡：R5 节点未写入 card。');
   }
-  return final.card;
+  return { status: 'completed', card };
 }

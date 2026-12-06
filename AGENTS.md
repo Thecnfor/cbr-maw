@@ -39,6 +39,7 @@
 | Agent 循环与工具 | `ai`（Vercel AI SDK）+ `@ai-sdk/openai-compatible` · `@ai-sdk/anthropic` · `@ai-sdk/google` | 含 `ToolLoopAgent`、`parsePartialJson`、`experimental_decide` |
 | MCP 服务接入 | `@modelcontextprotocol/sdk` | `packages/cli` stdio MCP Server（9 个高内聚工具与 URI 资源） |
 | 有状态工作流图 | `@langchain/langgraph` | R0–R5 确定性 `StateGraph` |
+| 动态拓扑编排 | `@xyflow/react` · `@dagrejs/dagre` | 分层多助手协同拓扑与自动布局 |
 | 重试退避 | `p-retry` | 禁止手写指数退避循环 |
 | 离线 Prompt 优化 | `@ax-llm/ax` | 仅限 `tools/gepa_optimize.mjs` 离线脚本 |
 | 动态生成式 UI | `@openuidev/react-lang` | 封装于 `@cbr-maw/design-system/a2ui` |

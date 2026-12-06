@@ -23,6 +23,10 @@ export interface Annotation {
   text: string;
   author: string;
   created_at: string;
+  quote?: string;
+  anchor_id?: string;
+  parent_id?: string;
+  status?: 'open' | 'resolved';
 }
 
 export type ReviewDecision = 'approved' | 'rejected' | 'overridden';
@@ -101,6 +105,9 @@ export class AnnotationStore {
     targetId: string;
     text: string;
     author?: string;
+    quote?: string;
+    anchorId?: string;
+    parentId?: string;
   }): Promise<Annotation> {
     const id = newId('ann');
     const ts = new Date().toISOString().replace('T', ' ').replace('Z', '');
@@ -112,6 +119,10 @@ export class AnnotationStore {
       text: params.text.slice(0, 4000),
       author: params.author?.trim() || 'local',
       created_at: new Date().toISOString(),
+      ...(params.quote ? { quote: params.quote.slice(0, 400) } : {}),
+      ...(params.anchorId ? { anchor_id: params.anchorId } : {}),
+      ...(params.parentId ? { parent_id: params.parentId } : {}),
+      status: 'open',
     };
     await this.kernel.request('db.write', {
       table: 'audit_events',
@@ -129,6 +140,10 @@ export class AnnotationStore {
             target_id: annotation.target_id,
             text: annotation.text,
             created_at: annotation.created_at,
+            ...(annotation.quote ? { quote: annotation.quote } : {}),
+            ...(annotation.anchor_id ? { anchor_id: annotation.anchor_id } : {}),
+            ...(annotation.parent_id ? { parent_id: annotation.parent_id } : {}),
+            status: 'open',
           },
         }),
       ],
@@ -136,19 +151,61 @@ export class AnnotationStore {
     return annotation;
   }
 
+  async setStatus(params: {
+    runId: string;
+    annotationId: string;
+    status: 'open' | 'resolved';
+  }): Promise<void> {
+    const id = newId('ann_st');
+    const ts = new Date().toISOString().replace('T', ' ').replace('Z', '');
+    await this.kernel.request('db.write', {
+      table: 'audit_events',
+      idempotency_key: `ann_st_${params.annotationId}_${Date.now()}`,
+      rows: [
+        auditRow({
+          eventId: id,
+          ts,
+          eventType: 'annotation_status',
+          role: 'local',
+          toolName: 'card',
+          detail: {
+            run_id: params.runId,
+            annotation_id: params.annotationId,
+            status: params.status,
+          },
+        }),
+      ],
+    });
+  }
+
   async list(runId: string): Promise<Annotation[]> {
-    const rows = await this.listAudit(ANNOTATION_EVENT, '9999-12-31');
+    const [rows, statusRows] = await Promise.all([
+      this.listAudit(ANNOTATION_EVENT, '9999-12-31'),
+      this.listAudit('annotation_status', '9999-12-31'),
+    ]);
+    const statusMap = new Map<string, 'open' | 'resolved'>();
+    for (const r of statusRows) {
+      const d = (r.detail ?? {}) as Record<string, unknown>;
+      if (String(d.run_id ?? '') === runId && d.annotation_id) {
+        statusMap.set(String(d.annotation_id), d.status === 'resolved' ? 'resolved' : 'open');
+      }
+    }
     return rows
       .map((r) => {
         const d = (r.detail ?? {}) as Record<string, unknown>;
+        const id = String(r.event_id ?? '');
         return {
-          id: String(r.event_id ?? ''),
+          id,
           run_id: String(d.run_id ?? ''),
           target: (d.target as AnnotationTarget) ?? 'card',
           target_id: String(d.target_id ?? ''),
           text: String(d.text ?? ''),
           author: String(r.role ?? 'local'),
           created_at: String(d.created_at ?? r.ts ?? ''),
+          ...(typeof d.quote === 'string' && d.quote ? { quote: d.quote } : {}),
+          ...(typeof d.anchor_id === 'string' && d.anchor_id ? { anchor_id: d.anchor_id } : {}),
+          ...(typeof d.parent_id === 'string' && d.parent_id ? { parent_id: d.parent_id } : {}),
+          status: statusMap.get(id) ?? (d.status === 'resolved' ? 'resolved' : 'open'),
         };
       })
       .filter((a) => a.run_id === runId);

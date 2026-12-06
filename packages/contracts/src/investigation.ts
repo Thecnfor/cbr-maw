@@ -329,13 +329,154 @@ export type RoleStreamEvent = z.infer<typeof RoleStreamEventSchema>;
 
 export const AblationFlagsSchema = z.object({
   mode: AnalysisModeSchema.default('collaborative'),
+  autonomy: z.enum(['autonomous', 'guided', 'strict_paper']).default('autonomous'),
   enable_mi_memory: z.boolean().default(true),
   enable_llr_reflection: z.boolean().default(true),
   enable_hlr_reflection: z.boolean().default(true),
+  enable_cross_validation: z.boolean().default(true),
+  enable_conflict_resolution: z.boolean().default(true),
+  enable_regulatory_feedback: z.boolean().default(true),
+  hitl_policy: z.enum(['on_conflict_or_error', 'every_stage', 'off']).default('on_conflict_or_error'),
   weak_evidence: z.boolean().default(false),
   lock_models: z.boolean().default(true),
 });
 export type AblationFlags = z.infer<typeof AblationFlagsSchema>;
+
+// ---------------------------------------------------------------------------
+// 动态协同拓扑与 HITL 人机协作契约
+// ---------------------------------------------------------------------------
+
+export const TopologyNodeKindSchema = z.enum([
+  'supervisor',
+  'mi',
+  'memory',
+  'agent',
+  'tool',
+  'llr',
+  'hlr',
+  'stage',
+  'hitl',
+  'feedback',
+]);
+export type TopologyNodeKind = z.infer<typeof TopologyNodeKindSchema>;
+
+export const TopologyNodeStatusSchema = z.enum([
+  'pending',
+  'running',
+  'retrying',
+  'suspended',
+  'done',
+  'skipped',
+  'failed',
+]);
+export type TopologyNodeStatus = z.infer<typeof TopologyNodeStatusSchema>;
+
+export const TopologyNodeSchema = z.object({
+  id: z.string(),
+  kind: TopologyNodeKindSchema,
+  parent_id: z.string().optional(),
+  label: z.string(),
+  subtitle: z.string().optional(),
+  role: RoleIdSchema.optional(),
+  stage: z.string(),
+  status: TopologyNodeStatusSchema,
+  retry_attempt: z.number().int().nonnegative().optional(),
+  checkpoint_id: z.string().optional(),
+  metrics: z
+    .object({
+      tokens: z.number().optional(),
+      latency_ms: z.number().optional(),
+      evidence_count: z.number().optional(),
+      confidence: z.number().optional(),
+    })
+    .optional(),
+});
+export type TopologyNode = z.infer<typeof TopologyNodeSchema>;
+
+export const TopologyEdgeKindSchema = z.enum([
+  'dispatch',
+  'data',
+  'reflection',
+  'challenge',
+  'recompute',
+  'feedback',
+  'hitl',
+  'steering',
+]);
+export type TopologyEdgeKind = z.infer<typeof TopologyEdgeKindSchema>;
+
+export const TopologyEdgeSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
+  kind: TopologyEdgeKindSchema,
+  label: z.string().optional(),
+  animated: z.boolean().optional(),
+});
+export type TopologyEdge = z.infer<typeof TopologyEdgeSchema>;
+
+export const TopologyPatchEventSchema = z.object({
+  run_id: z.string(),
+  ts: z.string(),
+  upsert_nodes: z.array(TopologyNodeSchema).default([]),
+  upsert_edges: z.array(TopologyEdgeSchema).default([]),
+});
+export type TopologyPatchEvent = z.infer<typeof TopologyPatchEventSchema>;
+
+export const InterruptActionSchema = z.enum([
+  'resume',
+  'retry_node',
+  'skip_degraded',
+  'adopt_claim',
+  'request_recheck',
+  'override',
+]);
+export type InterruptAction = z.infer<typeof InterruptActionSchema>;
+
+export const InterruptPayloadSchema = z.object({
+  interrupt_id: z.string(),
+  thread_id: z.string(),
+  run_id: z.string(),
+  node_id: z.string(),
+  kind: z.enum(['conflict_arbitration', 'node_failure', 'stage_gate']),
+  summary: z.string(),
+  options: z.array(InterruptActionSchema),
+  context: z.record(z.string(), z.unknown()).default({}),
+});
+export type InterruptPayload = z.infer<typeof InterruptPayloadSchema>;
+
+export const ResumeCommandSchema = z.object({
+  thread_id: z.string(),
+  interrupt_id: z.string().optional(),
+  action: InterruptActionSchema,
+  target_role: RoleIdSchema.optional(),
+  adopted_claim_id: z.string().optional(),
+  note: z.string().optional(),
+  flag_overrides: AblationFlagsSchema.partial().optional(),
+});
+export type ResumeCommand = z.infer<typeof ResumeCommandSchema>;
+
+export const SteeringDirectiveSchema = z.object({
+  run_id: z.string(),
+  thread_id: z.string(),
+  target_node_id: z.string().optional(),
+  target_role: RoleIdSchema.optional(),
+  instruction: z.string().min(1),
+  created_at: z.string(),
+});
+export type SteeringDirective = z.infer<typeof SteeringDirectiveSchema>;
+
+export const SuspendedRunSummarySchema = z.object({
+  run_id: z.string(),
+  thread_id: z.string(),
+  as_of: z.string(),
+  mode: AnalysisModeSchema,
+  status: z.enum(['running', 'suspended', 'failed', 'completed']),
+  last_stage: z.string(),
+  interrupt: InterruptPayloadSchema.optional(),
+  updated_at: z.string(),
+});
+export type SuspendedRunSummary = z.infer<typeof SuspendedRunSummarySchema>;
 
 export const A2uiMessageSchema = z.discriminatedUnion('type', [
   z.object({

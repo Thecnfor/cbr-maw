@@ -1,15 +1,21 @@
+import { ResumeCommandSchema, RoleIdSchema } from '@cbr-maw/contracts';
 import { os } from '@orpc/server';
 import { z } from 'zod';
 import {
   addInvestigationAnnotation,
   addInvestigationReview,
+  branchInvestigation,
   buildInvestigationCaseFile,
   exportInvestigationBrief,
   getInvestigationCard,
   getInvestigationEvents,
   getInvestigationSnapshots,
+  getInvestigationTopology,
   listInvestigationAnnotations,
   listInvestigations,
+  listSuspendedInvestigations,
+  setInvestigationAnnotationStatus,
+  steerInvestigation,
   streamInvestigation,
   updateInvestigationHitl,
   verifyInvestigationCaseFile,
@@ -45,6 +51,9 @@ export const investigationsRouter = base.router({
         target_id: z.string(),
         text: z.string(),
         author: z.string().optional(),
+        quote: z.string().optional(),
+        anchor_id: z.string().optional(),
+        parent_id: z.string().optional(),
       }),
     )
     .handler(({ input, context }) =>
@@ -54,6 +63,24 @@ export const investigationsRouter = base.router({
         targetId: input.target_id,
         text: input.text,
         author: input.author,
+        quote: input.quote,
+        anchorId: input.anchor_id,
+        parentId: input.parent_id,
+      }),
+    ),
+  annotationsStatus: base
+    .input(
+      z.object({
+        id: z.string(),
+        annotation_id: z.string(),
+        status: z.enum(['open', 'resolved']),
+      }),
+    )
+    .handler(({ input, context }) =>
+      setInvestigationAnnotationStatus(context.runtime, {
+        runId: input.id,
+        annotationId: input.annotation_id,
+        status: input.status,
       }),
     ),
   reviewAdd: base
@@ -99,6 +126,63 @@ export const investigationsRouter = base.router({
     )
     .handler(async function* ({ input, context, signal }) {
       for await (const ev of streamInvestigation(context.runtime, {
+        ...input,
+        abortSignal: signal,
+      })) {
+        yield ev;
+      }
+    }),
+  topology: base
+    .input(z.object({ id: z.string() }))
+    .handler(({ input, context }) => getInvestigationTopology(context.runtime, input.id)),
+  suspendedList: base.handler(({ context }) => listSuspendedInvestigations(context.runtime)),
+  steer: base
+    .input(
+      z.object({
+        runId: z.string(),
+        threadId: z.string(),
+        targetNodeId: z.string().optional(),
+        targetRole: RoleIdSchema.optional(),
+        instruction: z.string().min(1),
+      }),
+    )
+    .handler(({ input, context }) => steerInvestigation(context.runtime, input)),
+  resume: base
+    .input(
+      z.object({
+        asOf: z.string(),
+        campaignId: z.string().optional(),
+        mode: z.enum(['single', 'independent', 'collaborative']).optional(),
+        flags: z.record(z.string(), z.unknown()).optional(),
+        command: ResumeCommandSchema,
+      }),
+    )
+    .handler(async function* ({ input, context, signal }) {
+      for await (const ev of streamInvestigation(context.runtime, {
+        asOf: input.asOf,
+        campaignId: input.campaignId,
+        threadId: input.command.thread_id,
+        mode: input.mode,
+        flags: input.flags,
+        resumeCommand: input.command,
+        abortSignal: signal,
+      })) {
+        yield ev;
+      }
+    }),
+  branch: base
+    .input(
+      z.object({
+        sourceThreadId: z.string(),
+        upToCheckpointId: z.string().optional(),
+        asOf: z.string(),
+        campaignId: z.string().optional(),
+        mode: z.enum(['single', 'independent', 'collaborative']).optional(),
+        flags: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
+    .handler(async function* ({ input, context, signal }) {
+      for await (const ev of branchInvestigation(context.runtime, {
         ...input,
         abortSignal: signal,
       })) {

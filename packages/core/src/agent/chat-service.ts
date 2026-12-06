@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type {
   A2uiMessage,
   AgentCitation,
@@ -24,6 +26,7 @@ import {
   toolLabel,
 } from './chat-helpers.js';
 import { type ActiveAgentRun, newAgentMessageId } from './run-manager.js';
+import { createSessionStageRunner } from './stage-runner.js';
 
 export type { AgentStreamPacket };
 
@@ -280,6 +283,7 @@ export async function* streamAgentChat(
       };
 
       const investigationRunner: VerbDeps['investigationRunner'] = async (req) => {
+        runtime.runManager.emit(run, 'investigation_start', { as_of: req.asOf, mode: req.mode });
         const card = await runtime.orchestrator.run({
           asOf: req.asOf,
           flags: AblationFlagsSchema.parse({ mode: req.mode, weak_evidence: req.weakEvidence }),
@@ -287,17 +291,42 @@ export async function* streamAgentChat(
           onEvent: async (ev) => runtime.runManager.emit(run, 'run_event', ev),
           onSnapshot: async (snap) => runtime.runManager.emit(run, 'stage_snapshot', { snapshot: snap }),
           onRoleStream: async (ev) => runtime.runManager.emit(run, 'role_stream', ev),
+          onTopology: (patch) => {
+            try {
+              const topoDir = path.join(runtime.dataHome, 'traces');
+              fs.mkdirSync(topoDir, { recursive: true });
+              fs.appendFileSync(
+                path.join(topoDir, `${patch.run_id}.topology.jsonl`),
+                `${JSON.stringify(patch)}\n`,
+                'utf8',
+              );
+            } catch {
+              /* 拓扑留痕失败不阻断流程 */
+            }
+            runtime.runManager.emit(run, 'topology_patch', patch);
+          },
+        });
+        const status = run.controller.signal.aborted ? 'stopped' : 'done';
+        runtime.runManager.emit(run, 'investigation_done', {
+          run_id: card.run_id,
+          card,
+          status,
         });
         return {
           run_id: card.run_id,
-          status: run.controller.signal.aborted ? 'stopped' : 'done',
+          status,
           card,
           summary: card.headline,
         };
       };
 
+      const factsLine =
+        input.pageContext?.facts && input.pageContext.facts.length > 0
+          ? `当前研判实时态势：${input.pageContext.facts.map((f) => `${f.label}=${f.value}`).join('；')}`
+          : '';
       const contextLines = [
         input.viewContext ? `当前页面：${input.viewContext.title ?? input.viewContext.space}` : '',
+        factsLine,
         input.contextCard
           ? `关联决策卡：${input.contextCard.run_id}（${input.contextCard.risk_level}）${input.contextCard.headline}`
           : '',
@@ -317,6 +346,9 @@ export async function* streamAgentChat(
           decisionPort: runtime.decisionPort,
           humanBridge,
           investigationRunner,
+          stageRunner: createSessionStageRunner(runtime, run),
+          // 工作台对话必须用对话提示词；缺省会回落到 summarize，把摘要 JSON 直接吐进对话。
+          promptId: 'copilot_chat',
         },
         {
           unit,

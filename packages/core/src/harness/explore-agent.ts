@@ -3,6 +3,7 @@ import { pruneMessages, ToolLoopAgent, tool, toolSearch } from 'ai';
 import { z } from 'zod';
 import { createDomainTools, DOMAIN_TOOL_NAMES, searchDomainTools } from '../aci/domain-tools.js';
 import type { AciContext, AciGate } from '../aci/gate.js';
+import { createStageTools, STAGE_VERB_NAMES } from '../aci/investigation-verbs.js';
 import {
   type HumanBridge,
   type VerbDeps,
@@ -59,6 +60,7 @@ export interface ExploreAgentDeps {
   humanBridge?: HumanBridge;
   /** 可选：嵌套协同研判运行器；注入后 `investigate` 可在本轮内直接发起研判。 */
   investigationRunner?: VerbDeps['investigationRunner'];
+  stageRunner?: VerbDeps['stageRunner'];
   /** 探索步数硬上限（确定性，不消耗决策层）；默认 8。 */
   maxSteps?: number;
   /** OSINT 抓取相关性保留阈值（0–1）；低于该值的内容不进入主上下文。 */
@@ -297,8 +299,11 @@ export function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Record<st
     maxResults: 5,
   });
 
+  const stageTools = createStageTools(deps.stageRunner, ctx);
+
   return {
     ...coreVerbs,
+    ...stageTools,
     tool_search: searchTool,
     ...domainTools,
   } as Record<string, Tool>;
@@ -322,6 +327,7 @@ export async function runExploreTurn(
     'propose',
     'ask_human',
     'investigate',
+    ...STAGE_VERB_NAMES,
     'tool_search',
   ];
   const discovered = new Set<string>();
@@ -378,6 +384,7 @@ export async function runExploreTurn(
         'propose',
         'ask_human',
         'investigate',
+        ...STAGE_VERB_NAMES,
         'tool_search',
         ...discovered,
       ];

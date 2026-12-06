@@ -5,6 +5,7 @@ import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 import { aciErr } from './envelope.js';
 import { handleVerbFetch } from './fetch-verb.js';
 import type { AciContext, AciGate } from './gate.js';
+import type { StageRunner } from './investigation-verbs.js';
 import { handleVerbRead } from './read-handlers.js';
 
 /**
@@ -70,6 +71,7 @@ export interface VerbDeps {
     scope?: string;
     note?: string;
   }) => Promise<InvestigationRunResult>;
+  stageRunner?: StageRunner;
 }
 
 /** 8 个常驻动词的名称（不含 `tool_search`，它由 harness 单独注册）。 */
