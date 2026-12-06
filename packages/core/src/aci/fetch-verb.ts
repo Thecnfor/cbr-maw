@@ -191,13 +191,109 @@ export async function handleVerbFetch(
   deps: VerbDeps,
   ctx: AciContext,
   input: {
-    url: string;
+    url?: string;
+    query?: string;
+    source_ids?: string[];
+    max_urls?: number;
     mode?: 'auto' | 'static' | 'browser';
     extract?: string;
     follow_attachments?: boolean;
     capture_xhr?: boolean;
   },
 ): Promise<VerbResult> {
+  if (ctx.pitStrict) {
+    return {
+      payload: aciErr({
+        kind: 'E_PERMISSION_DENIED',
+        reason: '历史回放/论文模式（pit_strict=true）禁止外网搜索与实时抓取',
+        hint: '请使用 find / read 检索本地 PIT 时点前已入库材料。',
+      }),
+    };
+  }
+
+  if (input.source_ids && input.source_ids.length > 0) {
+    if (!deps.collector) {
+      return {
+        payload: aciErr({
+          kind: 'E_NOT_FOUND',
+          reason: '采集 sidecar（cbr-net）未启动',
+          hint: '先在系统诊断启动 collector，或用 find 检索本地材料。',
+        }),
+      };
+    }
+    try {
+      const batch = (await deps.collector.request('crawl.batch', {
+        job_id: `agent_${Date.now().toString(36)}`,
+        source_ids: input.source_ids,
+        max_pages: Math.min((input.max_urls ?? 10) * 5, 50),
+        max_depth: 1,
+        retention_tier: 'permanent_corpus',
+        sink: deps.kernel ? 'rust_uds' : 'spool_only',
+      })) as { fetched?: number; ingested_docs?: number; not_modified?: number };
+      return {
+        tainted: true,
+        payload: {
+          ok: true,
+          handle: `crawl://batch/${input.source_ids.join(',')}`,
+          as_of: ctx.asOf,
+          summary: `台账增量刷新完成：抓取 ${batch.fetched ?? 0} 页，未变更 ${batch.not_modified ?? 0} 页，入库 ${batch.ingested_docs ?? 0} 篇`,
+          preview: batch,
+          provenance: { source: 'cbr-net:crawl.batch', untrusted: true },
+        },
+      };
+    } catch (err) {
+      return { payload: mapFetchSidecarError(err) };
+    }
+  }
+
+  if (!input.url && input.query) {
+    const { discoverUrls } = await import('./search-provider.js');
+    const { getCbrEnv } = await import('../config/env.js');
+    const candidates = await discoverUrls(input.query, {
+      maxResults: input.max_urls ?? 3,
+      collector: deps.collector,
+      env: getCbrEnv(),
+    });
+    if (candidates.length === 0) {
+      return {
+        payload: aciErr({
+          kind: 'E_NOT_FOUND',
+          reason: `未发现与「${input.query}」匹配的外部候选链接`,
+          hint: '请换用更具体的关键词，或直接提供目标 url。',
+        }),
+      };
+    }
+    const fetched: Array<{ url: string; title: string; handle?: unknown; provider: string }> = [];
+    for (const c of candidates.slice(0, input.max_urls ?? 3)) {
+      const sub = await handleVerbFetch(deps, ctx, { url: c.url, mode: input.mode ?? 'auto' });
+      const okPayload = sub.payload as { ok?: boolean; handle?: string; summary?: string };
+      if (okPayload.ok) {
+        fetched.push({ url: c.url, title: c.title, handle: okPayload.handle, provider: c.provider });
+      }
+    }
+    return {
+      tainted: true,
+      payload: {
+        ok: true,
+        handle: fetched[0]?.handle ? String(fetched[0].handle) : undefined,
+        as_of: ctx.asOf,
+        summary: `已通过 ${candidates[0].provider} 发现 ${candidates.length} 条候选并成功抓取 ${fetched.length} 篇`,
+        preview: { query: input.query, candidates, fetched },
+        provenance: { source: `search:${candidates[0].provider}`, untrusted: true },
+      },
+    };
+  }
+
+  if (!input.url) {
+    return {
+      payload: aciErr({
+        kind: 'E_INVALID_PARAMS',
+        reason: 'fetch 必须提供 url、query 或 source_ids 之一',
+        hint: '传入 url 抓取单页，传入 query 主动搜索并抓取，或传入 source_ids 刷新台账源。',
+      }),
+    };
+  }
+
   const human = deps.gate.requiresHumanForEgress(ctx, { url: input.url });
   if (human) {
     return {

@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { SECRET_ENV_KEYS } from '@cbr-maw/contracts';
 import type { LanguageModel, Tool } from 'ai';
 import { pruneMessages, ToolLoopAgent, tool, toolSearch } from 'ai';
 import { z } from 'zod';
@@ -17,6 +19,8 @@ import {
   verbPropose,
   verbRead,
 } from '../aci/verbs.js';
+import { getCbrEnv } from '../config/env.js';
+import { loadHarnessConfig, type ReasoningEffort } from '../config/harness-config.js';
 import {
   chooseUiTemplate,
   type Decision,
@@ -30,6 +34,8 @@ import type { PromptRegistry } from '../prompts/registry.js';
 import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 import type { ResearchUnit } from './session.js';
 import type { ThreadStore } from './thread-store.js';
+import { createAgentTracer, resolveTraceLevel } from './trace-exporter.js';
+import { VirtualWorkspace } from './virtual-workspace.js';
 
 /**
  * 探索轨道。
@@ -68,6 +74,8 @@ export interface ExploreAgentDeps {
   maxSteps?: number;
   /** OSINT 抓取相关性保留阈值（0–1）；低于该值的内容不进入主上下文。 */
   relevanceThreshold?: number;
+  /** 思考强度：调节探索步数预算。 */
+  reasoningEffort?: ReasoningEffort;
 }
 
 export interface ExploreTurnInput {
@@ -235,16 +243,23 @@ export function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Record<st
       execute: async (args) => (await verbRead(verbDeps, ctx, args)).payload,
     }),
     fetch: tool({
-      description: '受控外部抓取并结构化编译（auto 自动先走静态抓取，动态页升级至受控浏览器沙箱）。',
+      description: '受控外部发现与抓取（传 url 抓单页，传 query 主动搜索并抓取，传 source_ids 刷新台账）。',
       inputSchema: z.object({
-        url: z.string().url(),
+        url: z.string().url().optional(),
+        query: z.string().optional(),
+        source_ids: z.array(z.string()).optional(),
+        max_urls: z.number().int().min(1).max(5).optional(),
         mode: z.enum(['auto', 'static', 'browser']).default('auto'),
         extract: z.string().optional(),
         follow_attachments: z.boolean().optional(),
         capture_xhr: z.boolean().optional(),
       }),
       execute: async (args) =>
-        applyRelevanceFilter(deps, args.extract ?? args.url, await verbFetch(verbDeps, ctx, args)),
+        applyRelevanceFilter(
+          deps,
+          args.extract ?? args.query ?? args.url ?? 'fetch',
+          await verbFetch(verbDeps, ctx, args),
+        ),
     }),
     note: tool({
       description: '创建、追加或局部编辑会话工作区文件（ws://）。',
@@ -340,8 +355,30 @@ export async function runExploreTurn(
   ];
   const discovered = new Set<string>();
 
-  const instructions = deps.registry.compose(deps.promptId ?? 'summarize');
-  const maxSteps = deps.maxSteps ?? 8;
+  const wsSummary = new VirtualWorkspace(ctx.workspaceDir).listSummary(input.roleId);
+  const baseInstructions = deps.registry.compose(deps.promptId ?? 'summarize');
+  const instructions = wsSummary
+    ? `${baseInstructions}\n\n## 当前虚拟工作区文件（ws://）\n${wsSummary}`
+    : baseInstructions;
+  const harnessCfg = loadHarnessConfig(deps.repoRoot);
+  const effort = deps.reasoningEffort ?? harnessCfg.explore.default_reasoning_effort;
+  const baseSteps = deps.maxSteps ?? harnessCfg.explore.max_steps;
+  const maxSteps =
+    effort === 'low'
+      ? Math.max(2, Math.floor(baseSteps / 2))
+      : effort === 'high'
+        ? Math.min(24, Math.ceil(baseSteps * 1.5))
+        : baseSteps;
+  const env = getCbrEnv();
+  const traceLevel = resolveTraceLevel(env.CBR_AGENT_TRACE, env.CBR_PROFILE);
+  const tracerHandle = createAgentTracer({
+    dataHome: deps.dataHome ?? path.dirname(path.dirname(ctx.workspaceDir)),
+    sessionId: input.unit.sessionId,
+    runId: `run_${Date.now().toString(36)}`,
+    level: traceLevel,
+    traceDir: env.CBR_AGENT_TRACE_DIR,
+    secrets: SECRET_ENV_KEYS.map((k) => env[k]).filter((v): v is string => Boolean(v)),
+  });
   // 记录最近一次停止判定，供返回与线程留痕（`stopWhen` 在每步结束后同步求值）。
   let stopDecision: Decision<boolean> = {
     value: false,
@@ -355,6 +392,21 @@ export async function runExploreTurn(
     model: deps.model,
     instructions,
     tools,
+    experimental_telemetry: tracerHandle.tracer
+      ? ({
+          isEnabled: true,
+          tracer: tracerHandle.tracer,
+          functionId: 'explore-agent',
+          recordInputs: traceLevel === 'full',
+          recordOutputs: traceLevel === 'full',
+          metadata: {
+            sessionId: input.unit.sessionId,
+            roleId: input.roleId,
+            asOf: input.unit.asOf,
+            pitStrict: input.unit.pitStrict,
+          },
+        } as never)
+      : undefined,
     // 重试由本文件的渐进式策略统一负责；关掉 SDK 默认重试，避免两层退避叠加。
     maxRetries: 0,
     // 异步停止条件：步数硬上限之外的「证据是否充分」由决策层判断；

@@ -13,6 +13,7 @@ import type {
 } from '@cbr-maw/contracts';
 import { AblationFlagsSchema } from '@cbr-maw/contracts';
 import type { HumanBridge, VerbDeps } from '../aci/verbs.js';
+import { loadHarnessConfig, type ReasoningEffort } from '../config/harness-config.js';
 import { runExploreTurn } from '../harness/explore-agent.js';
 import { resolveResearchUnit } from '../harness/session.js';
 import type { CoreRuntime } from '../runtime/context.js';
@@ -44,6 +45,7 @@ export interface AgentChatInput {
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   editOf?: string;
   regenerateOf?: string;
+  reasoningEffort?: ReasoningEffort;
   abortSignal?: AbortSignal;
 }
 
@@ -352,6 +354,8 @@ export async function* streamAgentChat(
           stageRunner: createSessionStageRunner(runtime, run),
           // 工作台对话必须用对话提示词；缺省会回落到 summarize，把摘要 JSON 直接吐进对话。
           promptId: 'copilot_chat',
+          reasoningEffort:
+            input.reasoningEffort ?? loadHarnessConfig(runtime.repoRoot).explore.default_reasoning_effort,
         },
         {
           unit,

@@ -407,6 +407,7 @@ export async function runXAlertRole(
 
   const reflection = await runLlrAndHlr({
     router: deps.router,
+    kernel: deps.kernel,
     state,
     role,
     policy,

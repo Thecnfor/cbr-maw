@@ -198,7 +198,10 @@ export async function verbFetch(
   deps: VerbDeps,
   ctx: AciContext,
   input: {
-    url: string;
+    url?: string;
+    query?: string;
+    source_ids?: string[];
+    max_urls?: number;
     mode?: 'auto' | 'static' | 'browser';
     extract?: string;
     follow_attachments?: boolean;
@@ -208,65 +211,52 @@ export async function verbFetch(
   return handleVerbFetch(deps, ctx, input);
 }
 
-/** `note`：创建、追加或局部编辑会话工作区文件。 */
+/** `note`：创建、追加或局部编辑虚拟会话工作区文件（角色私有草稿 L0 自由写）。 */
 export async function verbNote(
   deps: VerbDeps,
   ctx: AciContext,
   input: { path: string; op: 'write' | 'append' | 'patch'; content: string },
 ): Promise<VerbResult> {
-  const escalation = await escalateIfNeeded(deps, `note(${input.op})`, noteUncertainty(input.content));
-  if (escalation) return { payload: escalation };
-
-  const fs = await import('node:fs');
-  const path = await import('node:path');
-  const { isSafeWorkspacePath } = await import('./uri.js');
-  if (!isSafeWorkspacePath(input.path)) {
-    return {
-      payload: aciErr({
-        kind: 'E_INVALID_PARAMS',
-        reason: `非法工作区路径：${input.path}`,
-        hint: '使用相对路径，且不得包含 ..；例如 notes/summary.md。',
-      }),
-    };
-  }
-  const file = path.join(deps.workspaceDir, input.path);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (input.op === 'append' && fs.existsSync(file)) {
-    fs.appendFileSync(file, input.content, 'utf8');
-  } else if (input.op === 'patch') {
-    if (!fs.existsSync(file)) {
-      return {
-        payload: aciErr({
-          kind: 'E_NOT_FOUND',
-          reason: `patch 目标不存在：${input.path}`,
-          hint: '先用 op="write" 创建文件。',
-        }),
-      };
+  const { VirtualWorkspace } = await import('../harness/virtual-workspace.js');
+  const ws = new VirtualWorkspace(deps.workspaceDir);
+  try {
+    const resolved = ws.resolvePath(input.path, ctx.roleId);
+    if (resolved.partition === 'shared') {
+      const escalation = await escalateIfNeeded(deps, `note(${input.op})`, noteUncertainty(input.content));
+      if (escalation) return { payload: escalation };
     }
-    const prev = fs.readFileSync(file, 'utf8');
-    // 局部编辑语义：整段替换内容（模型须给出完整新内容），避免隐式模糊匹配。
-    fs.writeFileSync(file, input.content, 'utf8');
+    const res = ws.writeNote({
+      rawPath: input.path,
+      roleId: ctx.roleId,
+      op: input.op,
+      content: input.content,
+    });
     return {
       payload: {
         ok: true,
-        handle: `ws://${input.path}`,
+        handle: `ws://${res.relPath}`,
         as_of: ctx.asOf,
-        summary: `已替换 ${input.path}（原 ${prev.length} 字符 → 新 ${input.content.length} 字符）`,
+        summary:
+          res.prevBytes !== undefined
+            ? `已替换 ${res.relPath}（原 ${res.prevBytes} 字符 → 新 ${res.bytes} 字符）`
+            : `已${input.op === 'append' ? '追加' : '写入'} ${res.relPath}（${res.bytes} 字符）`,
         provenance: { source: 'workspace' },
       },
     };
-  } else {
-    fs.writeFileSync(file, input.content, 'utf8');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      payload: aciErr({
+        kind: msg.includes('权限拒绝')
+          ? 'E_PERMISSION_DENIED'
+          : msg.includes('不存在')
+            ? 'E_NOT_FOUND'
+            : 'E_INVALID_PARAMS',
+        reason: msg,
+        hint: '使用 roles/<role>/...、shared/... 或 artifacts/... 虚拟路径，且单文件不超过 256KB。',
+      }),
+    };
   }
-  return {
-    payload: {
-      ok: true,
-      handle: `ws://${input.path}`,
-      as_of: ctx.asOf,
-      summary: `已${input.op === 'append' ? '追加' : '写入'} ${input.path}（${input.content.length} 字符）`,
-      provenance: { source: 'workspace' },
-    },
-  };
 }
 
 /** `cite`：把草稿主张绑定到证据 URI，并做引用合法性核验。 */

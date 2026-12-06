@@ -192,6 +192,7 @@ export const agentRouter = base.router({
           .optional(),
         viewContext: z.unknown().optional(),
         history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string() })).optional(),
+        reasoningEffort: z.enum(['low', 'medium', 'high']).optional(),
         editOf: z.string().optional(),
         regenerateOf: z.string().optional(),
       }),

@@ -1,5 +1,7 @@
 import type { EvidenceItem, RoleId, RunEvent } from '@cbr-maw/contracts';
+import { recordReflectionMemory } from '../collab/reflection-memory.js';
 import type { SlotRouter } from '../llm/slot-router.js';
+import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 import type { RolePolicy } from './gate/permission-gate.js';
 import type { PaperRunState } from './paper-state.js';
 import { runLlmWithSlotFallback } from './resilient-runner.js';
@@ -8,6 +10,7 @@ import type { SubjectRole } from './x-alert-role.js';
 
 export async function runLlrAndHlr(opts: {
   router: SlotRouter;
+  kernel?: SidecarSupervisor;
   state: PaperRunState;
   role: SubjectRole;
   policy: RolePolicy;
@@ -119,6 +122,19 @@ export async function runLlrAndHlr(opts: {
         }),
       ]);
     }
+  }
+
+  if (opts.kernel && (llrSummary || hlrSummary)) {
+    await recordReflectionMemory(opts.kernel, {
+      sessionId: runId,
+      runId,
+      role,
+      asOf,
+      pitStrict: flags.autonomy === 'strict_paper',
+      llrSummary,
+      hlrSummary,
+      evidenceUris: roleEvidence.map((e) => `ev://${e.evidence_id}`),
+    });
   }
 
   return { llrSummary, hlrSummary, tokensUsed };

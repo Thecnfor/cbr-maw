@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Tool } from 'ai';
-import { tool } from 'ai';
+import { jsonSchema, tool } from 'ai';
 import { z } from 'zod';
 import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 import { aciErr } from './envelope.js';
@@ -56,10 +56,22 @@ function loadParamsSchema(repoRoot: string, toolName: string): Record<string, un
   }
 }
 
+/** 剥离由 Harness 注入的 `as_of` 字段，避免模型在参数中重复填写。 */
+function stripAsOfFromSchema(raw: Record<string, unknown>): Record<string, unknown> {
+  const cloned = structuredClone(raw);
+  const props = cloned.properties as Record<string, unknown> | undefined;
+  if (props && 'as_of' in props) {
+    delete props.as_of;
+  }
+  if (Array.isArray(cloned.required)) {
+    cloned.required = cloned.required.filter((k) => k !== 'as_of');
+  }
+  return cloned;
+}
+
 /**
  * 构建 9 个领域工具。
- * 参数使用 `z.record(z.string(), z.unknown())` 透传，真实校验由内核按契约 schema 执行；
- * 这样既保留强类型边界（内核拒绝非法参数），又不把 JSON Schema 复制成 TS 类型。
+ * 直接透传 `contracts/tools/*.params.schema.json`（剥离 `as_of`），让模型获得完整参数校验。
  */
 export function createDomainTools(
   deps: DomainToolDeps,
@@ -69,12 +81,20 @@ export function createDomainTools(
   const tools: Record<string, Tool> = {};
   for (const meta of DOMAIN_TOOL_META) {
     const schema = loadParamsSchema(repoRoot, meta.name);
+    const inputSchema = schema
+      ? jsonSchema(stripAsOfFromSchema(schema))
+      : z.object({
+          params: z.record(z.string(), z.unknown()).describe('工具参数；不要包含 as_of，时点由 Harness 注入'),
+        });
     const definition = tool({
-      description: `${meta.description}。参数遵循 contracts/tools/${meta.name}.params.schema.json。`,
-      inputSchema: z.object({
-        params: z.record(z.string(), z.unknown()).describe('工具参数；不要包含 as_of，时点由 Harness 注入'),
-      }),
-      execute: async ({ params }) => {
+      description: `${meta.description}。`,
+      inputSchema,
+      execute: async (rawInput: unknown) => {
+        const obj = (rawInput && typeof rawInput === 'object' ? rawInput : {}) as Record<string, unknown>;
+        const params =
+          obj.params && typeof obj.params === 'object' && !Array.isArray(obj.params)
+            ? (obj.params as Record<string, unknown>)
+            : obj;
         const denied = deps.gate.canInvokeTool(ctx, meta.name);
         if (denied) return denied;
         try {

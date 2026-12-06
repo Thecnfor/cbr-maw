@@ -322,7 +322,7 @@ export async function handleVerbRead(
     }
   }
 
-  if (parsed.scheme === 'bb' || parsed.scheme === 'wiki') {
+  if (parsed.scheme === 'bb') {
     if (!deps.inbox) {
       return {
         payload: aciErr({
@@ -422,6 +422,54 @@ export async function handleVerbRead(
         provenance: { source: 'traces' },
       },
     };
+  }
+
+  if (parsed.scheme === 'wiki') {
+    try {
+      const res = await deps.kernel.request('wiki.query', {
+        node_id: parsed.path,
+        as_of: ctx.asOf,
+        pit_strict: ctx.pitStrict,
+        hops: 1,
+      });
+      return {
+        payload: {
+          ok: true,
+          handle: input.uri,
+          as_of: ctx.asOf,
+          summary: `图谱 Wiki 节点 ${parsed.path}`,
+          preview: res,
+          provenance: { source: 'wiki_graph' },
+        },
+      };
+    } catch (err) {
+      // 若图谱 Wiki 未命中，回退到本地收件箱已晋升的 wiki 提案
+      const proposal = deps.inbox?.get(parsed.path);
+      if (proposal && proposal.status === 'promoted') {
+        return {
+          payload: {
+            ok: true,
+            handle: input.uri,
+            as_of: ctx.asOf,
+            summary: `条目 ${parsed.path}（${proposal.target}/${proposal.kind}）`,
+            preview: {
+              content: proposal.payload,
+              evidence_uris: proposal.evidence_uris,
+              max_source_as_of: proposal.max_source_as_of,
+              provenance: proposal.provenance,
+            },
+            provenance: { source: 'wiki' },
+          },
+        };
+      }
+      return {
+        payload: aciErr({
+          kind: 'E_NOT_FOUND',
+          reason: err instanceof Error ? err.message : String(err),
+          hint: '未能从图谱 Wiki 读取该节点，请检查 wiki:// 路径或先用 find 检索。',
+        }),
+      };
+    }
   }
 
   if (parsed.scheme === 'ev') {

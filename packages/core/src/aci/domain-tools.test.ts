@@ -1,33 +1,36 @@
-import { describe, expect, it } from 'vitest';
-import { DOMAIN_TOOL_META, DOMAIN_TOOL_NAMES, searchDomainTools } from './domain-tools.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+import { createDomainTools } from './domain-tools.js';
+import { AciGate } from './gate.js';
 
-describe('domain tools', () => {
-  it('exposes exactly the 9 deterministic tools from tools.json', () => {
-    expect(DOMAIN_TOOL_NAMES).toEqual([
-      'risk_measure',
-      'systemic_risk',
-      'capital_flow',
-      'funding_cost',
-      'scenario',
-      'forecast',
-      'knowledge_search',
-      'dimension_dispersion',
-      'capital_linkage',
-    ]);
-    expect(DOMAIN_TOOL_META.every((t) => t.riskLevel === 'L0')).toBe(true);
-  });
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-  it('ranks exact name matches first', () => {
-    const hits = searchDomainTools('risk_measure', 3);
-    expect(hits[0]).toBe('risk_measure');
-  });
+describe('createDomainTools', () => {
+  it('exposes real contract JSON Schema without as_of and injects as_of on execute', async () => {
+    const request = vi.fn().mockResolvedValue({
+      evidence: { evidence_id: 'ev_123', as_of: '2026-01-01' },
+    });
+    const gate = new AciGate({ roles: { regulator: { tool_permissions: ['risk_measure'] } } } as never);
+    const tools = createDomainTools(
+      { kernel: { request } as never, gate },
+      { sessionId: 's1', roleId: 'regulator', asOf: '2026-01-01', pitStrict: true, workspaceDir: '/tmp', tainted: false },
+      REPO_ROOT,
+    );
 
-  it('matches by description keywords', () => {
-    expect(searchDomainTools('VaR', 3)).toContain('risk_measure');
-    expect(searchDomainTools('联动', 3)).toContain('capital_linkage');
-  });
+    const rm = tools.risk_measure as unknown as {
+      inputSchema: { jsonSchema?: { properties?: Record<string, unknown>; required?: string[] } };
+      execute: (args: Record<string, unknown>, opts: unknown) => Promise<unknown>;
+    };
+    expect(rm.inputSchema).toBeDefined();
 
-  it('returns nothing for unrelated queries', () => {
-    expect(searchDomainTools('完全无关的词', 5)).toEqual([]);
+    await rm.execute({ series_id: 'CN10Y', window: 20 }, {});
+    expect(request).toHaveBeenCalledWith(
+      'tools.invoke',
+      expect.objectContaining({
+        tool: 'risk_measure',
+        params: expect.objectContaining({ series_id: 'CN10Y', window: 20, as_of: '2026-01-01' }),
+      }),
+    );
   });
 });

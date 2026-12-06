@@ -168,13 +168,13 @@ describe('aci L0 HITL escalation gate', () => {
     const deps = { kernel: {} as never, gate, workspaceDir: dir, decisionPort: port(false) };
     const res = await verbNote(deps, ctx, { path: 'notes/a.md', op: 'write', content: '普通笔记' });
     expect((res.payload as { ok: boolean }).ok).toBe(true);
-    expect(fs.readFileSync(path.join(dir, 'notes/a.md'), 'utf8')).toBe('普通笔记');
+    expect(fs.readFileSync(path.join(dir, 'roles/regulator/notes/a.md'), 'utf8')).toBe('普通笔记');
   });
 
   it('blocks the write and points at ask_human when the decision layer escalates', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cbr-aci-note-'));
     const deps = { kernel: {} as never, gate, workspaceDir: dir, decisionPort: port(true) };
-    const res = await verbNote(deps, ctx, { path: 'notes/b.md', op: 'write', content: '含 3.5% 的数值主张' });
+    const res = await verbNote(deps, ctx, { path: 'shared/notes/b.md', op: 'write', content: '含 3.5% 的数值主张' });
     const payload = res.payload as { ok: boolean; kind?: string; hint?: string };
     expect(payload.ok).toBe(false);
     expect(payload.kind).toBe('E_NEED_LOGIN');
@@ -300,7 +300,7 @@ describe('aci structured doc.read and progressive fetch', () => {
         gate,
         workspaceDir: '/tmp/ws',
       },
-      ctx,
+      { ...ctx, pitStrict: false },
       { url: 'https://example.com/spa', mode: 'auto' },
     );
     expect(calls).toEqual(['crawl.fetch', 'osint.renderBundle', 'crawl.transform']);
@@ -311,7 +311,7 @@ describe('aci structured doc.read and progressive fetch', () => {
   it('rejects non-http(s) protocols in verbFetch', async () => {
     const out = await verbFetch(
       { kernel: {} as never, gate, workspaceDir: '/tmp/ws' },
-      ctx,
+      { ...ctx, pitStrict: false },
       { url: 'file:///etc/passwd', mode: 'static' },
     );
     const payload = out.payload as { ok: boolean; kind?: string };
