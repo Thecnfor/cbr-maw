@@ -1,11 +1,11 @@
-// Package extract 实现面向 AI 阅读的 8 阶段确定性多模态文档预处理器（crawler-architecture.md §4）。
+// Package extract 实现面向 AI 阅读的 8 阶段确定性多模态文档预处理器。
 //
 // 职责：把 HTML、SSR 状态、RSS/JSON Feed、DOCX、电子版 PDF 与 CDP XHR JSON 编译为
 // 强溯源、防未来泄漏（PIT）、章节/表格可切片的 StructuredDocumentV1。
 // 不依赖 CGO，不调用 LLM，不直接写业务库。
 package extract
 
-// StructuredDocumentV1 对应 crawler-architecture.md §4.4 标准契约。
+// StructuredDocumentV1 是抓取侧统一输出的标准文档契约。
 type StructuredDocumentV1 struct {
 	SchemaVersion   string           `json:"schema_version"`
 	DocID           string           `json:"doc_id"`
@@ -54,16 +54,16 @@ type OutlineSection struct {
 
 // DocTable 强类型二维展开表格。
 type DocTable struct {
-	TableID        string          `json:"table_id"`
-	SectionID      string          `json:"section_id"`
-	Caption        string          `json:"caption"`
-	UnitHint       *string         `json:"unit_hint"`
-	ModalityOrigin string          `json:"modality_origin"` // digital_native | ocr_derived
-	OcrConfidence  *float64        `json:"ocr_confidence,omitempty"`
-	Headers        []string        `json:"headers"`
-	ColumnTypes    []string        `json:"column_types"` // date | number | text
+	TableID        string        `json:"table_id"`
+	SectionID      string        `json:"section_id"`
+	Caption        string        `json:"caption"`
+	UnitHint       *string       `json:"unit_hint"`
+	ModalityOrigin string        `json:"modality_origin"` // digital_native | ocr_derived
+	OcrConfidence  *float64      `json:"ocr_confidence,omitempty"`
+	Headers        []string      `json:"headers"`
+	ColumnTypes    []string      `json:"column_types"` // date | number | text
 	Rows           [][]TableCell `json:"rows"`
-	Footnotes      []string        `json:"footnotes"`
+	Footnotes      []string      `json:"footnotes"`
 }
 
 // TableCell 保留原始字符串与确定性解析数值。

@@ -201,7 +201,7 @@ func CompileHTML(raw []byte, xhrJSON []byte, opts Options) (*StructuredDocumentV
 	docID := "doc_" + clean.SHA256String(docKey)[:16]
 	snapID := opts.SnapID
 	if snapID == "" {
-		snapID = "snap_" + clean.SHA256String(canonicalURL+"|"+opts.FetchedAt)[:16]
+		snapID = "snap_" + clean.SHA256String(canonicalURL + "|" + opts.FetchedAt)[:16]
 	}
 	title := meta.Title
 	if title == "" {

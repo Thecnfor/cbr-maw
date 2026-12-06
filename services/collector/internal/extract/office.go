@@ -69,8 +69,8 @@ func CompileByContentType(raw []byte, contentType, filename string, xhrJSON []by
 func CompileImage(raw []byte, mimeType string, opts Options) *StructuredDocumentV1 {
 	rawSHA := clean.SHA256Hex(raw)
 	canonical := defaultStr(opts.FinalURL, opts.URL)
-	docID := "doc_" + clean.SHA256String(canonical+"|"+rawSHA)[:16]
-	snapID := defaultStr(opts.SnapID, "snap_"+clean.SHA256String(canonical+"|"+opts.FetchedAt)[:16])
+	docID := "doc_" + clean.SHA256String(canonical + "|" + rawSHA)[:16]
+	snapID := defaultStr(opts.SnapID, "snap_"+clean.SHA256String(canonical + "|" + opts.FetchedAt)[:16])
 	return &StructuredDocumentV1{
 		SchemaVersion:   "structured_doc.v1",
 		DocID:           docID,
@@ -110,6 +110,9 @@ func CompileImage(raw []byte, mimeType string, opts Options) *StructuredDocument
 	}
 }
 
+// maxDOCXXMLBytes 限制解压后的 word/document.xml 大小，防止 ZIP 炸弹耗尽内存。
+const maxDOCXXMLBytes int64 = 32 << 20
+
 // CompileDOCX 纯 Go 标准库解压 word/document.xml，提取标题样式与 <w:tbl> 表格。
 func CompileDOCX(raw []byte, opts Options) (*StructuredDocumentV1, error) {
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
@@ -123,10 +126,13 @@ func CompileDOCX(raw []byte, opts Options) (*StructuredDocumentV1, error) {
 			if err != nil {
 				return nil, &GateError{Kind: "E_PARSE", Reason: "无法打开 word/document.xml: " + err.Error()}
 			}
-			docXML, err = io.ReadAll(rc)
+			docXML, err = io.ReadAll(io.LimitReader(rc, maxDOCXXMLBytes+1))
 			rc.Close()
 			if err != nil {
 				return nil, &GateError{Kind: "E_PARSE", Reason: "读取 word/document.xml 失败: " + err.Error()}
+			}
+			if int64(len(docXML)) > maxDOCXXMLBytes {
+				return nil, &GateError{Kind: "E_PARSE", Reason: "word/document.xml 超过 32MB 安全上限"}
 			}
 			break
 		}
@@ -632,7 +638,7 @@ func finalizeNonHTMLDoc(
 	return &StructuredDocumentV1{
 		SchemaVersion:   "structured_doc.v1",
 		DocID:           "doc_" + clean.SHA256String(docKey)[:16],
-		SnapID:          defaultStr(opts.SnapID, "snap_"+clean.SHA256String(canonical+"|"+opts.FetchedAt)[:16]),
+		SnapID:          defaultStr(opts.SnapID, "snap_"+clean.SHA256String(canonical + "|" + opts.FetchedAt)[:16]),
 		SourceID:        defaultStr(opts.SourceID, "ad_hoc_osint"),
 		Category:        defaultStr(opts.Category, "osint_general"),
 		Domain:          defaultStr(opts.Domain, "osint"),

@@ -34,13 +34,13 @@ func TestBatchDiscoveryAnd304(t *testing.T) {
 	defer srv.Close()
 
 	eng := &Engine{
-		HTTP:          fetch.New("cbr-test", 5*time.Second, 0, 0),
-		DataHome:      t.TempDir(),
-		AllowLoopback: true,
+		HTTP:     fetch.New("cbr-test", 5*time.Second, 0, 0),
+		DataHome: t.TempDir(),
 	}
+	eng.HTTP.BlockPrivateIP = false // httptest 运行在 loopback
 
-	// SSRF 测试：AllowLoopback=false 时直接拒绝 loopback
-	strictEng := &Engine{HTTP: eng.HTTP, DataHome: eng.DataHome, AllowLoopback: false}
+	// SSRF 测试：BlockPrivateIP=true 时直接拒绝 loopback
+	strictEng := &Engine{HTTP: fetch.New("cbr-test", 5*time.Second, 0, 0), DataHome: eng.DataHome}
 	_, rpcErr := strictEng.Fetch(context.Background(), FetchParams{URL: srv.URL + "/a1"})
 	if rpcErr == nil || rpcErr.Kind() != "E_PERMISSION_DENIED" {
 		t.Fatalf("非 loopback 允许模式下必须拦截内网 IP，实际 %+v", rpcErr)

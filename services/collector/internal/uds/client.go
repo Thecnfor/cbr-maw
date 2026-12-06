@@ -1,4 +1,4 @@
-// Package uds 实现 Go cbr-net → Rust cbr-core 的本地 AF_UNIX UDS 客户端（crawler-architecture.md §5.5）。
+// Package uds 实现 Go cbr-net → Rust cbr-core 的本地 AF_UNIX UDS 客户端。
 //
 // 每个新连接首帧必须发送 internal.auth（携带 ipc_auth_token），鉴权通过后方可执行
 // crawl.watermarks 与 doc.ingest。

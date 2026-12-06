@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"sort"
 	"sync"
 	"time"
@@ -61,7 +60,7 @@ type Service struct {
 
 	// 运行期健康状态，按 source_id 索引。
 	health map[string]*sourceHealth
-	// 事件环形缓冲（v1 轮询）。
+	// 事件环形缓冲（轮询）。
 	events []Event
 	// 当前任务进度。
 	jobs map[string]*jobState
@@ -178,6 +177,7 @@ func (s *Service) handleInitialize(_ *string, raw json.RawMessage) (any, *rpc.Er
 		time.Duration(ledger.Defaults.TimeoutSeconds)*time.Second,
 		ledger.Defaults.Retries,
 		time.Duration(ledger.Defaults.MinIntervalSeconds)*time.Second)
+	s.client.BlockPrivateIP = !s.allowLoopback
 	if s.udsClient != nil {
 		s.udsClient.Close()
 		s.udsClient = nil
@@ -186,11 +186,10 @@ func (s *Service) handleInitialize(_ *string, raw json.RawMessage) (any, *rpc.Er
 		s.udsClient = uds.New(p.RustUDSPath, p.IPCAuthToken, ContractVersion)
 	}
 	s.crawlEngine = &crawl.Engine{
-		HTTP:          s.client,
-		Ledger:        ledger,
-		UDS:           s.udsClient,
-		DataHome:      p.DataHome,
-		AllowLoopback: s.allowLoopback,
+		HTTP:     s.client,
+		Ledger:   ledger,
+		UDS:      s.udsClient,
+		DataHome: p.DataHome,
 	}
 	s.ready = true
 	s.mu.Unlock()
@@ -357,11 +356,9 @@ func (s *Service) probe(src *sources.Source, timeout time.Duration, client *fetc
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	// 探测用独立短超时客户端，避免复用长超时。
-	probeClient := *client
-	probeClient.HTTP = &http.Client{Timeout: timeout}
+	// 探测复用同一取数器；超时由 context 控制，SSRF 守卫与节流状态保持一致。
 	start := time.Now()
-	resp, err := probeClient.Probe(ctx, rawURL, query, headers)
+	resp, err := client.Probe(ctx, rawURL, query, headers)
 	latency := int(time.Since(start).Milliseconds())
 	result.Detail.LatencyMS = &latency
 	if err != nil {
@@ -509,4 +506,3 @@ func (s *Service) recordProbe(sourceID string, result ProbeResult) {
 // ---------------------------------------------------------------------------
 // collect.run
 // ---------------------------------------------------------------------------
-

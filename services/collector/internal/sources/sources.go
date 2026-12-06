@@ -1,6 +1,6 @@
 // Package sources 读取来源台账（来源规格）并实现台账视图。
 //
-// 配置读取顺序（契约 §1）：
+// 配置读取顺序：
 //  1. <data_home>/configs/sources.json     用户覆盖
 //  2. <resource_home>/configs/sources.json 安装包只读
 //  3. <repo>/configs/sources.json          开发期仓库
@@ -241,9 +241,8 @@ func (l *Ledger) normalize() {
 	}
 }
 
-// akshareAdapters 把旧 akshare 函数调用复刻为等价公开 HTTP 端点（不引入 Python）。
-//
-// 见 docs/11-实施设计.md §8.1：「Go 侧直接请求公开 HTTP 端点（复刻 akshare 的行为）」。
+// akshareAdapters 把旧 akshare 函数调用复刻为等价公开 HTTP 端点（不引入 Python）：
+// Go 侧直接请求公开 HTTP 端点，复刻 akshare 行为。
 var akshareAdapters = map[string]struct {
 	URL       string
 	Query     map[string]any
@@ -440,7 +439,7 @@ func nullable(s string) *string {
 	return &s
 }
 
-// State 是可达性五态（契约 §3）。
+// State 是可达性五态。
 type State string
 
 const (

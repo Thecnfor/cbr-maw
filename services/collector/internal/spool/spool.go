@@ -1,4 +1,4 @@
-// Package spool 实现 Go → Rust 原子文件交换区（crawler-architecture.md §5.5.2）。
+// Package spool 实现 Go → Rust 原子文件交换区。
 //
 // 所有输出文件均遵循 write .tmp → fsync → rename 原子语义，
 // 确保 Rust 侧不会读到半写入的 .bundle.ndjson 或 .blob。

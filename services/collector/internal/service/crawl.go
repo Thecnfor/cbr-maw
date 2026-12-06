@@ -22,7 +22,6 @@ func (s *Service) handleCrawlFetch(_ *string, raw json.RawMessage) (any, *rpc.Er
 	}
 	s.mu.Lock()
 	eng := s.crawlEngine
-	eng.AllowLoopback = s.allowLoopback
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -61,7 +60,6 @@ func (s *Service) handleCrawlBatch(_ *string, raw json.RawMessage) (any, *rpc.Er
 	}
 	s.mu.Lock()
 	eng := s.crawlEngine
-	eng.AllowLoopback = s.allowLoopback
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()

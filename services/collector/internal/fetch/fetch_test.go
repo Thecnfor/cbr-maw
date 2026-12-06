@@ -22,6 +22,7 @@ func TestRetryOn5xx(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New("test-ua", 5*time.Second, 2, 0)
+	c.BlockPrivateIP = false // httptest 运行在 127.0.0.1
 	resp, err := c.Get(context.Background(), srv.URL, nil, nil)
 	if err != nil {
 		t.Fatalf("应重试成功: %v", err)
@@ -42,6 +43,7 @@ func TestRetryAfterRespected(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New("test-ua", 5*time.Second, 0, 0)
+	c.BlockPrivateIP = false
 	_, err := c.Get(context.Background(), srv.URL, nil, nil)
 	rate, ok := err.(*ErrRateLimited)
 	if !ok {
@@ -61,6 +63,7 @@ func TestUserAgentSent(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New("cbr-test/1.0", 5*time.Second, 0, 0)
+	c.BlockPrivateIP = false
 	if _, err := c.Get(context.Background(), srv.URL, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -72,9 +75,19 @@ func TestUserAgentSent(t *testing.T) {
 // TestUnreachable 不可达返回 ErrUnreachable。
 func TestUnreachable(t *testing.T) {
 	c := New("test-ua", 300*time.Millisecond, 0, 0)
+	c.BlockPrivateIP = false
 	_, err := c.Get(context.Background(), "http://127.0.0.1:1/nope", nil, nil)
 	if _, ok := err.(*ErrUnreachable); !ok {
 		t.Fatalf("err = %T, want *ErrUnreachable", err)
+	}
+}
+
+// TestBlocksLoopbackByDefault 默认阻断环回与内网地址（SSRF 防线）。
+func TestBlocksLoopbackByDefault(t *testing.T) {
+	c := New("test-ua", time.Second, 0, 0)
+	_, err := c.Get(context.Background(), "http://127.0.0.1:1/nope", nil, nil)
+	if _, ok := err.(*ErrPermissionDenied); !ok {
+		t.Fatalf("err = %T, want *ErrPermissionDenied", err)
 	}
 }
 
@@ -85,6 +98,7 @@ func TestMinInterval(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New("test-ua", 5*time.Second, 0, 120*time.Millisecond)
+	c.BlockPrivateIP = false
 	start := time.Now()
 	for i := 0; i < 2; i++ {
 		if _, err := c.Get(context.Background(), srv.URL, nil, nil); err != nil {
@@ -104,6 +118,7 @@ func TestProbeReadsOnlyPrefix(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New("test-ua", 5*time.Second, 0, 0)
+	c.BlockPrivateIP = false
 	resp, err := c.Probe(context.Background(), srv.URL, nil, nil)
 	if err != nil {
 		t.Fatal(err)

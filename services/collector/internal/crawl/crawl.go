@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -116,16 +117,32 @@ type BatchResult struct {
 
 // Engine 封装抓取、编译、Spool 与可选 UDS 投递。
 type Engine struct {
-	HTTP          *fetch.Client
-	Ledger        *sources.Ledger
-	UDS           *uds.Client
-	DataHome      string
-	AllowLoopback bool
+	HTTP     *fetch.Client
+	Ledger   *sources.Ledger
+	UDS      *uds.Client
+	DataHome string
+}
+
+// allowLoopback 与取数器的 SSRF 开关保持单一真源，避免运行期并发改字段。
+func (e *Engine) allowLoopback() bool {
+	return e.HTTP != nil && !e.HTTP.BlockPrivateIP
+}
+
+// 幂等键会直接作为 Spool 子目录名，只允许单段安全文件名，防止路径穿越。
+var idempotencyKeyPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+
+func validateIdempotencyKey(key string) *rpc.Error {
+	if !idempotencyKeyPattern.MatchString(key) || strings.Contains(key, "..") {
+		return rpc.ErrInvalidParams(
+			"idempotency_key 只能包含字母、数字、下划线、短横线与点，且不能包含路径分隔或 ..",
+			"idempotency_key")
+	}
+	return nil
 }
 
 // Fetch 执行单个 URL 的 L1 抓取 + 8 阶段预处理 + 原子 Spool + 可选 UDS 入库。
 func (e *Engine) Fetch(ctx context.Context, p FetchParams) (*FetchResult, *rpc.Error) {
-	if _, err := fetch.ValidateExternalURL(p.URL, e.AllowLoopback); err != nil {
+	if _, err := fetch.ValidateExternalURL(p.URL, e.allowLoopback()); err != nil {
 		return nil, rpc.NewError(rpc.CodePermissionDenied, "禁止抓取该 URL", "E_PERMISSION_DENIED", false, map[string]any{
 			"reason": err.Error(),
 		})
@@ -146,7 +163,10 @@ func (e *Engine) Fetch(ctx context.Context, p FetchParams) (*FetchResult, *rpc.E
 		p.Sink = "spool_only"
 	}
 	if p.IdempotencyKey == "" {
-		p.IdempotencyKey = "fetch_" + clean.SHA256String(p.URL+"|"+time.Now().UTC().Format(time.RFC3339Nano))[:12]
+		p.IdempotencyKey = "fetch_" + clean.SHA256String(p.URL + "|" + time.Now().UTC().Format(time.RFC3339Nano))[:12]
+	}
+	if rpcErr := validateIdempotencyKey(p.IdempotencyKey); rpcErr != nil {
+		return nil, rpcErr
 	}
 
 	// 若台账中该源为 t4NotAllowed，立即中止
@@ -322,7 +342,10 @@ func (e *Engine) Transform(ctx context.Context, p TransformParams) (*FetchResult
 		p.Sink = "spool_only"
 	}
 	if p.IdempotencyKey == "" {
-		p.IdempotencyKey = "xform_" + clean.SHA256String(p.URL+"|"+p.FetchedAt)[:12]
+		p.IdempotencyKey = "xform_" + clean.SHA256String(p.URL + "|" + p.FetchedAt)[:12]
+	}
+	if rpcErr := validateIdempotencyKey(p.IdempotencyKey); rpcErr != nil {
+		return nil, rpcErr
 	}
 
 	fetchMode := "browser_dom"
@@ -555,7 +578,7 @@ func (e *Engine) discoverURLs(ctx context.Context, listURL, mode string, prefixe
 	if mode == "none" {
 		return []string{listURL}
 	}
-	if _, err := fetch.ValidateExternalURL(listURL, e.AllowLoopback); err != nil {
+	if _, err := fetch.ValidateExternalURL(listURL, e.allowLoopback()); err != nil {
 		return nil
 	}
 	resp, err := e.HTTP.Get(ctx, listURL, nil, nil)
@@ -666,7 +689,7 @@ func collectFeedURLs(node any, add func(string)) {
 }
 
 func (e *Engine) fetchAttachment(ctx context.Context, attURL string, parent FetchParams) (*extract.StructuredDocumentV1, []byte) {
-	if _, err := fetch.ValidateExternalURL(attURL, e.AllowLoopback); err != nil {
+	if _, err := fetch.ValidateExternalURL(attURL, e.allowLoopback()); err != nil {
 		return nil, nil
 	}
 	resp, err := e.HTTP.Get(ctx, attURL, nil, nil)

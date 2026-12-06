@@ -30,6 +30,7 @@ func newHarness(t *testing.T) *harness {
 	out := &bytes.Buffer{}
 	logger := logx.New("collector", "error")
 	svc := New(logger, "")
+	svc.allowLoopback = true // 用例全部指向 httptest 的 127.0.0.1
 	srv := rpc.NewServer(bytes.NewReader(nil), out)
 	svc.Register(srv)
 	// 默认给一个最小台账，避免每个用例重复搭建。
@@ -526,7 +527,6 @@ func TestCrawlFetchAndTransformRPC(t *testing.T) {
 	defer srv.Close()
 
 	h := newHarness(t)
-	h.svc.allowLoopback = true
 	h.init()
 
 	// 1. 静态抓取写 Spool

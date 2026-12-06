@@ -475,7 +475,7 @@ func stripTags(s string) string {
 	return out
 }
 
-// DocID 由 URL/标题/发布时间生成稳定文档 ID（对齐旧版 doc_id_for）。
+// DocID 由 URL/标题/发布时间生成稳定文档 ID。
 func DocID(urlPtr *string, title, publishTime string) string {
 	u := ""
 	if urlPtr != nil {
