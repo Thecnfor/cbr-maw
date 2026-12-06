@@ -72,20 +72,20 @@ impl Kernel {
             "memory.search" => self.memory_search(params),
             "memory.stats" => self.memory_stats(),
             "wiki.upsert" => {
-                let ws_path = self.workspace()?.path.clone();
+                let root = workspace::memory_root(&self.workspace()?.path);
                 let wg = self
                     .wiki
                     .as_ref()
                     .ok_or_else(|| KernelError::internal("图谱 Wiki 引擎尚未初始化"))?;
-                wg.upsert(&ws_path, params)
+                wg.upsert(&root, params)
             }
             "wiki.query" => {
-                let ws_path = self.workspace()?.path.clone();
+                let root = workspace::memory_root(&self.workspace()?.path);
                 let wg = self
                     .wiki
                     .as_ref()
                     .ok_or_else(|| KernelError::internal("图谱 Wiki 引擎尚未初始化"))?;
-                wg.query(&ws_path, params)
+                wg.query(&root, params)
             }
             "eval.prediction" => {
                 let catalog = self.catalog.clone();
@@ -169,7 +169,7 @@ impl Kernel {
                     }
                 };
             self.memory = Some(memory::Memory::open(&root, embedder)?);
-            self.wiki = Some(wiki::WikiGraph::open(&ws.path)?);
+            self.wiki = Some(wiki::WikiGraph::open(&root)?);
             if !std::env::var("CBR_EMBEDDING").map(|v| v == "off").unwrap_or(false) {
                 let model_dir = self
                     .model_dir

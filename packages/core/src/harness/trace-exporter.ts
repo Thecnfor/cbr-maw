@@ -119,8 +119,33 @@ export class JsonlTraceSpanExporter implements SpanExporter {
 
 export interface AgentTracerHandle {
   tracer?: Tracer;
+  recordSpan: (name: string, attrs: Record<string, unknown>, ok?: boolean, message?: string) => void;
   flush: () => Promise<void>;
   shutdown: () => Promise<void>;
+}
+
+/** 为单次探索回合解析环境级别并创建脱敏 Tracer。 */
+export function createExploreTracer(opts: {
+  dataHome?: string;
+  workspaceDir: string;
+  sessionId: string;
+  env: {
+    CBR_AGENT_TRACE?: string;
+    CBR_PROFILE?: string;
+    CBR_AGENT_TRACE_DIR?: string;
+  };
+  secrets: readonly string[];
+}): { level: TraceLevel; handle: AgentTracerHandle } {
+  const level = resolveTraceLevel(opts.env.CBR_AGENT_TRACE, opts.env.CBR_PROFILE);
+  const handle = createAgentTracer({
+    dataHome: opts.dataHome ?? path.dirname(path.dirname(opts.workspaceDir)),
+    sessionId: opts.sessionId,
+    runId: `run_${Date.now().toString(36)}`,
+    level,
+    traceDir: opts.env.CBR_AGENT_TRACE_DIR,
+    secrets: opts.secrets,
+  });
+  return { level, handle };
 }
 
 /** 创建绑定到单次 Agent 执行的 OTel Tracer；`level === 'off'` 时返回空操作句柄。 */
@@ -133,7 +158,7 @@ export function createAgentTracer(opts: {
   secrets?: readonly string[];
 }): AgentTracerHandle {
   if (opts.level === 'off') {
-    return { flush: async () => {}, shutdown: async () => {} };
+    return { recordSpan: () => {}, flush: async () => {}, shutdown: async () => {} };
   }
   const traceDir = opts.traceDir ?? path.join(opts.dataHome, 'traces');
   const exporter = new JsonlTraceSpanExporter({
@@ -146,8 +171,19 @@ export function createAgentTracer(opts: {
   const provider = new BasicTracerProvider({
     spanProcessors: [new SimpleSpanProcessor(exporter)],
   });
+  const tracer = provider.getTracer('cbr-maw.explore-agent', '1.0.0');
   return {
-    tracer: provider.getTracer('cbr-maw.explore-agent', '1.0.0'),
+    tracer,
+    recordSpan(name, attrs, ok = true, message) {
+      const span = tracer.startSpan(name);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined) {
+          span.setAttribute(k, typeof v === 'object' ? JSON.stringify(v) : (v as string | number | boolean));
+        }
+      }
+      span.setStatus({ code: ok ? 1 : 2, message });
+      span.end();
+    },
     flush: () => provider.forceFlush(),
     shutdown: () => provider.shutdown(),
   };

@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { SECRET_ENV_KEYS } from '@cbr-maw/contracts';
 import type { LanguageModel, Tool } from 'ai';
 import { pruneMessages, ToolLoopAgent, tool, toolSearch } from 'ai';
@@ -32,10 +31,13 @@ import type { DecisionPort } from '../llm/decision-port.js';
 import { type RetryProgress, withProgressiveRetry } from '../llm/progressive-retry.js';
 import type { PromptRegistry } from '../prompts/registry.js';
 import type { SidecarSupervisor } from '../sidecar/supervisor.js';
+import { buildEvidenceSummary } from './explore-summary.js';
 import type { ResearchUnit } from './session.js';
 import type { ThreadStore } from './thread-store.js';
-import { createAgentTracer, resolveTraceLevel } from './trace-exporter.js';
+import { createExploreTracer } from './trace-exporter.js';
 import { VirtualWorkspace } from './virtual-workspace.js';
+
+export { buildEvidenceSummary };
 
 /**
  * 探索轨道。
@@ -116,40 +118,6 @@ export interface ExploreTurnOutput {
   uiTemplate: UiTemplate;
   /** 探索停止判定结果（供轨迹留痕与消融复现）。 */
   stop: Decision<boolean>;
-}
-
-/** 证据摘要上限，避免把整段工具返回塞进决策层状态。 */
-const EVIDENCE_SUMMARY_LIMIT = 4000;
-/** 单条工具返回截断长度。 */
-const TOOL_OUTPUT_SLICE = 600;
-
-function safeStringify(value: unknown): string {
-  if (typeof value === 'string') return value;
-  try {
-    const text = JSON.stringify(value);
-    return text ?? String(value);
-  } catch {
-    return String(value);
-  }
-}
-
-/** 把已完成步骤的工具返回压缩成决策层可读的证据摘要。 */
-export function buildEvidenceSummary(steps: Array<{ toolResults?: Array<{ output?: unknown }> }>): string {
-  const parts: string[] = [];
-  let length = 0;
-  for (const step of steps) {
-    for (const res of step.toolResults ?? []) {
-      const text = safeStringify(res.output);
-      if (!text) continue;
-      const slice = text.slice(0, TOOL_OUTPUT_SLICE);
-      parts.push(slice);
-      length += slice.length;
-      if (length >= EVIDENCE_SUMMARY_LIMIT) break;
-    }
-    if (length >= EVIDENCE_SUMMARY_LIMIT) break;
-  }
-  const summary = parts.join('\n').slice(0, EVIDENCE_SUMMARY_LIMIT);
-  return summary.length > 0 ? summary : '暂无工具证据。';
 }
 
 /** 抓取结果中可参与相关性评分的正文。 */
@@ -370,13 +338,11 @@ export async function runExploreTurn(
         ? Math.min(24, Math.ceil(baseSteps * 1.5))
         : baseSteps;
   const env = getCbrEnv();
-  const traceLevel = resolveTraceLevel(env.CBR_AGENT_TRACE, env.CBR_PROFILE);
-  const tracerHandle = createAgentTracer({
-    dataHome: deps.dataHome ?? path.dirname(path.dirname(ctx.workspaceDir)),
+  const { level: traceLevel, handle: tracerHandle } = createExploreTracer({
+    dataHome: deps.dataHome,
+    workspaceDir: ctx.workspaceDir,
     sessionId: input.unit.sessionId,
-    runId: `run_${Date.now().toString(36)}`,
-    level: traceLevel,
-    traceDir: env.CBR_AGENT_TRACE_DIR,
+    env,
     secrets: SECRET_ENV_KEYS.map((k) => env[k]).filter((v): v is string => Boolean(v)),
   });
   // 记录最近一次停止判定，供返回与线程留痕（`stopWhen` 在每步结束后同步求值）。
@@ -544,15 +510,42 @@ export async function runExploreTurn(
     }
   };
 
-  const {
-    text,
-    steps: rawSteps,
-    usage,
-  } = await withProgressiveRetry(runOnce, {
-    signal: input.abortSignal,
-    allowRetry: () => !textEmitted,
-    onRetry: input.onRetry,
-  });
+  let text = '';
+  let rawSteps: Awaited<ReturnType<typeof runOnce>>['steps'] = [];
+  let usage: Awaited<ReturnType<typeof runOnce>>['usage'] = {
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+  };
+  try {
+    const out = await withProgressiveRetry(runOnce, {
+      signal: input.abortSignal,
+      allowRetry: () => !textEmitted,
+      onRetry: input.onRetry,
+    });
+    text = out.text;
+    rawSteps = out.steps;
+    usage = out.usage;
+    tracerHandle.recordSpan('explore.turn', {
+      sessionId: input.unit.sessionId,
+      roleId: input.roleId,
+      steps: rawSteps.length,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      tools: toolCalls.map((c) => c.name).join(','),
+      'ai.response.text': text,
+    });
+  } catch (err) {
+    tracerHandle.recordSpan(
+      'explore.turn',
+      { sessionId: input.unit.sessionId, roleId: input.roleId },
+      false,
+      err instanceof Error ? err.message : String(err),
+    );
+    throw err;
+  } finally {
+    await tracerHandle.shutdown();
+  }
   const steps = rawSteps.length;
 
   // 循环若因模型自然收敛（未触发停止条件求值）而结束，补一次停止判定，
