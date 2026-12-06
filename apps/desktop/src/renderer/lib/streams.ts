@@ -5,10 +5,12 @@ import type {
   AgentToolTrace,
   AnalysisMode,
   DecisionCard,
+  InterruptPayload,
   PendingAction,
   RoleStreamEvent,
   RunEvent,
   StageSnapshot,
+  TopologyPatchEvent,
   ViewContext,
 } from '@cbr-maw/contracts';
 import { orpcClient } from './orpc.js';
@@ -126,6 +128,12 @@ export async function streamAgentChat(params: {
   onStopped?: (payload: { message: string; session?: AgentSession }) => void;
   onError: (msg: string) => void;
   onRetry?: (progress: ChatRetryProgress | null) => void;
+  onInvestigationStart?: () => void;
+  onRunEvent?: (ev: RunEvent) => void;
+  onStageSnapshot?: (snap: StageSnapshot) => void;
+  onRoleStream?: (ev: RoleStreamEvent) => void;
+  onTopologyPatch?: (patch: TopologyPatchEvent) => void;
+  onInvestigationDone?: (payload: { runId: string; card: DecisionCard | null; status: string }) => void;
 }) {
   try {
     const iter = await orpcClient.agent.chat(
@@ -166,6 +174,22 @@ export async function streamAgentChat(params: {
         params.onActionResolved?.(
           parsed as unknown as { request_id: string; status: string; result: string | null },
         );
+      } else if (pkt.event === 'investigation_start') {
+        params.onInvestigationStart?.();
+      } else if (pkt.event === 'run_event') {
+        params.onRunEvent?.(parsed as unknown as RunEvent);
+      } else if (pkt.event === 'stage_snapshot') {
+        params.onStageSnapshot?.(parsed.snapshot as unknown as StageSnapshot);
+      } else if (pkt.event === 'role_stream') {
+        params.onRoleStream?.(parsed as unknown as RoleStreamEvent);
+      } else if (pkt.event === 'topology_patch') {
+        params.onTopologyPatch?.(parsed as unknown as TopologyPatchEvent);
+      } else if (pkt.event === 'investigation_done') {
+        params.onInvestigationDone?.({
+          runId: String(parsed.run_id ?? ''),
+          card: (parsed.card as DecisionCard | null) ?? null,
+          status: String(parsed.status ?? 'done'),
+        });
       } else if (pkt.event === 'done') {
         params.onDone(parsed as unknown as { message: AgentMessage; session: AgentSession });
       } else if (pkt.event === 'stopped') {
@@ -180,5 +204,35 @@ export async function streamAgentChat(params: {
     } else {
       params.onError(err instanceof Error ? err.message : String(err));
     }
+  }
+}
+
+export async function consumeInvestigationStream(params: {
+  stream: AsyncIterable<{ event: string; data: unknown }>;
+  signal?: AbortSignal;
+  onEvent?: (ev: RunEvent) => void;
+  onSnapshot?: (snap: StageSnapshot) => void;
+  onRoleStream?: (ev: RoleStreamEvent) => void;
+  onTopologyPatch?: (patch: TopologyPatchEvent) => void;
+  onInterrupt?: (intr: InterruptPayload) => void;
+  onCard?: (card: DecisionCard) => void;
+  onError?: (msg: string, stopped: boolean) => void;
+}) {
+  try {
+    for await (const pkt of params.stream) {
+      if (pkt.event === 'run_event') params.onEvent?.(pkt.data as RunEvent);
+      else if (pkt.event === 'stage_snapshot') params.onSnapshot?.(pkt.data as StageSnapshot);
+      else if (pkt.event === 'role_stream') params.onRoleStream?.(pkt.data as RoleStreamEvent);
+      else if (pkt.event === 'topology_patch') params.onTopologyPatch?.(pkt.data as TopologyPatchEvent);
+      else if (pkt.event === 'interrupt') params.onInterrupt?.(pkt.data as InterruptPayload);
+      else if (pkt.event === 'decision_card') params.onCard?.(pkt.data as DecisionCard);
+      else if (pkt.event === 'error') {
+        const d = pkt.data as { message?: string; stopped?: boolean };
+        params.onError?.(d.message ?? '研判失败', Boolean(d.stopped));
+      }
+    }
+  } catch (err) {
+    if (params.signal?.aborted) params.onError?.('已停止，断点已保存可恢复', true);
+    else params.onError?.(err instanceof Error ? err.message : String(err), false);
   }
 }

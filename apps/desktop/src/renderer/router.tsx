@@ -69,7 +69,7 @@ const indexRoute = createRoute({
   path: '/',
   beforeLoad: () => {
     const targetSpace = uiRuntimeFlags()?.space;
-    throw redirect({ to: '/$space', params: { space: isSpace(targetSpace) ? targetSpace : 'situation' } });
+    throw redirect({ to: '/$space', params: { space: isSpace(targetSpace) ? targetSpace : 'ai' } });
   },
 });
 

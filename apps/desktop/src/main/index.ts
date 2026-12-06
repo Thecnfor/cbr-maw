@@ -76,12 +76,16 @@ function resolveResourceRoot(): string {
   return app.isPackaged ? process.resourcesPath : path.resolve(app.getAppPath(), '../..');
 }
 
-function createWindow(dataHome: string) {
+function createWindow(dataHome: string, resourceHome: string) {
   const windowStatePath = path.join(dataHome, 'window-state.json');
   const displays = screen.getAllDisplays().map((d) => d.workArea);
   const initialState = loadWindowState(windowStatePath, displays);
+  // 开发态没有安装包的 .desktop 图标，Linux 任务栏会退化成 Electron 默认图标；
+  // 显式给窗口一个品牌图标，保证和产品标识一致。
+  const iconPath = path.join(resourceHome, 'assets', 'icon.png');
 
   mainWin = new BrowserWindow({
+    ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
     width: initialState.width,
     height: initialState.height,
     x: initialState.x,
@@ -282,7 +286,7 @@ app.whenReady().then(() => {
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
   setupOsintSandbox();
 
-  createWindow(dataHome);
+  createWindow(dataHome, resourceHome);
   installMenu();
 });
 

@@ -1,5 +1,13 @@
 import type { EvidenceItem } from '@cbr-maw/contracts';
-import { Badge, Button, Divider, Sheet } from '@cbr-maw/design-system';
+import {
+  Badge,
+  Button,
+  Divider,
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+  Sheet,
+} from '@cbr-maw/design-system';
 import { Check, Copy } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
@@ -174,5 +182,56 @@ export const EvidenceDrawer: React.FC<{
         </div>
       ) : null}
     </Sheet>
+  );
+};
+
+export const EvidenceChip: React.FC<{
+  id: string;
+  evidence: EvidenceItem[];
+  onInspect: (item: EvidenceItem) => void;
+}> = ({ id, evidence, onInspect }) => {
+  const item = evidence.find((e) => e.evidence_id === id);
+  if (!item) {
+    return <span className="font-mono-code text-meta text-[var(--text-tertiary)]">[证据]</span>;
+  }
+  return (
+    <HoverCard openDelay={120} closeDelay={60}>
+      <HoverCardTrigger asChild>
+        <button
+          type="button"
+          aria-label={`展开证据 ${item.evidence_id}`}
+          className="rounded-sm font-mono-code text-meta text-[var(--info-ink)] underline-offset-2 transition-colors duration-[var(--dur-fast)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+        >
+          [证据]
+        </button>
+      </HoverCardTrigger>
+      <HoverCardContent side="top" align="start">
+        <div className="line-clamp-2 text-dense font-medium text-pretty text-[var(--text-primary)]">
+          {item.title ?? item.tool ?? item.evidence_id}
+        </div>
+        <dl className="mt-1.5 space-y-0.5 border-t border-[var(--border-subtle)] pt-1.5 text-meta">
+          <div className="flex justify-between gap-2">
+            <dt className="text-[var(--text-tertiary)]">工具</dt>
+            <dd className="font-mono-code text-[var(--text-secondary)]">{item.tool ?? item.kind}</dd>
+          </div>
+          {typeof item.value === 'number' ? (
+            <div className="flex justify-between gap-2">
+              <dt className="text-[var(--text-tertiary)]">数值</dt>
+              <dd className="font-mono-code tabular-nums text-[var(--text-primary)]">
+                {item.value}
+                {item.unit ?? ''}
+              </dd>
+            </div>
+          ) : null}
+          <div className="flex justify-between gap-2">
+            <dt className="text-[var(--text-tertiary)]">时点</dt>
+            <dd className="font-mono-code text-[var(--text-secondary)]">{item.as_of.slice(0, 10)}</dd>
+          </div>
+        </dl>
+        <Button variant="secondary" size="sm" className="mt-2 w-full" onClick={() => onInspect(item)}>
+          打开来源与凭据
+        </Button>
+      </HoverCardContent>
+    </HoverCard>
   );
 };

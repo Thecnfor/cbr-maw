@@ -1,4 +1,15 @@
-import type { RoleId, RoleStreamEvent, RunEvent, StageSnapshot } from '@cbr-maw/contracts';
+import type {
+  AblationFlags,
+  DecisionCard,
+  InterruptPayload,
+  RoleId,
+  RoleStreamEvent,
+  RunEvent,
+  StageSnapshot,
+  TopologyEdge,
+  TopologyNode,
+  TopologyPatchEvent,
+} from '@cbr-maw/contracts';
 import { create } from 'zustand';
 
 /**
@@ -27,6 +38,13 @@ export interface RunSlice {
   snapshots: StageSnapshot[];
   /** R0 三角色自然语言思考增量（已按角色+字段拼接）。 */
   roleStreams: RoleStreamText[];
+  topologyNodes: TopologyNode[];
+  topologyEdges: TopologyEdge[];
+  activeThreadId: string | null;
+  activeRunId: string | null;
+  pendingInterrupt: InterruptPayload | null;
+  ablationFlags: Partial<AblationFlags>;
+  comparisonCard: DecisionCard | null;
   hoverRole: RoleId | null;
   focusRole: RoleId | null;
 }
@@ -37,6 +55,13 @@ function emptySlice(): RunSlice {
     runEvents: [],
     snapshots: [],
     roleStreams: [],
+    topologyNodes: [],
+    topologyEdges: [],
+    activeThreadId: null,
+    activeRunId: null,
+    pendingInterrupt: null,
+    ablationFlags: {},
+    comparisonCard: null,
     hoverRole: null,
     focusRole: null,
   };
@@ -62,6 +87,12 @@ interface RunState extends RunSlice {
   setSnapshots: (snaps: StageSnapshot[]) => void;
   pushRoleStream: (ev: RoleStreamEvent) => void;
   clearStreams: () => void;
+  applyTopologyPatch: (patch: TopologyPatchEvent) => void;
+  setTopology: (nodes: TopologyNode[], edges: TopologyEdge[]) => void;
+  setPendingInterrupt: (intr: InterruptPayload | null) => void;
+  setActiveThread: (threadId: string | null, runId?: string | null) => void;
+  setAblationFlags: (flags: Partial<AblationFlags>) => void;
+  setComparisonCard: (card: DecisionCard | null) => void;
   setHoverRole: (role: RoleId | null) => void;
   setFocusRole: (role: RoleId | null) => void;
 }
@@ -127,7 +158,16 @@ export const useRunStore = create<RunState>((set, get) => {
     clearRunEvents: () => {
       pendingEvents = [];
       pendingStreams = [];
-      commit({ runEvents: [], snapshots: [], roleStreams: [], focusRole: null, hoverRole: null });
+      commit({
+        runEvents: [],
+        snapshots: [],
+        roleStreams: [],
+        topologyNodes: [],
+        topologyEdges: [],
+        pendingInterrupt: null,
+        focusRole: null,
+        hoverRole: null,
+      });
     },
     pushSnapshot: (snap) =>
       set((s) => {
@@ -146,6 +186,28 @@ export const useRunStore = create<RunState>((set, get) => {
       pendingStreams = [];
       commit({ roleStreams: [] });
     },
+    applyTopologyPatch: (patch) =>
+      set((s) => {
+        const nodeMap = new Map(s.topologyNodes.map((n) => [n.id, n]));
+        for (const n of patch.upsert_nodes) nodeMap.set(n.id, n);
+        const edgeMap = new Map(s.topologyEdges.map((e) => [e.id, e]));
+        for (const e of patch.upsert_edges) edgeMap.set(e.id, e);
+        return commitState(s, {
+          activeRunId: patch.run_id || s.activeRunId,
+          topologyNodes: [...nodeMap.values()],
+          topologyEdges: [...edgeMap.values()],
+        });
+      }),
+    setTopology: (topologyNodes, topologyEdges) => commit({ topologyNodes, topologyEdges }),
+    setPendingInterrupt: (pendingInterrupt) => commit({ pendingInterrupt }),
+    setActiveThread: (activeThreadId, activeRunId) =>
+      commit({
+        activeThreadId,
+        ...(activeRunId !== undefined ? { activeRunId } : {}),
+      }),
+    setAblationFlags: (flags) =>
+      set((s) => commitState(s, { ablationFlags: { ...s.ablationFlags, ...flags } })),
+    setComparisonCard: (comparisonCard) => commit({ comparisonCard }),
     setHoverRole: (hoverRole) => commit({ hoverRole }),
     setFocusRole: (focusRole) => commit({ focusRole }),
   };
@@ -171,6 +233,13 @@ function snapshotOf(s: RunState): RunSlice {
     runEvents: s.runEvents,
     snapshots: s.snapshots,
     roleStreams: s.roleStreams,
+    topologyNodes: s.topologyNodes,
+    topologyEdges: s.topologyEdges,
+    activeThreadId: s.activeThreadId,
+    activeRunId: s.activeRunId,
+    pendingInterrupt: s.pendingInterrupt,
+    ablationFlags: s.ablationFlags,
+    comparisonCard: s.comparisonCard,
     hoverRole: s.hoverRole,
     focusRole: s.focusRole,
   };

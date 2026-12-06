@@ -354,3 +354,17 @@
 .scrollbar-on-hover:hover::-webkit-scrollbar-thumb {
   background: var(--border-default);
 }
+
+/*
+ * AI 侧栏 / 洞察抽屉：只在程序化展开收起时加过渡，拖拽改宽时保持跟手。
+ * react-resizable-panels 用 grid track 表达分栏宽度，所以过渡 grid-template-columns；
+ * 同时兜底 flex-grow，覆盖内部改用 flex 布局的实现。
+ */
+.shell-panel-animating {
+  transition: grid-template-columns var(--dur-slow) var(--ease-out);
+}
+.shell-panel-animating > * {
+  transition:
+    flex-grow var(--dur-slow) var(--ease-out),
+    flex-basis var(--dur-slow) var(--ease-out);
+}

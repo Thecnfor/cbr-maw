@@ -4,6 +4,7 @@ import { appendDelta, setStepDuration, upsertToolPart } from '../features/ai/mes
 import { orpcClient } from '../lib/orpc';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
+import { useCaseStore } from './case';
 import {
   blankChatSlice,
   type ChatPhase,
@@ -254,9 +255,29 @@ export const useChatStore = create<ChatState>((set, get) => {
             phase: 'thinking',
             statusText: '继续生成',
           })),
-        onDone: () => void reconcile(id),
-        onStopped: () => void reconcile(id),
+        onInvestigationStart: () => {
+          const rs = useRunStore.getState();
+          rs.clearRunEvents();
+          rs.setIsRunning(true);
+        },
+        onRunEvent: (ev) => useRunStore.getState().pushRunEvent(ev),
+        onStageSnapshot: (snap) => useRunStore.getState().pushSnapshot(snap),
+        onRoleStream: (ev) => useRunStore.getState().pushRoleStream(ev),
+        onTopologyPatch: (patch) => useRunStore.getState().applyTopologyPatch(patch),
+        onInvestigationDone: ({ card }) => {
+          useRunStore.getState().setIsRunning(false);
+          if (card) useCaseStore.getState().setCurrentCard(card);
+        },
+        onDone: () => {
+          useRunStore.getState().setIsRunning(false);
+          void reconcile(id);
+        },
+        onStopped: () => {
+          useRunStore.getState().setIsRunning(false);
+          void reconcile(id);
+        },
         onError: (message) => {
+          useRunStore.getState().setIsRunning(false);
           update(id, () => ({ error: message }));
           void reconcile(id);
         },

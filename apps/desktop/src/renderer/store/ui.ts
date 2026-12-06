@@ -55,8 +55,14 @@ interface UiState {
   aiDockOpen: boolean;
   setAiDockOpen: (v: boolean) => void;
   aiDockOverride: boolean | null;
+  /** AI 侧栏拖拽后的分栏比例，跨页面切换/重启保留。 */
+  dockLayout: Record<string, number> | null;
+  setDockLayout: (layout: Record<string, number>) => void;
   processDrawerOpen: boolean;
   setProcessDrawerOpen: (v: boolean) => void;
+  /** 研判页「本轮洞察」抽屉的分栏比例。 */
+  drawerLayout: Record<string, number> | null;
+  setDrawerLayout: (layout: Record<string, number>) => void;
   welcomeOpen: boolean;
   welcomeOverride: boolean | null;
   setWelcomeOpen: (v: boolean) => void;
@@ -66,6 +72,9 @@ interface UiState {
   checklistOverride: boolean | null;
   checklistCompleted: Partial<Record<ChecklistTaskId, boolean>>;
   checklistDismissed: boolean;
+  /** 上手清单是否已经主动摊开过一次；教程只主动引导一次。 */
+  checklistIntroSeen: boolean;
+  markChecklistIntroSeen: () => void;
   markChecklistDone: (id: ChecklistTaskId) => void;
   dismissChecklist: () => void;
   resetChecklist: () => void;
@@ -94,7 +103,7 @@ export function isAiDockVisible(s: Pick<UiState, 'aiDockOpen' | 'aiDockOverride'
 
 export const useUiStore = create<UiState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       theme: applyInitialThemeOverride(),
       themePreference: RUNTIME_FLAGS?.theme ?? 'system',
       setThemePreference: (pref) => {
@@ -118,8 +127,18 @@ export const useUiStore = create<UiState>()(
       aiDockOverride:
         RUNTIME_FLAGS?.agentDock === 'open' ? true : RUNTIME_FLAGS?.agentDock === 'closed' ? false : null,
       setAiDockOpen: (aiDockOpen) => set({ aiDockOpen, aiDockOverride: null }),
+      dockLayout: null,
+      setDockLayout: (dockLayout) => {
+        if (JSON.stringify(get().dockLayout) === JSON.stringify(dockLayout)) return;
+        set({ dockLayout });
+      },
       processDrawerOpen: true,
       setProcessDrawerOpen: (processDrawerOpen) => set({ processDrawerOpen }),
+      drawerLayout: null,
+      setDrawerLayout: (drawerLayout) => {
+        if (JSON.stringify(get().drawerLayout) === JSON.stringify(drawerLayout)) return;
+        set({ drawerLayout });
+      },
       welcomeOpen: true,
       welcomeOverride:
         RUNTIME_FLAGS?.welcome === 'force' ? true : RUNTIME_FLAGS?.welcome === 'skip' ? false : null,
@@ -138,6 +157,8 @@ export const useUiStore = create<UiState>()(
         RUNTIME_FLAGS?.tutorial === 'force' ? true : RUNTIME_FLAGS?.tutorial === 'skip' ? false : null,
       checklistCompleted: {},
       checklistDismissed: false,
+      checklistIntroSeen: false,
+      markChecklistIntroSeen: () => set({ checklistIntroSeen: true }),
       markChecklistDone: (id) =>
         set((s) => {
           if (s.checklistCompleted[id]) return s;
@@ -154,6 +175,7 @@ export const useUiStore = create<UiState>()(
         set({
           checklistOpen: true,
           checklistDismissed: false,
+          checklistIntroSeen: false,
           checklistCompleted: {},
           spotlightTaskId: null,
           spotlightStepIndex: 0,
@@ -174,6 +196,7 @@ export const useUiStore = create<UiState>()(
         set({
           checklistOpen: true,
           checklistDismissed: false,
+          checklistIntroSeen: false,
           checklistCompleted: {},
           spotlightTaskId: null,
           spotlightStepIndex: 0,
@@ -196,11 +219,14 @@ export const useUiStore = create<UiState>()(
         colorConvention: s.colorConvention,
         sidebarCollapsed: s.sidebarCollapsed,
         aiDockOpen: s.aiDockOpen,
+        dockLayout: s.dockLayout,
         processDrawerOpen: s.processDrawerOpen,
+        drawerLayout: s.drawerLayout,
         welcomeOpen: s.welcomeOpen,
         checklistOpen: s.checklistOpen,
         checklistCompleted: s.checklistCompleted,
         checklistDismissed: s.checklistDismissed,
+        checklistIntroSeen: s.checklistIntroSeen,
         scrollPositions: s.scrollPositions,
       }),
       onRehydrateStorage: () => (state) => {

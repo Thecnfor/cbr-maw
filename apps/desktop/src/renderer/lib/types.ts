@@ -89,6 +89,10 @@ export interface Annotation {
   text: string;
   author: string;
   created_at: string;
+  quote?: string;
+  anchor_id?: string;
+  parent_id?: string;
+  status?: 'open' | 'resolved';
 }
 
 export interface ReviewRecord {

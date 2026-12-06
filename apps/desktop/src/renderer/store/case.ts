@@ -10,6 +10,7 @@ export interface CaseSlice {
   asOf: string;
   currentCard: DecisionCard | null;
   inspectedEvidence: EvidenceItem | null;
+  focusDims: string[];
 }
 
 function defaultSlice(): CaseSlice {
@@ -18,6 +19,7 @@ function defaultSlice(): CaseSlice {
     asOf: uiRuntimeFlags()?.asOf ?? new Date().toISOString(),
     currentCard: null,
     inspectedEvidence: null,
+    focusDims: [],
   };
 }
 
@@ -31,6 +33,8 @@ interface CaseState extends CaseSlice {
   setAsOf: (d: string) => void;
   setCurrentCard: (c: DecisionCard | null) => void;
   setInspectedEvidence: (e: EvidenceItem | null) => void;
+  toggleFocusDim: (dim: string) => void;
+  clearFocusDims: () => void;
 }
 
 function snapshotOf(s: CaseState): CaseSlice {
@@ -39,6 +43,7 @@ function snapshotOf(s: CaseState): CaseSlice {
     asOf: s.asOf,
     currentCard: s.currentCard,
     inspectedEvidence: s.inspectedEvidence,
+    focusDims: s.focusDims,
   };
 }
 
@@ -67,6 +72,12 @@ export const useCaseStore = create<CaseState>()(
         setAsOf: (asOf) => commit({ asOf }),
         setCurrentCard: (currentCard) => commit({ currentCard }),
         setInspectedEvidence: (inspectedEvidence) => commit({ inspectedEvidence }),
+        toggleFocusDim: (dim) => {
+          const cur = get().focusDims;
+          const next = cur.includes(dim) ? cur.filter((d) => d !== dim) : [...cur, dim];
+          commit({ focusDims: next });
+        },
+        clearFocusDims: () => commit({ focusDims: [] }),
       };
     },
     {
