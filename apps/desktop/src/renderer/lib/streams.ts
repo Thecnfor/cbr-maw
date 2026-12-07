@@ -139,6 +139,7 @@ export async function streamAgentChat(params: {
   onRoleStream?: (ev: RoleStreamEvent) => void;
   onTopologyPatch?: (patch: TopologyPatchEvent) => void;
   onInvestigationDone?: (payload: { runId: string; card: DecisionCard | null; status: string }) => void;
+  onInterjection?: (message: AgentMessage) => void;
 }) {
   try {
     const iter = await orpcClient.agent.chat(
@@ -198,6 +199,8 @@ export async function streamAgentChat(params: {
           card: (parsed.card as DecisionCard | null) ?? null,
           status: String(parsed.status ?? 'done'),
         });
+      } else if (pkt.event === 'user_interjection') {
+        params.onInterjection?.(parsed.message as AgentMessage);
       } else if (pkt.event === 'done') {
         params.onDone(parsed as unknown as { message: AgentMessage; session: AgentSession });
       } else if (pkt.event === 'stopped') {

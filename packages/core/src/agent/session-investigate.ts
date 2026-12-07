@@ -58,6 +58,7 @@ export async function* streamSessionInvestigation(
     userMessage,
     phase: 'thinking',
     statusText: '协同研判中',
+    assistantParentId: parentId,
   });
 
   const execute = async () => {
