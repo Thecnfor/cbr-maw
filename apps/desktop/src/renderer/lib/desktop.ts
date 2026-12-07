@@ -6,12 +6,20 @@ import type { UiRuntimeFlags } from '@cbr-maw/contracts';
  * 浏览器 / 纯 dev 下 `window.cbrDesktop` 不存在，所有桌面专属 UI（自绘窗口按钮、
  * 标题栏拖拽等）都必须显式回退，不能假定 Electron 宿主一定存在。
  */
+/** 由 OS 绘制、需要跟随主题的两块颜色（与 design-system 令牌一一对应）。 */
+export interface WindowChrome {
+  overlayColor: string;
+  overlaySymbolColor: string;
+  backgroundColor: string;
+}
+
 export interface DesktopBridge {
   platform?: string;
   uiFlags?: UiRuntimeFlags | null;
   minimize: () => void;
   maximize: () => void;
   close: () => void;
+  setWindowChrome?: (chrome: WindowChrome) => void;
 }
 
 export function desktopBridge(): DesktopBridge | null {

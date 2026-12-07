@@ -19,9 +19,6 @@ export const OSINT_WEB_PREFERENCES = {
   offscreen: true,
 } as const;
 
-/** 网页永远不可导航到的内部协议与来源。 */
-const FORBIDDEN_SCHEMES = ['cbr-app:', 'file:', 'devtools:', 'chrome:', 'chrome-extension:'];
-
 /** 安全域 B 无头渲染并发窗口硬上限。 */
 export const OSINT_HEADLESS_POOL_LIMIT = 2;
 
@@ -42,7 +39,8 @@ export function isOsintNavigationAllowed(url: string): boolean {
     return false;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-  return !FORBIDDEN_SCHEMES.includes(parsed.protocol);
+  // 非 http(s)（cbr-app:/file:/devtools: 等内部源）已在上面拒绝，无需再查协议白名单。
+  return true;
 }
 
 /** 弹窗与新窗口一律拒绝。 */

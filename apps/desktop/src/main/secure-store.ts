@@ -47,7 +47,9 @@ export class SafeStorageSecretStore implements SecretStore {
     const b64 = map[key];
     if (!b64) return this.fallback.get(key);
     try {
-      return safeStorage.decryptString(Buffer.from(b64, 'base64'));
+      // shouldReEncrypt 只在系统密钥环轮换后才为真；这里不写回，等轮换成为现实需求再补。
+      const { result } = await safeStorage.decryptStringAsync(Buffer.from(b64, 'base64'));
+      return result;
     } catch {
       return null;
     }
@@ -60,7 +62,8 @@ export class SafeStorageSecretStore implements SecretStore {
     }
     fs.mkdirSync(path.dirname(this.encPath), { recursive: true });
     const map = this.readMap();
-    map[key] = safeStorage.encryptString(value.trim()).toString('base64');
+    const encrypted = await safeStorage.encryptStringAsync(value.trim());
+    map[key] = encrypted.toString('base64');
     fs.writeFileSync(this.encPath, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 });
   }
 
