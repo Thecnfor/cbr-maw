@@ -1,3 +1,4 @@
+import { ChatQuoteSchema } from '@cbr-maw/contracts';
 import { os } from '@orpc/server';
 import { z } from 'zod';
 import {
@@ -193,6 +194,18 @@ export const agentRouter = base.router({
         viewContext: z.unknown().optional(),
         history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string() })).optional(),
         reasoningEffort: z.enum(['low', 'medium', 'high']).optional(),
+        attachments: z
+          .array(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              kind: z.enum(['tabular', 'text', 'document', 'image', 'archive', 'ebook', 'unknown']),
+              size: z.number().default(0),
+              hint: z.string().optional(),
+            }),
+          )
+          .optional(),
+        quotes: z.array(ChatQuoteSchema).max(12).optional(),
         editOf: z.string().optional(),
         regenerateOf: z.string().optional(),
       }),
