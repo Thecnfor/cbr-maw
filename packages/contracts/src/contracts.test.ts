@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOOL_NAMES, AblationFlagsSchema, RoleIdSchema } from './index.js';
+import { uint8ArrayRpcSerializer } from './rpc.js';
 
 describe('contracts', () => {
   it('exposes all 9 deterministic tools', () => {
@@ -17,5 +18,16 @@ describe('contracts', () => {
     const flags = AblationFlagsSchema.parse({});
     expect(flags.mode).toBe('collaborative');
     expect(flags.lock_models).toBe(true);
+  });
+
+  it('round-trips binary RPC payloads without object-key corruption', () => {
+    const bytes = Uint8Array.from({ length: 100_000 }, (_, index) => index % 256);
+    const serialized = uint8ArrayRpcSerializer.serialize(bytes);
+    const decoded = uint8ArrayRpcSerializer.deserialize(serialized);
+    expect(decoded).toBeInstanceOf(Uint8Array);
+    expect(decoded).toEqual(bytes);
+    expect(uint8ArrayRpcSerializer.deserialize(uint8ArrayRpcSerializer.serialize(new Uint8Array()))).toEqual(
+      new Uint8Array(),
+    );
   });
 });
