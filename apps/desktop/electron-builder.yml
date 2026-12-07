@@ -26,6 +26,14 @@ extraResources:
   # 教程演示库：随包分发，教程启动时直接拷贝（现场灌需 2 分钟以上）
   - from: ../../data/demo
     to: data/demo
+    filter:
+      - demo.duckdb
+  - from: ../../data/demo/demo.duckdb.memory
+    to: data/demo/demo.duckdb.memory
+    filter:
+      - '**/*'
+      - '!models'
+      - '!models/**'
   - from: ../../data/knowledge
     to: data/knowledge
 win:

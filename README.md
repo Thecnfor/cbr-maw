@@ -25,7 +25,7 @@
 </p>
 
 <p>
-  <a href="#-核心特性">核心特性</a> ·
+  <a href="#-工作区">工作区</a> ·
   <a href="#-界面预览">界面预览</a> ·
   <a href="#-系统架构">系统架构</a> ·
   <a href="#-快速开始">快速开始</a> ·
@@ -274,7 +274,7 @@ CBR-MAW/
 | `pnpm build` | 按拓扑顺序构建 `packages/*` 与 `apps/desktop`（`main / preload / utility / renderer`） |
 | `pnpm build:desktop` | 构建桌面端产物并打包演示数据库 |
 | `pnpm package:desktop:linux` | 打包 Linux 安装包（AppImage / deb / pacman） |
-| `pnpm --filter @cbr-maw/desktop package:win` | 打包 Windows 安装包 |
+| `pnpm --filter @cbr-maw/desktop package:win` | 打包 Windows NSIS 安装器与 portable 程序 |
 | `pnpm --filter @cbr-maw/desktop package:mac` | 打包 macOS dmg |
 | `pnpm test` | 运行全仓 Vitest 单元测试 |
 | `pnpm typecheck` | 运行全仓 TypeScript 类型检查 |
