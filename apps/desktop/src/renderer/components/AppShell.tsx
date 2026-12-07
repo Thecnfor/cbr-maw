@@ -1,6 +1,6 @@
 import { cn, Toaster, TooltipProvider } from '@cbr-maw/design-system';
 import { useGSAP } from '@gsap/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Outlet, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { gsap } from 'gsap';
 import { MessagesSquare } from 'lucide-react';
@@ -18,9 +18,10 @@ import { useSetSpace } from '../lib/nav';
 import { orpcClient } from '../lib/orpc';
 import { AI_DOCK_MIN_WIDTH_PX, MAIN_MIN_WIDTH_PX, resolveShellLayout } from '../lib/shellLayout';
 import { isSpace, SPACE_META, type SpaceId } from '../lib/spaces';
-import type { ResearchUnit, SituationOverview } from '../lib/types';
+import type { ResearchUnit } from '../lib/types';
 import { useAgentUiSync } from '../lib/useAgentUiSync';
 import { usePanelDisclosure } from '../lib/usePanelDisclosure';
+import { useWorkspacePrefetch } from '../lib/workspaceData';
 import type { Search as SearchParams } from '../router';
 import { useAgentSessionStore } from '../store/agentSession';
 import { useCaseStore } from '../store/case';
@@ -46,14 +47,22 @@ export const AppShell: React.FC = () => {
   const space: SpaceId = isSpace(rawSpace) ? rawSpace : 'situation';
   const search = useSearch({ strict: false }) as Partial<SearchParams>;
 
-  const { theme, toggleTheme, sidebarCollapsed, setSidebarCollapsed, cmdkOpen, setCmdkOpen, setAiDockOpen } =
-    useUiStore();
+  // 只订阅各自需要的字段：滚动位置等高频写入不应让整个外壳重渲染。
+  const theme = useUiStore((s) => s.theme);
+  const toggleTheme = useUiStore((s) => s.toggleTheme);
+  const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useUiStore((s) => s.setSidebarCollapsed);
+  const cmdkOpen = useUiStore((s) => s.cmdkOpen);
+  const setCmdkOpen = useUiStore((s) => s.setCmdkOpen);
+  const setAiDockOpen = useUiStore((s) => s.setAiDockOpen);
   const aiDockOpen = useUiStore(isAiDockVisible);
   const welcomeOpen = useUiStore(isWelcomeVisible);
   const dockLayout = useUiStore((s) => s.dockLayout);
   const setDockLayout = useUiStore((s) => s.setDockLayout);
 
-  const { asOf, setAsOf, setCurrentCard } = useCaseStore();
+  const asOf = useCaseStore((s) => s.asOf);
+  const setAsOf = useCaseStore((s) => s.setAsOf);
+  const setCurrentCard = useCaseStore((s) => s.setCurrentCard);
 
   // 会话即研究单元：切换会话后拉取该会话的研究时钟灌回 as_of，避免沿用上一会话的时点。
   const activeSessionId = useAgentSessionStore((s) => s.activeSessionId);
@@ -81,22 +90,24 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     if (space === 'ai') return;
     const store = usePageContextStore.getState();
-    if (store.space === space) return;
-    store.setPageContext({
-      space,
-      title: SPACE_META[space].label,
-      facts: [
+    if (store.pageOwner !== space) {
+      store.setPageContext(
         {
-          label: '时点',
-          value: new Date(asOf).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }),
+          space,
+          title: SPACE_META[space].label,
+          facts: [
+            {
+              label: '时点',
+              value: new Date(asOf).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }),
+            },
+          ],
         },
-      ],
-    });
-    // 全空间 ViewContext 兜底：页面自身没登记结构化视图时，
-    // 至少让 Copilot 知道当前在哪个空间；页面已登记 resources 则不覆盖。
-    const current = store.view;
-    if (!current.resources || current.resources.length === 0) {
-      store.setViewContext({ resources: [`space://${space}`], selection: null });
+        space,
+      );
+    }
+    // 页面自身登记了结构化视图时以页面为准；否则切换空间后替换上一页留下的资源。
+    if (store.viewOwner !== space) {
+      store.setViewContext({ resources: [`space://${space}`], selection: null }, space);
     }
   }, [space, asOf]);
 
@@ -129,7 +140,7 @@ export const AppShell: React.FC = () => {
     return () => window.removeEventListener('cbr:bridge:status', onStatus);
   }, []);
   const modKey = typeof navigator !== 'undefined' && navigator.platform.includes('Mac') ? '⌘' : 'Ctrl';
-  const queryClient = useQueryClient();
+  useWorkspacePrefetch(asOf);
   const mainRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
@@ -142,45 +153,6 @@ export const AppShell: React.FC = () => {
     queryFn: () => orpcClient.system.initStatus(),
     refetchInterval: 15000,
   });
-
-  // 桌面端空间切换必须零等待：首屏空闲时把各视图的首屏数据预取进 Query 缓存，
-  // 用户点导航时直接命中缓存，不再出现骨架屏或「加载中」。
-  useEffect(() => {
-    const prefetch = () => {
-      void queryClient.prefetchQuery({
-        queryKey: ['situation-overview', asOf],
-        queryFn: () => orpcClient.situation.overview({ asOf }) as Promise<SituationOverview>,
-      });
-      void queryClient.prefetchQuery({
-        queryKey: ['investigations'],
-        queryFn: () => orpcClient.investigations.list(),
-      });
-      void queryClient.prefetchQuery({
-        queryKey: ['library-sources'],
-        queryFn: () => orpcClient.knowledge.sources(),
-      });
-      void queryClient.prefetchQuery({
-        queryKey: ['data-cards', asOf],
-        queryFn: () => orpcClient.knowledge.dataCards({ asOf }),
-      });
-      void queryClient.prefetchQuery({
-        queryKey: ['series-catalog'],
-        queryFn: async () => {
-          const res = await orpcClient.situation.seriesCatalog();
-          return (res as { series?: unknown[] })?.series ?? [];
-        },
-      });
-    };
-    const idleId =
-      typeof window.requestIdleCallback === 'function'
-        ? window.requestIdleCallback(prefetch, { timeout: 1200 })
-        : undefined;
-    const timer = idleId === undefined ? window.setTimeout(prefetch, 400) : undefined;
-    return () => {
-      if (idleId !== undefined) window.cancelIdleCallback(idleId);
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [queryClient, asOf]);
 
   // 单页切换：只做极短的透明度淡入，去掉任何位移，
   // 桌面应用应是内容就位、仅一次轻微显影。

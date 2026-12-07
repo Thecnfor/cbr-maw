@@ -63,6 +63,9 @@ interface UiState {
   setDockLayout: (layout: Record<string, number>) => void;
   processDrawerOpen: boolean;
   setProcessDrawerOpen: (v: boolean) => void;
+  /** 研判案卷的批注侧栏；默认收起，按用户偏好恢复。 */
+  annotationRailOpen: boolean;
+  setAnnotationRailOpen: (v: boolean) => void;
   /** 研判页「本轮洞察」抽屉的分栏比例。 */
   drawerLayout: Record<string, number> | null;
   setDrawerLayout: (layout: Record<string, number>) => void;
@@ -137,6 +140,8 @@ export const useUiStore = create<UiState>()(
       },
       processDrawerOpen: true,
       setProcessDrawerOpen: (processDrawerOpen) => set({ processDrawerOpen }),
+      annotationRailOpen: false,
+      setAnnotationRailOpen: (annotationRailOpen) => set({ annotationRailOpen }),
       drawerLayout: null,
       setDrawerLayout: (drawerLayout) => {
         if (JSON.stringify(get().drawerLayout) === JSON.stringify(drawerLayout)) return;
@@ -226,6 +231,7 @@ export const useUiStore = create<UiState>()(
         aiDockOpen: s.aiDockOpen,
         dockLayout: s.dockLayout,
         processDrawerOpen: s.processDrawerOpen,
+        annotationRailOpen: s.annotationRailOpen,
         drawerLayout: s.drawerLayout,
         welcomeOpen: s.welcomeOpen,
         checklistOpen: s.checklistOpen,
