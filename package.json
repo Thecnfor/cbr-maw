@@ -22,6 +22,7 @@
     "contracts:sync": "node tools/sync_contracts.mjs",
     "arch:check": "node tools/arch_check.mjs",
     "eval:gates": "node tools/eval_gates.mjs",
+    "eval:cot-stability": "node tools/eval_cot_stability.mjs",
     "eval:gepa": "node tools/gepa_optimize.mjs",
     "smoke:gateway": "node tools/smoke_gateway_tools.mjs",
     "smoke:aci": "node tools/smoke_aci.mjs",
