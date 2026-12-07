@@ -71,6 +71,8 @@ pnpm prompts:test
 
 提交前至少运行 `pnpm typecheck && pnpm check && pnpm arch:check`，并按改动范围运行其余检查。Rust 改动运行 `cargo fmt --check`、`cargo clippy --all-targets` 和 `cargo test`；Go 改动运行 `gofmt`、`go vet` 和 `go test ./...`。
 
+Rust `fmt --check`、clippy 与 Go race 目前在 CI 中为提示项：存量问题清理前不阻断合并，但相关 PR 应避免新增问题，并在修复后推动转为必需检查。Go 的格式与 vet 已是阻断项。
+
 `knip` 是阻断检查。确有必要保留的导出或依赖，在 `knip.json` 中精确登记并说明原因，不用放宽规则掩盖问题。
 
 ## 提交与 PR
