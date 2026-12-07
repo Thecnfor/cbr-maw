@@ -1,3 +1,0 @@
-# ONNX Runtime's CoreML objects reference compiler-rt; thin LTO can drop Rust's weak copy.
-[target.'cfg(target_vendor = "apple")']
-rustflags = ["-C", "link-arg=-fapple-link-rtlib"]
