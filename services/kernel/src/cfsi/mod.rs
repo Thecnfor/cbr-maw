@@ -249,12 +249,16 @@ pub fn series(ws: &Workspace, as_of: &str, catalog: &SeriesCatalog) -> Result<Cf
 pub fn compute(ws: &Workspace, as_of: &str, catalog: &SeriesCatalog) -> Result<Value> {
     let computed = series(ws, as_of, catalog)?;
     let n_rows = computed.calendar.len();
-    let last_idx = n_rows - 1;
-    let Some(cfsi_now) = computed.cfsi[last_idx] else {
+    // 若周末/盘前当日无新观测，向前回溯最近 7 个日历点内的有效交易日，避免休市日误报不可计算。
+    let valid_idx = (n_rows.saturating_sub(7)..n_rows)
+        .rev()
+        .find(|&i| computed.cfsi[i].is_some());
+    let Some(last_idx) = valid_idx else {
+        let tail = n_rows - 1;
         let missing_now: Vec<&str> = computed
             .dims
             .iter()
-            .filter(|(_, col)| col[last_idx].is_none())
+            .filter(|(_, col)| col[tail].is_none())
             .map(|(name, _)| name.as_str())
             .collect();
         return Err(KernelError::data_missing(format!(
@@ -266,6 +270,7 @@ pub fn compute(ws: &Workspace, as_of: &str, catalog: &SeriesCatalog) -> Result<V
             "as_of": &as_of[..10.min(as_of.len())],
         })));
     };
+    let cfsi_now = computed.cfsi[last_idx].expect("verified some");
 
     let level = if cfsi_now >= computed.q99 {
         "critical"

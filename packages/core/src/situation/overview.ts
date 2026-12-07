@@ -38,23 +38,45 @@ export async function getSituationOverview(
   asOf?: string,
 ): Promise<Record<string, unknown>> {
   const targetAsOf = asOf ?? new Date().toISOString();
-  const [cfsi, signal, health] = await Promise.all([
+  const [cfsi, signal, health, listed] = await Promise.all([
     runtime.kernel.cfsiCompute({ as_of: targetAsOf }).catch(() => null),
     runtime.kernel.signalCompute({ as_of: targetAsOf }).catch(() => null),
     runtime.collector.sourcesHealth().catch(() => ({ entries: [] })),
+    runtime.collector.sourcesList().catch(() => ({ sources: [] })),
   ]);
+  const enabledSet = new Set(
+    Array.isArray(listed.sources)
+      ? listed.sources.filter((s) => s.enabled !== false).map((s) => String(s.id ?? ''))
+      : [],
+  );
   const pendingInbox = runtime.inbox.list().filter((p) => p.status === 'candidate').length;
   return {
     as_of: targetAsOf,
     cfsi,
     signal,
     todos: [
-      ...(pendingInbox > 0 ? [{ kind: 'inbox', count: pendingInbox, label: '待审提案' }] : []),
+      ...(pendingInbox > 0
+        ? [
+            {
+              kind: 'inbox',
+              count: pendingInbox,
+              title: `待审提案（${pendingInbox} 条）`,
+              detail: '来自蜂群或记忆沉淀的候选提案等待人工审批',
+              label: '待审提案',
+            },
+          ]
+        : []),
       ...(Array.isArray(health.entries)
         ? health.entries
-            .filter((e) => e.state !== 'reachable')
+            .filter((e) => enabledSet.has(String(e.source_id ?? '')) && e.state !== 'reachable')
             .slice(0, 3)
-            .map((e) => ({ kind: 'source', id: e.source_id, label: `采集异常: ${String(e.source_id)}` }))
+            .map((e) => ({
+              kind: 'data',
+              id: e.source_id,
+              title: `采集源异常：${String(e.source_id)}`,
+              detail: `当前状态 ${String(e.state ?? 'unreachable')}，点击前往资料库排查`,
+              label: `采集异常: ${String(e.source_id)}`,
+            }))
         : []),
     ],
   };

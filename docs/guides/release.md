@@ -7,12 +7,12 @@
 1. 改 `VERSION`，同步 `package.json`、`apps/*/package.json`、`packages/*/package.json`、`services/kernel/Cargo.toml` 的 `version`。
 2. 在 `CHANGELOG.md` 顶部写本次变更。
 3. 本地跑 `pnpm typecheck && pnpm check && pnpm test && pnpm verify:contracts`。
-4. 提交并推送 `main`。
+4. 合并已通过检查的发布提交到 `main`。
 5. 打 tag 并推送：
 
 ```bash
-git tag -a v1.0.0 -m "CBR-MAW v1.0.0"
-git push origin v1.0.0
+git tag -a vX.Y.Z-alpha.N -m "CBR-MAW vX.Y.Z-alpha.N"
+git push origin vX.Y.Z-alpha.N
 ```
 
 push tag 会触发 [`.github/workflows/release.yml`](../../.github/workflows/release.yml)，依次完成：
@@ -20,9 +20,15 @@ push tag 会触发 [`.github/workflows/release.yml`](../../.github/workflows/rel
 - 三平台矩阵构建：`ubuntu-latest`、`windows-latest`、`macos-latest`
 - 每个平台编译 Rust 内核与 Go 采集器到 `build/bin/`
 - `pnpm build` → `pnpm build:demo` → `electron-builder`
+- PR CI 在合并前分别构建 Linux、Windows、macOS 安装包，并检查预期格式均已生成
+- alpha 包不要求代码签名或 notarization
 - 产物上传到同一个 GitHub Release
+- Release 附件包含 `SHA256SUMS`，用于下载后校验
+- 带预发布标识（例如 `-alpha.1`）的版本会创建 GitHub prerelease
 
-流水线是幂等的：重复跑同一个 tag 只会覆盖同名产物。
+Windows 和 macOS 安装包未签名。Windows 可能显示 SmartScreen 来源提示，macOS 可能要求用户在 Gatekeeper 提示中确认；Linux 包也未签名。校验下载后提供的 `SHA256SUMS`。
+
+每个版本号和 tag 只发布一次。修复发布产物时递增预发布序号或版本号，不覆盖已发布的附件。
 
 ## 产物命名
 
@@ -35,10 +41,10 @@ CBR-MAW-<version>-<os>-<arch>.<ext>
 | 平台 | 格式 |
 | --- | --- |
 | Linux | AppImage、deb、pacman |
-| Windows | nsis、portable |
-| macOS | dmg |
+| Windows | NSIS 安装器（可选安装目录，默认当前用户安装） |
+| macOS | 未签名 dmg |
 
-Linux 桌面包不包含签名，首次运行需要手动信任；macOS 未做公证，Gatekeeper 会要求右键打开。这两项要正式分发时再补证书与公证流程。
+Windows NSIS 安装器提供可选安装目录、开始菜单入口和桌面快捷方式；卸载时保留用户数据。Linux 提供 AppImage、deb 和 pacman 包。Debian 包会声明 Electron 运行所需的系统依赖。
 
 ## Release 正文
 
@@ -46,12 +52,12 @@ Linux 桌面包不包含签名，首次运行需要手动信任；macOS 未做�
 
 ## 回滚
 
-问题出在发布产物而不是代码时，删除 Release 与 tag 即可，`main` 不动：
+不要复用已发布的版本号或 tag。停止分发有问题的 Release，并发布递增版本：
 
 ```bash
-gh release delete v1.0.0 --yes
-git push origin :refs/tags/v1.0.0
-git tag -d v1.0.0
+gh release delete vX.Y.Z-alpha.N --yes
+git push origin :refs/tags/vX.Y.Z-alpha.N
+git tag -d vX.Y.Z-alpha.N
 ```
 
 代码本身有问题就回滚 `main` 后重新打 tag，不要复用已发布的版本号。

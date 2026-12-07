@@ -6,7 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -104,6 +104,8 @@ jobs:
   publish:
     name: Publish Release
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -121,7 +123,12 @@ jobs:
         run: |
           set -euo pipefail
           ver="${TAG#v}"
+          test "$ver" = "$(cat VERSION)" || {
+            echo "Release tag $TAG does not match VERSION $(cat VERSION)" >&2
+            exit 1
+          }
           notes="release-notes.md"
+          (cd artifacts && sha256sum * > SHA256SUMS)
           if [ -f CHANGELOG.md ]; then
             awk -v ver="$ver" '
               $0 ~ "^## \\[" ver "\\]" { found=1; next }
@@ -130,7 +137,11 @@ jobs:
             ' CHANGELOG.md > "$notes"
           fi
           if [ -s "$notes" ]; then
-            gh release create "$TAG" artifacts/* --title "CBR-MAW ${TAG}" --notes-file "$notes"
+            prerelease=()
+            [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$TAG" artifacts/* --title "CBR-MAW ${TAG}" --notes-file "$notes" "${prerelease[@]}"
           else
-            gh release create "$TAG" artifacts/* --title "CBR-MAW ${TAG}" --generate-notes
+            prerelease=()
+            [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$TAG" artifacts/* --title "CBR-MAW ${TAG}" --generate-notes "${prerelease[@]}"
           fi

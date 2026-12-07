@@ -1,7 +1,7 @@
 {
   "name": "@cbr-maw/desktop",
-  "version": "1.0.0",
-  "description": "跨境金融风险多模态多智能体协同预警工作台（CBR-MAW）",
+  "version": "1.1.0-alpha.1",
+  "description": "CBR-MAW 跨境金融风险预警工作站",
   "author": {
     "name": "Thecnfor",
     "email": "dev@cbr-maw.local"

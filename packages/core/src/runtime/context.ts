@@ -13,6 +13,7 @@ import { getCbrEnv } from '../config/env.js';
 import { ensureDataLayout } from '../config/paths.js';
 import { TrajectoryRecorder } from '../evaluation/trajectory.js';
 import type { ExperimentReport } from '../experiments/runner.js';
+import { computeHarnessFingerprint } from '../harness/fingerprint.js';
 import { ThreadStore } from '../harness/thread-store.js';
 import { DataPipeline } from '../ingest/pipeline.js';
 import { createDecisionPort, type DecisionPort } from '../llm/decision-port.js';
@@ -138,6 +139,25 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
   const secrets = opts.secretStore ?? new FileSecretStore(dataHome);
   const workspace = path.join(dataHome, 'workspaces', 'default.duckdb');
   fs.mkdirSync(path.dirname(workspace), { recursive: true });
+  const demoDb = path.join(repoRoot, 'data', 'demo', 'demo.duckdb');
+  if (!fs.existsSync(workspace) && fs.existsSync(demoDb)) {
+    fs.copyFileSync(demoDb, workspace);
+    const demoMem = `${demoDb}.memory`;
+    const wsMem = `${workspace}.memory`;
+    if (fs.existsSync(demoMem) && !fs.existsSync(wsMem)) {
+      fs.cpSync(demoMem, wsMem, { recursive: true });
+    }
+  }
+  const localModelDir = path.join(repoRoot, 'data', 'models', 'bge-small-zh-v1.5');
+  const wsModelLink = path.join(`${workspace}.memory`, 'models', 'bge-small-zh-v1.5');
+  if (fs.existsSync(localModelDir) && !fs.existsSync(wsModelLink)) {
+    fs.mkdirSync(path.dirname(wsModelLink), { recursive: true });
+    try {
+      fs.symlinkSync(localModelDir, wsModelLink, 'dir');
+    } catch {
+      /* ignore if already exists */
+    }
+  }
 
   const env = getCbrEnv();
   const ipcAuthToken = crypto.randomBytes(32).toString('hex');
@@ -207,6 +227,18 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
     kernel: kernelSupervisor,
     router: slotRouter,
     decisionPort,
+    fingerprint: computeHarnessFingerprint({
+      promptsDir: path.join(repoRoot, 'configs', 'prompts'),
+      modelSlots: Object.fromEntries(
+        Object.entries(initialRegistry.slots ?? {}).map(([k, v]) => [
+          k,
+          { provider: v.providerId, model: v.modelId },
+        ]),
+      ),
+      jevVersion: env.JEV_MODEL ?? null,
+      toolRegistryVersion: '2.0.0',
+      pitStrict: true,
+    }),
     rolesConfig,
     promptsDir,
     dataHome,

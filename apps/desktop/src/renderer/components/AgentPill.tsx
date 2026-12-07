@@ -1,5 +1,6 @@
 import { Button, cn, Tooltip } from '@cbr-maw/design-system';
 import { gsap } from 'gsap';
+import { motion } from 'motion/react';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -295,7 +296,9 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
   };
 
   const pill = (
-    <button
+    <motion.button
+      layout
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       ref={buttonRef}
       type="button"
       onClick={() => (open ? dismiss() : openPanel())}
@@ -327,7 +330,9 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
         aria-hidden={!active}
       >
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          <span className="whitespace-nowrap text-dense font-medium">{stateWord}</span>
+          <span className="min-w-16 whitespace-nowrap text-left text-dense font-medium transition-opacity duration-[var(--dur-fast)]">
+            {stateWord}
+          </span>
           {stageChip ? (
             <span className="whitespace-nowrap rounded-sm bg-[var(--surface-inset)] px-1 font-mono-code text-meta leading-4 text-[var(--text-secondary)]">
               {stageChip}
@@ -343,7 +348,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
       <span className="sr-only" role="status">
         {stateWord}
       </span>
-    </button>
+    </motion.button>
   );
 
   return (

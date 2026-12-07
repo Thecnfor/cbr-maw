@@ -14,3 +14,4 @@ services/kernel/target/
 
 # 教程演示库由 `pnpm build:demo` 生成（CI 打包时重建），不入库。
 data/demo/
+data/models/

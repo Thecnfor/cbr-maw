@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyRelevanceFilter, buildEvidenceSummary, type ExploreAgentDeps } from './explore-agent.js';
+import { shouldStopExploring } from '../llm/control-points.js';
 import type { VerbResult } from '../aci/verbs.js';
 import type { DecisionPort } from '../llm/decision-port.js';
 
@@ -77,5 +78,25 @@ describe('explore agent control points', () => {
     const payload = { ok: true, handle: 'web://snap/3', content: '任意正文' };
     const out = (await applyRelevanceFilter(deps(null), 'q', { payload })) as typeof payload;
     expect(out).toEqual(payload);
+  });
+
+  it('continues exploring when shouldStopExploring probability is below threshold (0.55 < 0.6)', async () => {
+    const stopPort: DecisionPort = {
+      model: 'fake',
+      decide: async () => ({
+        answers: { stop: { type: 'boolean', probability: 0.55 } } as never,
+        model: 'fake',
+        cached: false,
+        latencyMs: 1,
+      }),
+    };
+    const res = await shouldStopExploring(stopPort, {
+      question: 'q',
+      evidenceSummary: 'e',
+      step: 2,
+      maxSteps: 8,
+    });
+    expect(res.decided).toBe(false);
+    expect(res.value).toBe(false);
   });
 });

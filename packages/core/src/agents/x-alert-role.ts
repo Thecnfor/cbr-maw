@@ -21,7 +21,7 @@ import { ACTION_ZH, deriveRiskLevel } from './r2-r5-stages.js';
 import { runKernelWithRetry, runLlmWithSlotFallback } from './resilient-runner.js';
 import { consumeSteeringDirectives } from './steering-store.js';
 import { emitTopologyPatch, stageEdge, stageNode, type TopologySink } from './topology-emitter.js';
-import { runLlrAndHlr } from './x-alert-reflection.js';
+import { formatRoleEvidenceSummary, runLlrAndHlr } from './x-alert-reflection.js';
 
 export type SubjectRole = 'regulator' | 'institution' | 'investor';
 
@@ -115,6 +115,7 @@ export async function runXAlertRole(
   let toolCallsCount = 0;
   let permissionViolations = 0;
   let tokensUsed = 0;
+  const toolMemo = new Map<string, Record<string, unknown>>();
 
   const pushNode = (
     status: 'running' | 'retrying' | 'done' | 'failed',
@@ -308,7 +309,9 @@ export async function runXAlertRole(
             subtitle: typeof item.value === 'number' ? `${item.value} ${item.unit ?? ''}`.trim() : '已取证',
           }),
         ]);
-        return { ok: true, evidence_id: item.evidence_id, value: item.value, unit: item.unit };
+        const out = { ok: true, evidence_id: item.evidence_id, value: item.value, unit: item.unit };
+        toolMemo.set(`${toolName}:${JSON.stringify(extraParams ?? {})}`, out);
+        return out;
       }
       emitTopologyPatch(deps.onTopology, runId, [
         stageNode(toolNodeId, 'R0', 'tool', toolName, 'done', { parent_id: nodeId, role }),
@@ -377,14 +380,14 @@ export async function runXAlertRole(
       );
       tokensUsed += loopRes.result.usage?.totalTokens ?? 0;
     } catch {
-      // 若模型不支持 tool-calling 或运行受限，回退到核心获准工具直调，确保不丢失证据
-      if (toolCallsCount === 0) {
-        const fallbackTools = (ROLE_PREFERRED_TOOLS[role] ?? [])
-          .filter((t) => permitted.has(t))
-          .slice(0, 4)
-          .concat(permitted.has('knowledge_search') ? ['knowledge_search'] : []);
-        for (const t of fallbackTools) await invokeDomainTool(t);
-      }
+      // 模型不支持 tool-calling 或运行受限，由下方保底取证接管
+    }
+    if (toolCallsCount === 0) {
+      const fallbackTools = (ROLE_PREFERRED_TOOLS[role] ?? [])
+        .filter((t) => permitted.has(t))
+        .slice(0, 4)
+        .concat(permitted.has('knowledge_search') ? ['knowledge_search'] : []);
+      for (const t of fallbackTools) await invokeDomainTool(t);
     }
   } else if (!flags.weak_evidence) {
     const toolsToRun = (ROLE_PREFERRED_TOOLS[role] ?? [])
@@ -396,14 +399,8 @@ export async function runXAlertRole(
     }
   }
 
-  // 3. ③ 浅层反思 (LLR) 与 深层反思 (HLR)
-  const evidenceSummary = roleEvidence
-    .map((e) =>
-      e.kind === 'tool'
-        ? `[${e.evidence_id}] 工具=${e.tool}, 数值=${e.value ?? 'N/A'} ${e.unit ?? ''}, as_of=${e.as_of}`
-        : `[${e.evidence_id}] 来源=${e.source ?? e.kind}, 摘要=${(e.excerpt ?? e.title ?? '').slice(0, 120)}`,
-    )
-    .join('\n');
+  // 3. ③ 浅层反思 (LLR) 与 深层反思 (HLR)：按 signal > tool > kb 优先级富化证据包
+  const evidenceSummary = formatRoleEvidenceSummary(roleEvidence);
 
   const reflection = await runLlrAndHlr({
     router: deps.router,
@@ -569,7 +566,13 @@ export async function runXAlertRole(
       risk_level: riskLevel,
       recommended_action: action,
       action_label_zh: ACTION_ZH[action] ?? action,
-      action_rationale: String(llmOut.action_rationale ?? llmOut.headline ?? '基于当前时点可核验证据判定'),
+      action_rationale: String(
+        llmOut.decision_loss_comment ??
+          llmOut.recommendation ??
+          llmOut.action_rationale ??
+          llmOut.headline ??
+          '基于当前时点可核验证据判定',
+      ),
       headline: String(llmOut.headline ?? `${policy.display_name}完成时点研判`),
       claims: acceptedClaims,
       draft_claims_total: rawClaims.length,

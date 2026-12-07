@@ -51,7 +51,7 @@ export async function shouldStopExploring(
   }
   const decided = ans.probability >= threshold;
   return {
-    value: ans.probability >= 0.5,
+    value: decided ? ans.probability >= 0.5 : false,
     decided,
     confidence: ans.probability,
     rationale: decided

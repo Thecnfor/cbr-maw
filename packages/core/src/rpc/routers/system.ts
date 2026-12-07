@@ -311,11 +311,13 @@ export const systemRouter = base.router({
           'toggle_ai_dock',
           'inspect_run',
           'inspect_evidence',
+          'focus_session',
         ]),
         space: z.string().optional(),
         asOf: z.string().optional(),
         runId: z.string().optional(),
         evidenceId: z.string().optional(),
+        sessionId: z.string().optional(),
         open: z.boolean().optional(),
       }),
     )

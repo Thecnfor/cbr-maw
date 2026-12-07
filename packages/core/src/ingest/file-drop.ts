@@ -143,7 +143,7 @@ export async function handleDroppedFile(params: {
   const docId = `doc_drop_${Date.now()}`;
   try {
     await params.kernel.request('memory.upsert', {
-      records: [
+      rows: [
         {
           id: docId,
           store: 'mi',

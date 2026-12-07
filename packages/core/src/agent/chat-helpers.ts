@@ -91,8 +91,8 @@ export function loadRolesAndGate(runtime: CoreRuntime) {
   const registry = loadRegistry(path.join(runtime.repoRoot, 'configs', 'prompts'));
   const rolesConfig = JSON.parse(
     fs.readFileSync(path.join(runtime.repoRoot, 'configs', 'roles.json'), 'utf8'),
-  ) as { roles: ConstructorParameters<typeof AciGate>[0] };
-  return { registry, gate: new AciGate(rolesConfig.roles) };
+  ) as { roles: ConstructorParameters<typeof AciGate>[0]['roles'] };
+  return { registry, gate: new AciGate({ roles: rolesConfig.roles }) };
 }
 
 export function createEmptyRun(

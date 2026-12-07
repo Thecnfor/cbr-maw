@@ -22,31 +22,25 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+        "url": "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
         "query": {
-          "secid": "1.000300",
-          "klt": "101",
-          "fqt": "0",
-          "lmt": "10000",
-          "end": "20500000",
-          "fields1": "f1,f2,f3,f4,f5,f6,f7,f8",
-          "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64"
+          "param": "sh000300,day,,,640,qfq"
         },
-        "rows_path": "data.klines",
+        "rows_path": "data.sh000300.day",
         "row_split": ",",
         "date_field": 0,
         "value_field": 2,
         "unit": "点",
-        "source": "eastmoney",
+        "source": "tencent",
         "headers": {
-          "Referer": "https://quote.eastmoney.com/"
+          "Referer": "https://gu.qq.com/"
         },
         "release_lag_days": 0,
         "publish_hour": 18,
         "tz_offset": "+08:00"
       },
       "subject": "",
-      "source_name": "eastmoney",
+      "source_name": "tencent",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
@@ -66,31 +60,25 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+        "url": "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
         "query": {
-          "secid": "1.000905",
-          "klt": "101",
-          "fqt": "0",
-          "lmt": "10000",
-          "end": "20500000",
-          "fields1": "f1,f2,f3,f4,f5,f6,f7,f8",
-          "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64"
+          "param": "sh000905,day,,,640,qfq"
         },
-        "rows_path": "data.klines",
+        "rows_path": "data.sh000905.day",
         "row_split": ",",
         "date_field": 0,
         "value_field": 2,
         "unit": "点",
-        "source": "eastmoney",
+        "source": "tencent",
         "headers": {
-          "Referer": "https://quote.eastmoney.com/"
+          "Referer": "https://gu.qq.com/"
         },
         "release_lag_days": 0,
         "publish_hour": 18,
         "tz_offset": "+08:00"
       },
       "subject": "",
-      "source_name": "eastmoney",
+      "source_name": "tencent",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
@@ -154,31 +142,25 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+        "url": "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
         "query": {
-          "secid": "100.SPX",
-          "klt": "101",
-          "fqt": "0",
-          "lmt": "10000",
-          "end": "20500000",
-          "fields1": "f1,f2,f3,f4,f5,f6,f7,f8",
-          "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64"
+          "param": "us.INX,day,,,640,qfq"
         },
-        "rows_path": "data.klines",
+        "rows_path": "data.usINX.day",
         "row_split": ",",
         "date_field": 0,
         "value_field": 2,
         "unit": "点",
-        "source": "eastmoney",
+        "source": "tencent",
         "headers": {
-          "Referer": "https://quote.eastmoney.com/"
+          "Referer": "https://gu.qq.com/"
         },
         "release_lag_days": 1,
         "publish_hour": 9,
         "tz_offset": "+08:00"
       },
       "subject": "",
-      "source_name": "eastmoney",
+      "source_name": "tencent",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
@@ -791,7 +773,9 @@
       "id": "tencent_hsi",
       "kind": "http_json",
       "enabled": true,
-      "series": [],
+      "series": [
+        "market.hk_equity.hsi"
+      ],
       "interval_seconds": 3600,
       "release_lag_days": 0,
       "publish_hour": 18,
@@ -1384,7 +1368,7 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://www.chinamoney.com.cn/chinese/scgg/",
+        "url": "https://www.chinamoney.com.cn/chinese/rdgz/",
         "encoding": "utf-8",
         "source": "chinamoney",
         "discovery": "css_links",
@@ -1497,7 +1481,7 @@
       "notes": "crawler-architecture.md §2.1 多边组织政策源"
     },
     {
-      "id": "imf_news_rss",
+      "id": "boe_news_rss",
       "kind": "rss",
       "category": "policy_doc",
       "domain": "policy",
@@ -1511,9 +1495,9 @@
       "publish_minute": 0,
       "tz_offset": "-05:00",
       "params": {
-        "url": "https://www.imf.org/en/News/RSS",
+        "url": "https://www.bankofengland.co.uk/rss/news",
         "encoding": "utf-8",
-        "source": "imf",
+        "source": "bankofengland",
         "limit": 60,
         "follow_link": true,
         "allow_prefixes": [
@@ -1521,7 +1505,7 @@
         ]
       },
       "subject": "IMF 全球金融稳定报告与政策发布",
-      "source_name": "IMF",
+      "source_name": "bankofengland",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
@@ -1529,7 +1513,7 @@
       "notes": "crawler-architecture.md §2.1 多边组织政策源"
     },
     {
-      "id": "cnbc_finance_rss",
+      "id": "rba_media_rss",
       "kind": "rss",
       "category": "media_tone",
       "domain": "media",
@@ -1543,13 +1527,13 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
+        "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
         "encoding": "utf-8",
-        "source": "cnbc",
+        "source": "rba",
         "limit": 100
       },
       "subject": "CNBC Global Finance RSS",
-      "source_name": "CNBC",
+      "source_name": "rba",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
@@ -1585,7 +1569,7 @@
       "notes": "crawler-architecture.md §2.1 MediaTone 国际电讯源"
     },
     {
-      "id": "gdelt_gkg_stream",
+      "id": "sina_roll_finance",
       "kind": "json_feed",
       "category": "media_tone",
       "domain": "media",
@@ -1599,13 +1583,25 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=(finance%20OR%20currency%20OR%20central%20bank)&mode=ArtList&maxrecords=75&format=json",
-        "encoding": "utf-8",
-        "source": "gdelt",
-        "discovery": "feed"
+        "url": "https://feed.mix.sina.com.cn/api/roll/get",
+        "rows_path": "result.data",
+        "title_field": "title",
+        "summary_field": "intro",
+        "date_field": "ctime",
+        "url_field": "url",
+        "source": "sina",
+        "page_param": "page",
+        "max_pages": 45,
+        "query": {
+          "pageid": "153",
+          "lid": "2516",
+          "k": "",
+          "num": "50",
+          "page": "1"
+        }
       },
       "subject": "GDELT 2.0 全球财经地缘事件流",
-      "source_name": "GDELT Project",
+      "source_name": "sina",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
@@ -1627,13 +1623,18 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&pageSize=50",
+        "url": "https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=101&sortEnd=&pageSize=50&req_trace=1",
         "encoding": "utf-8",
         "source": "eastmoney_news",
         "discovery": "feed",
         "headers": {
           "Referer": "https://kuaixun.eastmoney.com/"
-        }
+        },
+        "rows_path": "data.fastNewsList",
+        "title_field": "title",
+        "summary_field": "summary",
+        "date_field": "showTime",
+        "url_field": "code"
       },
       "subject": "东方财富宏观外汇快讯流",
       "source_name": "东方财富",
@@ -1644,7 +1645,7 @@
       "notes": "crawler-architecture.md §2.1 境内公开财经资讯流"
     },
     {
-      "id": "cls_telegraph",
+      "id": "em_724_fastnews",
       "kind": "json_feed",
       "category": "media_tone",
       "domain": "media",
@@ -1658,21 +1659,231 @@
       "publish_minute": 0,
       "tz_offset": "+08:00",
       "params": {
-        "url": "https://www.cls.cn/nodeapi/updateTelegraphList?app=CailianpressWeb&os=web&sv=8.4.6",
-        "encoding": "utf-8",
-        "source": "cls",
-        "discovery": "feed",
-        "headers": {
-          "Referer": "https://www.cls.cn/telegraph"
-        }
+        "url": "https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=50&req_trace=1",
+        "rows_path": "data.fastNewsList",
+        "title_field": "title",
+        "summary_field": "summary",
+        "date_field": "showTime",
+        "url_field": "code",
+        "source": "eastmoney"
       },
       "subject": "财联社 7×24 公开财经电报流",
-      "source_name": "财联社",
+      "source_name": "eastmoney",
       "tier": "t1Public",
       "access_mode": "publicHttp",
       "authorization_status": "notRequired",
       "endpoint_status": "known",
       "notes": "crawler-architecture.md §2.1 境内公开财经电报流"
+    },
+    {
+      "id": "fred_dgs10",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "rates.us_treasury.10y"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
+        "unit": "%",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "DGS10"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
+    },
+    {
+      "id": "fred_dgs2",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "rates.us_treasury.2y"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2",
+        "unit": "%",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "DGS2"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
+    },
+    {
+      "id": "fred_dff",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "rates.us_policy.fed_funds"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFF",
+        "unit": "%",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "DFF"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
+    },
+    {
+      "id": "fred_dexchus",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "fx.cny.usd_cny"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXCHUS",
+        "unit": "CNY/USD",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "DEXCHUS"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
+    },
+    {
+      "id": "fred_dexjpus",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "fx.jpy.usd_jpy"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXJPUS",
+        "unit": "JPY/USD",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "DEXJPUS"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
+    },
+    {
+      "id": "fred_vixcls",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "vol.us.vix"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS",
+        "unit": "点",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "VIXCLS"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
+    },
+    {
+      "id": "fred_sp500",
+      "kind": "http_csv",
+      "enabled": true,
+      "series": [
+        "market.us_equity.sp500"
+      ],
+      "interval_seconds": 86400,
+      "release_lag_days": 1,
+      "publish_hour": 6,
+      "publish_minute": 0,
+      "tz_offset": "+08:00",
+      "params": {
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500",
+        "unit": "点",
+        "source": "fred",
+        "release_lag_days": 1,
+        "publish_hour": 6,
+        "tz_offset": "+08:00",
+        "date_column": "observation_date",
+        "value_column": "SP500"
+      },
+      "subject": "",
+      "source_name": "fred",
+      "tier": "t1Public",
+      "access_mode": "publicHttp",
+      "authorization_status": "notRequired",
+      "endpoint_status": "known",
+      "notes": "FRED 官方公开历史日频序列"
     }
   ]
 }

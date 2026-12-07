@@ -132,20 +132,39 @@ export async function discoverUrls(query: string, opts: DiscoverUrlsOptions = {}
     sources?: Array<{ id?: string; source_name?: string; url?: string; modality?: string }>;
   };
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const CN_SYNONYMS: Record<string, string[]> = {
+    央行: ['pbc', 'fed', 'ecb', 'boj', 'bis', 'boe', 'rba'],
+    利率: ['fed', 'ecb', 'boj', 'cgb', 'us10y', 'shibor', 'fred'],
+    汇率: ['safe', 'fx', 'cny', 'jpy', 'fred'],
+    流动性: ['pbc', 'shibor', 'fred', 'em_724', 'sina'],
+    宏观: ['stats', 'gov', 'cpi', 'pmi', 'em_macro', 'sina'],
+    风险: ['vix', 'cboe', 'em_724', 'sina', 'stcn'],
+    市场: ['em_', 'sina', 'stcn', 'tencent', 'marketwatch'],
+    政策: ['gov_cn', 'pbc', 'csrc', 'safe'],
+  };
+  const expandedTokens = tokens.flatMap((t) => {
+    const extra = Object.entries(CN_SYNONYMS)
+      .filter(([zh]) => t.includes(zh))
+      .flatMap(([, en]) => en);
+    return [t, ...extra];
+  });
   const sources = Array.isArray(res?.sources) ? res.sources : [];
-  return sources
+  const matched = sources
     .filter((s) => typeof s.url === 'string' && s.url.startsWith('http'))
     .filter((s) => {
-      if (tokens.length === 0) return true;
+      if (expandedTokens.length === 0) return true;
       const hay = `${s.id ?? ''} ${s.source_name ?? ''} ${s.modality ?? ''}`.toLowerCase();
-      return tokens.some((t) => hay.includes(t));
-    })
-    .slice(0, maxResults)
-    .map((s) => ({
-      url: s.url as string,
-      title: s.source_name ?? s.id ?? 'ledger_source',
-      snippet: `台账启用源 (${s.id ?? 'unknown'})`,
-      publishedAt: null,
-      provider: 'ledger_only',
-    }));
+      return expandedTokens.some((t) => hay.includes(t));
+    });
+  const picked =
+    matched.length > 0
+      ? matched
+      : sources.filter((s) => typeof s.url === 'string' && s.url.startsWith('http'));
+  return picked.slice(0, maxResults).map((s) => ({
+    url: s.url as string,
+    title: s.source_name ?? s.id ?? 'ledger_source',
+    snippet: `台账启用源 (${s.id ?? 'unknown'})`,
+    publishedAt: null,
+    provider: 'ledger_only',
+  }));
 }

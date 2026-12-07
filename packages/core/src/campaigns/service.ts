@@ -24,11 +24,21 @@ export async function activateCampaign(
   runtime: CoreRuntime,
   id: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const metaPath = path.join(runtime.repoRoot, 'data', 'campaigns', id, 'meta.json');
-  if (!fs.existsSync(metaPath)) {
+  const campaignDir = path.join(runtime.repoRoot, 'data', 'campaigns', id);
+  if (!fs.existsSync(campaignDir)) {
     return { ok: false, error: `未找到历史档案：${id}` };
   }
   const wsPath = path.join(runtime.dataHome, 'workspaces', `campaign_${id}.duckdb`);
+  const demoDb = path.join(runtime.repoRoot, 'data', 'demo', 'demo.duckdb');
+  if (!fs.existsSync(wsPath) && fs.existsSync(demoDb)) {
+    fs.mkdirSync(path.dirname(wsPath), { recursive: true });
+    fs.copyFileSync(demoDb, wsPath);
+    const demoMem = `${demoDb}.memory`;
+    const wsMem = `${wsPath}.memory`;
+    if (fs.existsSync(demoMem) && !fs.existsSync(wsMem)) {
+      fs.cpSync(demoMem, wsMem, { recursive: true });
+    }
+  }
   await runtime.kernel.switchWorkspace(wsPath);
   return { ok: true };
 }

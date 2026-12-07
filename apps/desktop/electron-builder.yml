@@ -33,10 +33,18 @@ win:
   target:
     - nsis
     - portable
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: CBR-MAW
+  deleteAppDataOnUninstall: false
 linux:
   icon: ../../assets/icon.png
   category: Office
-  synopsis: 跨境金融风险多模态多智能体协同预警工作台
+  synopsis: 跨境金融风险预警工作站
   syncDesktopName: true
   target:
     - AppImage

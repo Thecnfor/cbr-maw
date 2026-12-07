@@ -8,6 +8,25 @@ import { runLlmWithSlotFallback } from './resilient-runner.js';
 import { emitTopologyPatch, stageNode, type TopologySink } from './topology-emitter.js';
 import type { SubjectRole } from './x-alert-role.js';
 
+export function formatRoleEvidenceSummary(roleEvidence: EvidenceItem[]): string {
+  const priorityOrder: Record<string, number> = { signal: 0, tool: 1, kb: 2 };
+  const ordered = [...roleEvidence].sort(
+    (a, b) => (priorityOrder[a.kind] ?? 3) - (priorityOrder[b.kind] ?? 3),
+  );
+  return ordered
+    .map((e) => {
+      if (e.kind === 'tool') {
+        const detail = (e as unknown as { data?: unknown }).data
+          ? ` | 明细=${JSON.stringify((e as unknown as { data?: unknown }).data).slice(0, 280)}`
+          : '';
+        return `[${e.evidence_id}] 工具=${e.tool}, 数值=${e.value ?? 'N/A'} ${e.unit ?? ''}, as_of=${e.as_of}${detail}`;
+      }
+      const pub = (e as unknown as { published_at?: string }).published_at ?? e.as_of;
+      return `[${e.evidence_id}] 来源=${e.source ?? e.kind} (${pub}), 摘要=${(e.excerpt ?? e.title ?? '').slice(0, 360)}`;
+    })
+    .join('\n');
+}
+
 export async function runLlrAndHlr(opts: {
   router: SlotRouter;
   kernel?: SidecarSupervisor;
@@ -37,7 +56,7 @@ export async function runLlrAndHlr(opts: {
     .map((e) =>
       e.kind === 'tool'
         ? `[${e.evidence_id}] 工具=${e.tool}, 数值=${e.value ?? 'N/A'} ${e.unit ?? ''}, as_of=${e.as_of}`
-        : `[${e.evidence_id}] 来源=${e.source ?? e.kind}, 摘要=${(e.excerpt ?? e.title ?? '').slice(0, 120)}`,
+        : `[${e.evidence_id}] 来源=${e.source ?? e.kind}, 摘要=${(e.excerpt ?? e.title ?? '').slice(0, 360)}`,
     )
     .join('\n');
 

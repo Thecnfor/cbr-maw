@@ -1,5 +1,6 @@
 import type { UiCommandPayload } from '@cbr-maw/core';
 import { useEffect } from 'react';
+import { useAgentSessionStore } from '../store/agentSession';
 import { useCaseStore } from '../store/case';
 import { usePageContextStore } from '../store/pageContext';
 import { useUiStore } from '../store/ui';
@@ -61,6 +62,9 @@ export function useAgentUiSync(space: SpaceId) {
         const current = useCaseStore.getState().currentCard;
         const found = current?.evidence?.find((ev) => ev.evidence_id === cmd.evidenceId);
         if (found) useCaseStore.getState().setInspectedEvidence(found);
+      } else if (cmd.action === 'focus_session' && cmd.sessionId) {
+        useAgentSessionStore.getState().setActiveSessionId(cmd.sessionId);
+        setSpace('ai');
       }
     };
     window.addEventListener('cbr:ui:command', handler);

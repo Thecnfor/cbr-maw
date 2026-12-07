@@ -221,8 +221,22 @@ export async function handleVerbRead(
   }
 
   if (parsed.scheme === 'ws') {
-    const store = createArtifactStore(deps.workspaceDir);
-    const content = store.read(parsed.path);
+    const fs = await import('node:fs');
+    const { VirtualWorkspace } = await import('../harness/virtual-workspace.js');
+    const ws = new VirtualWorkspace(deps.workspaceDir);
+    let content: string | null = null;
+    try {
+      const resolved = ws.resolvePath(parsed.path, ctx.roleId);
+      if (fs.existsSync(resolved.absPath)) {
+        content = fs.readFileSync(resolved.absPath, 'utf8');
+      }
+    } catch {
+      /* fall through to artifact store */
+    }
+    if (content === null) {
+      const store = createArtifactStore(deps.workspaceDir);
+      content = store.read(parsed.path);
+    }
     if (content === null) {
       return {
         payload: aciErr({

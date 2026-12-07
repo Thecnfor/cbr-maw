@@ -539,7 +539,7 @@ async function main() {
       if (run2.card?.run_id) {
         const events = await orpcCall(
           cdp,
-          `investigations.events({ runId: ${JSON.stringify(run2.card.run_id)} })`,
+          `investigations.events({ id: ${JSON.stringify(run2.card.run_id)} })`,
         );
         metrics.run_events_bytes = Buffer.byteLength(events.text ?? '', 'utf8');
         metrics.run_events_status = events.status;

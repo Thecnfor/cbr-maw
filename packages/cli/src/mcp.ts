@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { RouterClient } from '@orpc/server';
 import { z } from 'zod';
 import { type CbrConnection, connectCbr } from './client.js';
+import { listTraces, readTrace } from './trace-reader.js';
 
 function jsonContent(data: unknown) {
   return {
@@ -172,6 +173,7 @@ export function createCbrMcpServer(conn: CbrConnection): McpServer {
           'toggle_ai_dock',
           'inspect_run',
           'inspect_evidence',
+          'focus_session',
         ]),
         space: z
           .enum([
@@ -188,6 +190,7 @@ export function createCbrMcpServer(conn: CbrConnection): McpServer {
         asOf: z.string().optional(),
         runId: z.string().optional(),
         evidenceId: z.string().optional(),
+        sessionId: z.string().optional(),
         open: z.boolean().optional(),
       },
     },
@@ -232,6 +235,76 @@ export function createCbrMcpServer(conn: CbrConnection): McpServer {
         },
       });
       return jsonContent(res);
+    },
+  );
+
+  server.registerTool(
+    'cbr_chat',
+    {
+      description: '在 AI 工作台发起一轮对话，返回 sessionId、runId、步骤数、工具调用与完整回答。',
+      inputSchema: {
+        question: z.string().min(1),
+        sessionId: z.string().optional(),
+        asOf: z.string().optional(),
+        pitStrict: z.boolean().optional(),
+        reasoningEffort: z.enum(['low', 'medium', 'high']).optional(),
+        focusUi: z.boolean().optional(),
+      },
+    },
+    async ({ question, sessionId, asOf, pitStrict, reasoningEffort, focusUi }) => {
+      let sid = sessionId;
+      if (!sid) {
+        sid = (await client.agent.sessionsCreate({ title: question.slice(0, 28) || 'MCP 对话' })).id;
+      }
+      if (asOf || pitStrict !== undefined) {
+        await client.agent.researchUnitUpdate({
+          id: sid,
+          ...(asOf ? { as_of: asOf } : {}),
+          ...(pitStrict !== undefined ? { pit_strict: pitStrict } : {}),
+        });
+      }
+      if (focusUi && conn.mode === 'live-desktop') {
+        await client.system.uiCommand({ action: 'focus_session', sessionId: sid }).catch(() => undefined);
+      }
+      const iter = await client.agent.chat({ sessionId: sid, question, asOf, reasoningEffort });
+      let runId = '';
+      let text = '';
+      let steps = 0;
+      let error: string | null = null;
+      let usage: unknown = null;
+      const tools: Array<{ name: string; status: string; summary?: string }> = [];
+      for await (const pkt of iter) {
+        if (pkt.event === 'session') runId = String((pkt.data as { run_id?: string })?.run_id ?? '');
+        else if (pkt.event === 'step_start') steps += 1;
+        else if (pkt.event === 'text_delta') text += String((pkt.data as { delta?: string })?.delta ?? '');
+        else if (pkt.event === 'tool') {
+          const t = pkt.data as { name: string; status: string; summary?: string };
+          if (t.status !== 'running') tools.push({ name: t.name, status: t.status, summary: t.summary });
+        } else if (pkt.event === 'done') {
+          usage = (pkt.data as { message?: { usage?: unknown } })?.message?.usage ?? null;
+        } else if (pkt.event === 'error') {
+          error = String((pkt.data as { message?: string })?.message ?? '对话失败');
+        }
+      }
+      return jsonContent({ mode: conn.mode, sessionId: sid, runId, steps, tools, text, usage, error });
+    },
+  );
+
+  server.registerTool(
+    'cbr_trace',
+    {
+      description: '列出或读取 OTel 思维链（.trace.jsonl）、决策卡（run_*.json）与轨迹日志。',
+      inputSchema: {
+        target: z.string().optional().describe('传入 trace ID 或文件路径则读取详情；省略则列出近期 trace'),
+        limit: z.number().int().min(1).max(100).optional(),
+        expandBlobs: z.boolean().optional(),
+      },
+    },
+    async ({ target, limit, expandBlobs }) => {
+      if (!target) {
+        return jsonContent(listTraces(conn.dataHome, limit ?? 30));
+      }
+      return jsonContent(readTrace(conn.dataHome, target, { expandBlobs: Boolean(expandBlobs) }));
     },
   );
 

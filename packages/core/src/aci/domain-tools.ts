@@ -89,6 +89,7 @@ export function createDomainTools(
     const definition = tool({
       description: `${meta.description}。`,
       inputSchema,
+      deferLoading: true,
       execute: async (rawInput: unknown) => {
         const obj = (rawInput && typeof rawInput === 'object' ? rawInput : {}) as Record<string, unknown>;
         const params =
@@ -136,12 +137,20 @@ export function createDomainTools(
 export function searchDomainTools(query: string, maxResults = 5): string[] {
   const q = query.toLowerCase();
   const tokens = q.split(/[\s,，、]+/).filter((t) => t.length > 0);
+  const cjkBigrams: string[] = [];
+  for (const t of tokens) {
+    const cjk = t.replace(/[^\u4e00-\u9fff]/g, '');
+    for (let i = 0; i < cjk.length - 1; i += 1) {
+      cjkBigrams.push(cjk.slice(i, i + 2));
+    }
+  }
   const scored: Array<{ name: string; score: number }> = [];
   for (const meta of DOMAIN_TOOL_META) {
     const hay = `${meta.name} ${meta.description}`.toLowerCase();
     let score = 0;
     if (hay.includes(q)) score += 10;
     for (const t of tokens) if (hay.includes(t)) score += 2;
+    for (const bg of cjkBigrams) if (hay.includes(bg)) score += 1;
     // 名称前缀命中额外加分，避免描述里的泛词把不相关工具顶上来。
     for (const t of tokens) if (meta.name.toLowerCase().startsWith(t)) score += 3;
     if (score > 0) scored.push({ name: meta.name, score });

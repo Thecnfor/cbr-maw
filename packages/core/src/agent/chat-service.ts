@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  A2uiMessage,
   AgentCitation,
   AgentMessage,
   AgentSession,
@@ -28,6 +27,7 @@ import {
 } from './chat-helpers.js';
 import { type ActiveAgentRun, newAgentMessageId } from './run-manager.js';
 import { createSessionStageRunner } from './stage-runner.js';
+import { createWorkbenchRunner } from './workbench-runner.js';
 
 export type { AgentStreamPacket };
 
@@ -158,7 +158,14 @@ export async function* streamAgentChat(
       requestId: string;
     }> = [];
 
+    let lastPhaseAt = 0;
     const setPhase = (phase: ActiveAgentRun['phase'], text: string) => {
+      if (run.phase === phase && run.statusText === text) return;
+      const now = Date.now();
+      if (run.phase === 'answering' && phase === 'thinking' && now - lastPhaseAt < 800) {
+        return;
+      }
+      lastPhaseAt = now;
       run.phase = phase;
       run.statusText = text;
       runtime.runManager.emit(run, 'phase', { phase, text });
@@ -337,6 +344,18 @@ export async function* streamAgentChat(
         .filter(Boolean)
         .join('\n');
 
+      const sessionHistory =
+        input.history && input.history.length > 0
+          ? input.history
+          : runtime.sessions
+              .activeMessages(active.id)
+              .filter((m) => m.id !== userMessage.id && m.content.trim().length > 0)
+              .slice(-8)
+              .map((m) => ({
+                role: m.role as 'user' | 'assistant',
+                content: m.content.slice(0, 2000),
+              }));
+
       const out = await runExploreTurn(
         {
           model,
@@ -352,6 +371,7 @@ export async function* streamAgentChat(
           humanBridge,
           investigationRunner,
           stageRunner: createSessionStageRunner(runtime, run),
+          workbenchRunner: createWorkbenchRunner(runtime),
           // 工作台对话必须用对话提示词；缺省会回落到 summarize，把摘要 JSON 直接吐进对话。
           promptId: 'copilot_chat',
           reasoningEffort:
@@ -361,6 +381,7 @@ export async function* streamAgentChat(
           unit,
           roleId: 'single',
           question: contextLines,
+          history: sessionHistory,
           abortSignal: run.controller.signal,
           onStepStart: async (step) => {
             finalizeStep(currentStep);
@@ -378,7 +399,9 @@ export async function* streamAgentChat(
           },
           onReasoningDelta: async (delta, step) => {
             appendPartText('reasoning', delta, step);
-            setPhase('thinking', '思考中');
+            if (run.phase !== 'answering') {
+              setPhase('thinking', '思考中');
+            }
             runtime.runManager.emit(run, 'reasoning_delta', { delta, step });
           },
           onToolStart: async ({ id, name, input: toolInput }) => {
@@ -462,13 +485,6 @@ export async function* streamAgentChat(
       finalizeStep(currentStep);
       if (!run.content.trim() && out.toolCalls.length === 0) {
         throw new Error('模型返回了空回答，请重试或检查模型网关。');
-      }
-      if (out.uiTemplate) {
-        const a2ui: A2uiMessage = {
-          surface_id: `surf_${run.runId}`,
-          components: [],
-        } as unknown as A2uiMessage;
-        runtime.runManager.emit(run, 'a2ui', a2ui);
       }
       const assistant = persist('done');
       runtime.sessions.appendEvent({

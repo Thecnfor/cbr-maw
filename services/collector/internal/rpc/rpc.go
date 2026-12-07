@@ -104,6 +104,7 @@ type Server struct {
 	handlers map[string]Handler
 	stop     chan struct{}
 	once     sync.Once
+	wg       sync.WaitGroup
 }
 
 // NewServer 构造服务端。
@@ -138,8 +139,10 @@ func (s *Server) Serve() error {
 		}
 		if err != nil {
 			if err == io.EOF {
+				s.wg.Wait()
 				return nil
 			}
+			s.wg.Wait()
 			return err
 		}
 	}
@@ -172,12 +175,25 @@ func (s *Server) handleLine(line []byte) {
 		s.send(Response{JSONRPC: "2.0", ID: req.ID, Error: NewError(CodeMethodNotFound, "未知方法 "+req.Method, "E_METHOD_NOT_FOUND", false, map[string]any{"reason": "未知方法", "method": req.Method})})
 		return
 	}
-	result, rpcErr := handler(req.ID, req.Params)
-	if rpcErr != nil {
-		s.send(Response{JSONRPC: "2.0", ID: req.ID, Error: rpcErr})
+	if req.Method == "initialize" || req.Method == "shutdown" {
+		result, rpcErr := handler(req.ID, req.Params)
+		if rpcErr != nil {
+			s.send(Response{JSONRPC: "2.0", ID: req.ID, Error: rpcErr})
+			return
+		}
+		s.send(Response{JSONRPC: "2.0", ID: req.ID, Result: result})
 		return
 	}
-	s.send(Response{JSONRPC: "2.0", ID: req.ID, Result: result})
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		result, rpcErr := handler(req.ID, req.Params)
+		if rpcErr != nil {
+			s.send(Response{JSONRPC: "2.0", ID: req.ID, Error: rpcErr})
+			return
+		}
+		s.send(Response{JSONRPC: "2.0", ID: req.ID, Result: result})
+	}()
 }
 
 func (s *Server) send(resp Response) {

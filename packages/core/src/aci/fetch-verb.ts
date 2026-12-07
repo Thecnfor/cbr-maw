@@ -230,6 +230,45 @@ export async function handleVerbFetch(
         retention_tier: 'permanent_corpus',
         sink: deps.kernel ? 'rust_uds' : 'spool_only',
       })) as { fetched?: number; ingested_docs?: number; not_modified?: number };
+      if ((batch.fetched ?? 0) === 0 && (batch.ingested_docs ?? 0) === 0) {
+        const ingested: Array<{ source_id: string; files: number; accepted: number }> = [];
+        for (const sid of input.source_ids) {
+          try {
+            const run = (await deps.collector.request('collect.run', {
+              source_id: sid,
+              as_of: ctx.asOf,
+            })) as { written_files?: string[] };
+            const files = run?.written_files ?? [];
+            let accepted = 0;
+            if (files.length > 0 && deps.kernel) {
+              for (const filePath of files) {
+                const res = (await deps.kernel.request('pit.ingest', {
+                  file_path: filePath,
+                  source: `collect:${sid}`,
+                  idempotency_key: `collect_${sid}_${Date.now().toString(36)}`,
+                })) as { accepted?: number; inserted?: number };
+                accepted += res?.accepted ?? res?.inserted ?? 0;
+              }
+            }
+            if (files.length > 0) ingested.push({ source_id: sid, files: files.length, accepted });
+          } catch {
+            /* 非结构化行情源跳过 */
+          }
+        }
+        if (ingested.length > 0) {
+          return {
+            tainted: true,
+            payload: {
+              ok: true,
+              handle: `collect://batch/${input.source_ids.join(',')}`,
+              as_of: ctx.asOf,
+              summary: `结构化台账采集入库完成：${ingested.map((i) => `${i.source_id}(${i.files}文件/${i.accepted}条)`).join('、')}`,
+              preview: ingested,
+              provenance: { source: 'cbr-net:collect.run', untrusted: true },
+            },
+          };
+        }
+      }
       return {
         tainted: true,
         payload: {

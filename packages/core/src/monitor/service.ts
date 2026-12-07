@@ -230,8 +230,10 @@ export class MonitorService {
   }
 
   /** 早间巡检：到点或需要补跑时执行一次完整研判。 */
-  async runSweepIfDue(now = new Date()): Promise<{ ran: boolean; reason: string }> {
-    const decision = decideSweep(this.state, this.config, now);
+  async runSweepIfDue(now = new Date(), force = false): Promise<{ ran: boolean; reason: string }> {
+    const decision = force
+      ? { shouldRun: true, catchup: false, reason: '手动触发巡检' }
+      : decideSweep(this.state, this.config, now);
     if (!decision.shouldRun) return { ran: false, reason: decision.reason };
     if (this.running) return { ran: false, reason: '已有研判在执行中' };
 

@@ -1,6 +1,6 @@
 import { os } from '@orpc/server';
 import { z } from 'zod';
-import { computeLedgerStats } from '../../index.js';
+import { computeLedgerStats, runAutoStrategyFromCard } from '../../index.js';
 import type { CoreRpcContext } from '../router-context.js';
 
 const base = os.$context<CoreRpcContext>();
@@ -30,10 +30,12 @@ export const monitorRouter = base.router({
     const entries = context.runtime.monitor.getLedger();
     return { entries: entries.slice(-100).reverse(), stats: computeLedgerStats(entries) };
   }),
-  sweep: base.input(z.object({ asOf: z.string().optional() }).optional()).handler(async ({ context }) => {
-    const res = await context.runtime.monitor.runSweepIfDue();
-    return { ok: true, ...res };
-  }),
+  sweep: base
+    .input(z.object({ asOf: z.string().optional(), force: z.boolean().optional() }).optional())
+    .handler(async ({ input, context }) => {
+      const res = await context.runtime.monitor.runSweepIfDue(new Date(), input?.force ?? true);
+      return { ok: true, ...res };
+    }),
   intraday: base.handler(async ({ context }) => {
     const res = await context.runtime.monitor.runIntraday();
     return { ok: true, ...res };
@@ -71,5 +73,14 @@ export const monitorRouter = base.router({
     .handler(async ({ input, context }) => {
       const res = await context.runtime.monitor.runCrawlerSweep(input?.sourceIds);
       return { ok: true, ...res };
+    }),
+  autoPipeline: base
+    .input(z.object({ asOf: z.string().optional(), sourceIds: z.array(z.string()).optional() }).optional())
+    .handler(async ({ input, context }) => {
+      const sweep = await context.runtime.monitor.runCrawlerSweep(input?.sourceIds);
+      const asOf = input?.asOf ?? `${new Date().toISOString().slice(0, 10)}T18:00:00+08:00`;
+      const card = await context.runtime.orchestrator.run({ asOf, flags: { mode: 'collaborative' } });
+      const strategy = runAutoStrategyFromCard(context.runtime, card);
+      return { ok: true, sweep, run_id: card.run_id, risk_level: card.risk_level, strategy };
     }),
 });

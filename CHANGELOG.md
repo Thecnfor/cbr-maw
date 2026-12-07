@@ -2,6 +2,23 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化。
 
+## [1.1.0-alpha.1] - 2026-12-07
+
+首个跨平台 alpha 预发布，提供 Windows、macOS 与 Linux 桌面安装包。安装包暂未签名。
+
+### 新增
+
+- **八个桌面工作空间**：加入群聊，并调整态势、研判、研究与资料库工作流。
+- **研判与研究**：增加可追踪的助手协同、工作区工具、研究策略验证及稳定性评估。
+- **资料采集**：增加网页内容归档、离线 OCR 与文档处理路径。
+- **跨平台安装包 CI**：PR 分别构建 Windows NSIS、macOS DMG、Linux AppImage/deb/pacman，并检查安装包产物。
+- **README 截图**：更新为当前桌面界面截图，使用全新本地配置，不包含保存的会话。
+
+### 变更
+
+- **桌面通信**：仅交付 Electron 桌面应用，业务进程间使用 oRPC MessagePort。
+- **发布流程**：alpha Release 附 SHA256 校验和，不要求证书或公证。
+
 ## [1.0.0] - 2026-12-04
 
 TypeScript 重写后的首个正式版本。Python 实现在 `legacy/python` 分支保留，不再维护。

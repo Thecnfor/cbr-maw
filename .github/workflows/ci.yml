@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -86,3 +89,88 @@ jobs:
       - name: Test
         working-directory: services/collector
         run: go test ./...
+
+  desktop-packaging:
+    name: Desktop packages (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            package: pnpm --filter @cbr-maw/desktop package:linux
+            expected: "build/desktop/*.AppImage build/desktop/*.deb build/desktop/*.pacman"
+          - os: windows-latest
+            platform: windows
+            package: pnpm --filter @cbr-maw/desktop package:win
+            expected: "build/desktop/*.exe"
+          - os: macos-latest
+            platform: macos
+            package: pnpm --filter @cbr-maw/desktop package:mac
+            expected: "build/desktop/*.dmg"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/kernel
+
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/collector/go.mod
+          cache-dependency-path: services/collector/go.sum
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fakeroot libarchive-tools
+
+      - name: Build sidecars into build/bin
+        shell: bash
+        run: |
+          set -euo pipefail
+          ext=""
+          if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+          mkdir -p build/bin
+          cargo build --release --manifest-path services/kernel/Cargo.toml
+          cp "services/kernel/target/release/cbr-kernel${ext}" "build/bin/cbr-kernel${ext}"
+          (cd services/collector && go build -o "../../build/bin/cbr-collector${ext}" ./cmd/collector)
+
+      - name: Build workspace, demo data and desktop bundle
+        run: pnpm run build:desktop
+
+      - name: Package desktop app
+        run: ${{ matrix.package }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Verify expected installer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pattern in ${{ matrix.expected }}; do
+            compgen -G "$pattern" >/dev/null || {
+              echo "Expected installer was not produced: $pattern" >&2
+              exit 1
+            }
+          done

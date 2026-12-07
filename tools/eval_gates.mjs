@@ -31,7 +31,7 @@ if (!fs.existsSync(tracesDir)) {
 
 const files = fs
   .readdirSync(tracesDir)
-  .filter((f) => f.startsWith('run_') && f.endsWith('.json'))
+  .filter((f) => f.startsWith('run_') && f.endsWith('.json') && !f.endsWith('.snapshots.json'))
   .sort()
   .reverse()
   .slice(0, limit);

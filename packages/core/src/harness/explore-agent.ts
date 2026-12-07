@@ -1,43 +1,27 @@
-import { SECRET_ENV_KEYS } from '@cbr-maw/contracts';
-import type { LanguageModel, Tool } from 'ai';
-import { pruneMessages, ToolLoopAgent, tool, toolSearch } from 'ai';
-import { z } from 'zod';
-import { createDomainTools, DOMAIN_TOOL_NAMES, searchDomainTools } from '../aci/domain-tools.js';
-import type { AciContext, AciGate } from '../aci/gate.js';
-import { createStageTools, STAGE_VERB_NAMES } from '../aci/investigation-verbs.js';
-import {
-  type HumanBridge,
-  type VerbDeps,
-  type VerbResult,
-  verbAskHuman,
-  verbCite,
-  verbFetch,
-  verbFind,
-  verbInvestigate,
-  verbNote,
-  verbPropose,
-  verbRead,
-} from '../aci/verbs.js';
 import { getCbrEnv } from '../config/env.js';
-import { loadHarnessConfig, type ReasoningEffort } from '../config/harness-config.js';
+import { loadHarnessConfig } from '../config/harness-config.js';
 import {
   chooseUiTemplate,
   type Decision,
-  scoreRelevance,
   shouldStopExploring,
   type UiTemplate,
 } from '../llm/control-points.js';
-import type { DecisionPort } from '../llm/decision-port.js';
 import { type RetryProgress, withProgressiveRetry } from '../llm/progressive-retry.js';
-import type { PromptRegistry } from '../prompts/registry.js';
-import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 import { buildEvidenceSummary } from './explore-summary.js';
+import {
+  applyRelevanceFilter,
+  buildAciContext,
+  buildToolset,
+  type ExploreAgentDeps,
+} from './explore-toolset.js';
 import type { ResearchUnit } from './session.js';
-import type { ThreadStore } from './thread-store.js';
 import { createExploreTracer } from './trace-exporter.js';
 import { VirtualWorkspace } from './virtual-workspace.js';
 
-export { buildEvidenceSummary };
+export { applyRelevanceFilter, buildAciContext, buildEvidenceSummary, buildToolset, type ExploreAgentDeps };
+
+import { SECRET_ENV_KEYS } from '@cbr-maw/contracts';
+import { pruneMessages, ToolLoopAgent } from 'ai';
 
 /**
  * 探索轨道。
@@ -54,36 +38,14 @@ export { buildEvidenceSummary };
  *   收尾走 `chooseUiTemplate` 选动态 UI 模板——全部由决策层驱动，缺省走保守确定性分支。
  */
 
-export interface ExploreAgentDeps {
-  model: LanguageModel;
-  kernel: SidecarSupervisor;
-  collector?: SidecarSupervisor;
-  dataHome?: string;
-  osint?: VerbDeps['osint'];
-  gate: AciGate;
-  registry: PromptRegistry;
-  threads: ThreadStore;
-  repoRoot: string;
-  promptId?: string;
-  /** 可选：JEV 决策层，驱动探索停止 / HITL 升级 / 相关性过滤 / UI 模板路由。 */
-  decisionPort?: DecisionPort;
-  /** 可选：人工动作桥；Copilot 注入后 `ask_human` 会挂起等待点击。 */
-  humanBridge?: HumanBridge;
-  /** 可选：嵌套协同研判运行器；注入后 `investigate` 可在本轮内直接发起研判。 */
-  investigationRunner?: VerbDeps['investigationRunner'];
-  stageRunner?: VerbDeps['stageRunner'];
-  /** 探索步数硬上限（确定性，不消耗决策层）；默认 8。 */
-  maxSteps?: number;
-  /** OSINT 抓取相关性保留阈值（0–1）；低于该值的内容不进入主上下文。 */
-  relevanceThreshold?: number;
-  /** 思考强度：调节探索步数预算。 */
-  reasoningEffort?: ReasoningEffort;
-}
+/** 描述本轮回答的载荷形状，供 UI 模板路由使用。 */
 
 export interface ExploreTurnInput {
   unit: ResearchUnit;
   roleId: string;
   question: string;
+  /** 可选：多轮历史对话消息，用于保持上下文连贯。 */
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   /** 可选：上一轮被污染的上下文标记（由调用方维护）。 */
   tainted?: boolean;
   abortSignal?: AbortSignal;
@@ -120,184 +82,10 @@ export interface ExploreTurnOutput {
   stop: Decision<boolean>;
 }
 
-/** 抓取结果中可参与相关性评分的正文。 */
-function extractFetchText(payload: unknown): string {
-  if (!payload || typeof payload !== 'object') return '';
-  const record = payload as Record<string, unknown>;
-  for (const key of ['content', 'text', 'body', 'preview']) {
-    const value = record[key];
-    if (typeof value === 'string' && value.length > 0) return value;
-  }
-  return '';
-}
-
-/**
- * OSINT 抓取相关性过滤：决策层给出 0–1 相关性，低于阈值的内容
- * 不进入主上下文，只回传「已过滤」句柄，避免噪音挤占上下文。
- */
-export async function applyRelevanceFilter(
-  deps: ExploreAgentDeps,
-  query: string,
-  res: VerbResult,
-): Promise<unknown> {
-  const payload = res.payload as { ok?: boolean; handle?: string; as_of?: string } | undefined;
-  if (payload?.ok !== true) return res.payload;
-  const text = extractFetchText(payload);
-  if (!text) return res.payload;
-
-  const decision = await scoreRelevance(deps.decisionPort, { query, text });
-  if (decision.value >= (deps.relevanceThreshold ?? 0.5)) return res.payload;
-
-  return {
-    ok: true,
-    handle: payload.handle ?? null,
-    as_of: payload.as_of ?? '',
-    filtered: true,
-    summary: `抓取内容相关性偏低（${decision.rationale}），已过滤，不进入主上下文。`,
-    provenance: { source: 'osint-relevance-filter' },
-  };
-}
-
 /** 描述本轮回答的载荷形状，供 UI 模板路由使用。 */
 function describePayloadShape(text: string, toolCalls: Array<{ name: string }>): string {
   const names = toolCalls.map((c) => c.name).join(',');
   return `tools=[${names}] length=${text.length}`;
-}
-
-export function buildAciContext(unit: ResearchUnit, roleId: string, tainted: boolean): AciContext {
-  return {
-    sessionId: unit.sessionId,
-    roleId,
-    asOf: unit.asOf,
-    pitStrict: unit.pitStrict,
-    tainted,
-    workspaceDir: unit.workspaceDir,
-  };
-}
-
-/** 构建 8 个常驻动词 + tool_search + 领域工具的工具集。 */
-export function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Record<string, Tool> {
-  const verbDeps: VerbDeps = {
-    kernel: deps.kernel,
-    collector: deps.collector,
-    dataHome: deps.dataHome,
-    osint: deps.osint,
-    gate: deps.gate,
-    workspaceDir: ctx.workspaceDir,
-    decisionPort: deps.decisionPort,
-    humanBridge: deps.humanBridge,
-    investigationRunner: deps.investigationRunner,
-  };
-
-  const coreVerbs = {
-    find: tool({
-      description: '跨资源发现与混合召回（memory / kb / series）。返回 URI 句柄，不要手写 ID。',
-      inputSchema: z.object({
-        query: z.string(),
-        targets: z.array(z.enum(['memory', 'kb', 'series', 'wiki', 'blackboard'])).optional(),
-        limit: z.number().int().min(1).max(50).optional(),
-        cursor: z.string().nullable().optional(),
-      }),
-      execute: async (args) => (await verbFind(verbDeps, ctx, args)).payload,
-    }),
-    read: tool({
-      description: '按 URI 或链接分片读取（series://、kb://、web://snap/、ws://、view://current）。',
-      inputSchema: z.object({
-        uri: z.string(),
-        offset: z.number().int().min(0).optional(),
-        limit: z.number().int().min(1).max(200).optional(),
-        cursor: z.string().nullable().optional(),
-      }),
-      execute: async (args) => (await verbRead(verbDeps, ctx, args)).payload,
-    }),
-    fetch: tool({
-      description: '受控外部发现与抓取（传 url 抓单页，传 query 主动搜索并抓取，传 source_ids 刷新台账）。',
-      inputSchema: z.object({
-        url: z.string().url().optional(),
-        query: z.string().optional(),
-        source_ids: z.array(z.string()).optional(),
-        max_urls: z.number().int().min(1).max(5).optional(),
-        mode: z.enum(['auto', 'static', 'browser']).default('auto'),
-        extract: z.string().optional(),
-        follow_attachments: z.boolean().optional(),
-        capture_xhr: z.boolean().optional(),
-      }),
-      execute: async (args) =>
-        applyRelevanceFilter(
-          deps,
-          args.extract ?? args.query ?? args.url ?? 'fetch',
-          await verbFetch(verbDeps, ctx, args),
-        ),
-    }),
-    note: tool({
-      description: '创建、追加或局部编辑会话工作区文件（ws://）。',
-      inputSchema: z.object({
-        path: z.string(),
-        op: z.enum(['write', 'append', 'patch']),
-        content: z.string(),
-      }),
-      execute: async (args) => (await verbNote(verbDeps, ctx, args)).payload,
-    }),
-    cite: tool({
-      description: '把草稿主张绑定到 ev:// / kb:// / web:// 证据并核验引用合法性。',
-      inputSchema: z.object({
-        claim_text: z.string(),
-        claim_type: z.enum(['numeric', 'directional', 'text']),
-        evidence_uris: z.array(z.string()),
-      }),
-      execute: async (args) => (await verbCite(verbDeps, ctx, args)).payload,
-    }),
-    propose: tool({
-      description: '向正式黑板或本地 L2 Wiki / Skill 收件箱提交带溯源提案。',
-      inputSchema: z.object({
-        target: z.enum(['blackboard', 'wiki', 'skill']),
-        kind: z.string(),
-        payload: z.unknown(),
-        evidence_uris: z.array(z.string()),
-      }),
-      execute: async (args) => (await verbPropose(verbDeps, ctx, args)).payload,
-    }),
-    ask_human: tool({
-      description:
-        '请求人工确认并等待点击（L1 本地写 / L2 高风险）。必须带上 action_catalog 里的 action_id；不要声称动作已执行。',
-      inputSchema: z.object({
-        reason: z.string(),
-        action_preview: z.string(),
-        risk_level: z.enum(['L1', 'L2']),
-        action_id: z.string().optional(),
-      }),
-      execute: async (args) => (await verbAskHuman(verbDeps, ctx, args)).payload,
-    }),
-    investigate: tool({
-      description:
-        '在当前对话内发起三主体协同研判（监管 / 机构 / 投资者并行取证与交叉核验）。' +
-        '需求不明确时先向用户确认时点与协作模式；返回 run:// 句柄与结构化摘要。',
-      inputSchema: z.object({
-        as_of: z.string().optional(),
-        mode: z.enum(['collaborative', 'independent', 'single']).optional(),
-        weak_evidence: z.boolean().optional(),
-        scope: z.string().optional(),
-        note: z.string().optional(),
-      }),
-      execute: async (args) => (await verbInvestigate(verbDeps, ctx, args)).payload,
-    }),
-  };
-
-  const domainTools = createDomainTools({ kernel: deps.kernel, gate: deps.gate }, ctx, deps.repoRoot);
-
-  const searchTool = toolSearch({
-    search: ({ query }: { query: string }) => searchDomainTools(query, 5),
-    maxResults: 5,
-  });
-
-  const stageTools = createStageTools(deps.stageRunner, ctx);
-
-  return {
-    ...coreVerbs,
-    ...stageTools,
-    tool_search: searchTool,
-    ...domainTools,
-  } as Record<string, Tool>;
 }
 
 export async function runExploreTurn(
@@ -308,21 +96,6 @@ export async function runExploreTurn(
   const tools = buildToolset(deps, ctx);
   const toolCalls: Array<{ name: string; input: unknown }> = [];
 
-  // 初始只常驻 8 动词 + tool_search；领域工具通过 tool_search 在后续 step 激活。
-  let activeTools: string[] = [
-    'find',
-    'read',
-    'fetch',
-    'note',
-    'cite',
-    'propose',
-    'ask_human',
-    'investigate',
-    ...STAGE_VERB_NAMES,
-    'tool_search',
-  ];
-  const discovered = new Set<string>();
-
   const wsSummary = new VirtualWorkspace(ctx.workspaceDir).listSummary(input.roleId);
   const baseInstructions = deps.registry.compose(deps.promptId ?? 'summarize');
   const instructions = wsSummary
@@ -331,12 +104,13 @@ export async function runExploreTurn(
   const harnessCfg = loadHarnessConfig(deps.repoRoot);
   const effort = deps.reasoningEffort ?? harnessCfg.explore.default_reasoning_effort;
   const baseSteps = deps.maxSteps ?? harnessCfg.explore.max_steps;
-  const maxSteps =
+  const rawMaxSteps =
     effort === 'low'
       ? Math.max(2, Math.floor(baseSteps / 2))
       : effort === 'high'
         ? Math.min(24, Math.ceil(baseSteps * 1.5))
         : baseSteps;
+  const maxSteps = deps.stageRunner ? Math.max(12, rawMaxSteps) : rawMaxSteps;
   const env = getCbrEnv();
   const { level: traceLevel, handle: tracerHandle } = createExploreTracer({
     dataHome: deps.dataHome,
@@ -379,6 +153,15 @@ export async function runExploreTurn(
     // 未配置决策层时保守继续，直到步数上限或模型自然收敛。
     stopWhen: async ({ steps }) => {
       if (steps.length === 0) return false;
+      if (steps.length >= maxSteps) {
+        stopDecision = {
+          value: true,
+          decided: true,
+          confidence: 1,
+          rationale: `达到最大探索步数（${maxSteps}），强制收敛。`,
+        };
+        return true;
+      }
       const last = steps[steps.length - 1];
       // 最后一步还在调工具、或还没产出正文时不能停：否则模型只留下一句
       // 「我先检索一下」就结束，用户看到的是没有结论的残句。
@@ -392,33 +175,10 @@ export async function runExploreTurn(
       return stopDecision.value;
     },
     prepareStep: ({ steps, messages }) => {
-      // 扫描历史里的 tool_search 结果，把命中的领域工具放进下一步 activeTools。
-      for (const step of steps) {
-        for (const result of step.toolResults ?? []) {
-          const output = result.output as { tools?: Array<{ name?: string }> } | undefined;
-          for (const t of output?.tools ?? []) {
-            if (t.name && DOMAIN_TOOL_NAMES.includes(t.name)) discovered.add(t.name);
-          }
-        }
-      }
-      activeTools = [
-        'find',
-        'read',
-        'fetch',
-        'note',
-        'cite',
-        'propose',
-        'ask_human',
-        'investigate',
-        ...STAGE_VERB_NAMES,
-        'tool_search',
-        ...discovered,
-      ];
-      // 首步没有历史消息：此时返回 messages 会把原始 prompt 覆盖成空数组，
-      // 触发「messages must not be empty」。只在已有步骤时裁剪历史。
-      if (steps.length === 0) return { activeTools };
+      // 领域工具已标记 deferLoading: true，由 ai@7 原生 toolSearch 自动按需激活；
+      // 首步没有历史消息，直接返回空对象保留全部工具定义，只在已有步骤时裁剪历史。
+      if (steps.length === 0) return {};
       return {
-        activeTools,
         // 用当前完整消息状态做裁剪：只拼 steps.response 会丢掉原始用户问题，
         // 模型后续步骤就会忘记自己在回答什么。保留末条推理段。
         messages: pruneMessages({
@@ -445,8 +205,18 @@ export async function runExploreTurn(
     let providerError: unknown;
     let currentStep = 0;
 
+    const streamInput =
+      input.history && input.history.length > 0
+        ? {
+            messages: [
+              ...input.history.map((m) => ({ role: m.role, content: m.content })),
+              { role: 'user' as const, content: input.question },
+            ],
+          }
+        : { prompt: input.question };
+
     const stream = await agent.stream({
-      prompt: input.question,
+      ...streamInput,
       abortSignal: input.abortSignal,
       onToolExecutionStart: async ({ toolCall }) => {
         toolCalls.push({ name: toolCall.toolName, input: toolCall.input });

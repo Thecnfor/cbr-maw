@@ -38,14 +38,6 @@ export interface StageRunnerResult {
 
 export type StageRunner = (input: StageRunnerInput) => Promise<StageRunnerResult>;
 
-export const STAGE_VERB_NAMES = [
-  'stage_perceive',
-  'stage_dispatch_roles',
-  'stage_crosscheck',
-  'stage_arbitrate',
-  'stage_finalize',
-] as const;
-
 export function createStageTools(runner: StageRunner | undefined, ctx: AciContext): Record<string, Tool> {
   const exec = async (
     action: StageVerbAction,

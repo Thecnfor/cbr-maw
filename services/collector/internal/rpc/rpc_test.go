@@ -26,26 +26,28 @@ not-json
 	if len(lines) != 4 {
 		t.Fatalf("响应行数 = %d，期望 4：\n%s", len(lines), out.String())
 	}
-	var first Response
-	if err := json.Unmarshal([]byte(lines[0]), &first); err != nil {
-		t.Fatal(err)
+	byID := map[string]Response{}
+	var parseErr *Response
+	for _, l := range lines {
+		var r Response
+		if err := json.Unmarshal([]byte(l), &r); err != nil {
+			t.Fatal(err)
+		}
+		if r.ID != nil {
+			byID[*r.ID] = r
+		} else {
+			cp := r
+			parseErr = &cp
+		}
 	}
-	if first.ID == nil || *first.ID != "1" {
-		t.Fatalf("id 回传错误: %+v", first)
+	if r1, ok := byID["1"]; !ok || r1.ID == nil || *r1.ID != "1" {
+		t.Fatalf("id 1 响应缺失或错误: %+v", byID["1"])
 	}
-	var second Response
-	if err := json.Unmarshal([]byte(lines[1]), &second); err != nil {
-		t.Fatal(err)
+	if r2, ok := byID["2"]; !ok || r2.Error == nil || r2.Error.Code != CodeMethodNotFound {
+		t.Fatalf("未知方法错误码错误: %+v", byID["2"].Error)
 	}
-	if second.Error == nil || second.Error.Code != CodeMethodNotFound {
-		t.Fatalf("未知方法错误码错误: %+v", second.Error)
-	}
-	var third Response
-	if err := json.Unmarshal([]byte(lines[2]), &third); err != nil {
-		t.Fatal(err)
-	}
-	if third.Error == nil || third.Error.Code != CodeParse {
-		t.Fatalf("解析错误码错误: %+v", third.Error)
+	if parseErr == nil || parseErr.Error == nil || parseErr.Error.Code != CodeParse {
+		t.Fatalf("解析错误码错误: %+v", parseErr)
 	}
 }
 

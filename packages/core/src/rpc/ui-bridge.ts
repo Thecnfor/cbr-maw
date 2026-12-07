@@ -10,11 +10,19 @@ export interface LiveUiSnapshot {
 }
 
 export interface UiCommandPayload {
-  action: 'navigate' | 'set_as_of' | 'open_welcome' | 'toggle_ai_dock' | 'inspect_run' | 'inspect_evidence';
+  action:
+    | 'navigate'
+    | 'set_as_of'
+    | 'open_welcome'
+    | 'toggle_ai_dock'
+    | 'inspect_run'
+    | 'inspect_evidence'
+    | 'focus_session';
   space?: string;
   asOf?: string;
   runId?: string;
   evidenceId?: string;
+  sessionId?: string;
   open?: boolean;
 }
 

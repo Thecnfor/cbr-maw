@@ -148,6 +148,12 @@ func (s *Service) collectOne(src *sources.Source, start, end *time.Time, dryRun 
 	}
 	cfg := parseConfig(src)
 	seriesIDs := canonicalSeriesIDs(src.Series)
+	if src.Kind == "json_feed" {
+		return s.writeJSONFeed(src, resp, seriesIDs, dryRun, jobID, dataHome)
+	}
+	if src.Kind == "html_list" {
+		return s.writeHTMLList(src, resp, seriesIDs, dryRun, jobID, dataHome)
+	}
 	if src.Documents || src.Kind == "rss" {
 		return s.writeRSS(src, resp, seriesIDs, dryRun, jobID, dataHome)
 	}

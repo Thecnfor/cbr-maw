@@ -42,6 +42,20 @@ export function createSessionStageRunner(runtime: CoreRuntime, run: ActiveAgentR
 
   return async (input) => {
     if (input.action === 'perceive') {
+      const existing = sessionStates.get(input.sessionId);
+      if (existing && existing.asOf.slice(0, 10) === input.asOf.slice(0, 10)) {
+        return {
+          ok: true,
+          stage: 'MI',
+          summary: `已完成感知（CFSI=${existing.cfsiValue ?? '缺失'}，记忆命中 ${existing.memoryHits} 条）。请立即调用 stage_dispatch_roles 推进下一阶段，勿重复调用 stage_perceive。`,
+          evidence_uris: [...existing.evidencePool.keys()].map((id) => `ev://${id}`),
+          data: {
+            cfsi: existing.cfsiValue,
+            horizon_probs: existing.horizonProbs,
+            memory_hits: existing.memoryHits,
+          },
+        };
+      }
       runtime.runManager.emit(run, 'investigation_start', {
         as_of: input.asOf,
         mode: input.mode ?? 'collaborative',
@@ -62,6 +76,25 @@ export function createSessionStageRunner(runtime: CoreRuntime, run: ActiveAgentR
       });
 
       state = await runtime.orchestrator.stageMi(state);
+      if (state.cfsiValue === null) {
+        try {
+          await runtime.monitor.runCrawlerSweep([
+            'em_csi300',
+            'em_csi500',
+            'em_sp500',
+            'cboe_vix',
+            'em_cgb_10y',
+            'em_cgb_2y',
+            'em_us10y',
+            'em_shibor_1w',
+            'fred_dexchus',
+            'fred_dexjpus',
+          ]);
+          state = await runtime.orchestrator.stageMi(state);
+        } catch {
+          /* 自动补采失败时保持诚实缺失，不造假 */
+        }
+      }
       state = await runtime.orchestrator.stageMemory(state);
       sessionStates.set(input.sessionId, state);
 
