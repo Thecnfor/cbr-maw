@@ -10,6 +10,7 @@ import type {
 } from '@cbr-maw/contracts';
 import { AblationFlagsSchema } from '@cbr-maw/contracts';
 import type { HumanBridge, VerbDeps } from '../aci/verbs.js';
+import { getCbrEnv } from '../config/env.js';
 import { loadHarnessConfig } from '../config/harness-config.js';
 import { runExploreTurn } from '../harness/explore-agent.js';
 import { resolveResearchUnit } from '../harness/session.js';
@@ -371,6 +372,12 @@ export async function* streamAgentChat(
             ...turnAttachments.map((file) => ({ ...file, scope: 'turn' as const })),
             ...historicalAttachments.map((file) => ({ ...file, scope: 'session' as const })),
           ].map((file) => ({ ...file, receipt: receiptMap.get(file.id) ?? null })),
+          resolveEnv: async () => {
+            const base = getCbrEnv();
+            const storedKey = await runtime.secrets.get('DEEPSEEK_API_KEY');
+            const fallbackKey = storedKey ?? (await runtime.secrets.get('CBR_API_KEY'));
+            return fallbackKey ? { ...base, DEEPSEEK_API_KEY: fallbackKey } : base;
+          },
           osint: runtime.osint,
           gate,
           registry,
