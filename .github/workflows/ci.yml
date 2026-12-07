@@ -124,13 +124,12 @@ jobs:
       - name: Clippy (advisory)
         continue-on-error: true
         run: cargo clippy --manifest-path services/kernel/Cargo.toml --all-targets
-      - name: Build
-        run: cargo build --release --manifest-path services/kernel/Cargo.toml
       # CI 无模型缓存，关闭向量化，否则测试会卡在联网下载 embedding 模型。
+      # 使用 debug 测试避免与 Linux 桌面打包重复编译 release；发布矩阵会编译 release。
       - name: Test
         env:
           CBR_EMBEDDING: 'off'
-        run: cargo test --release --manifest-path services/kernel/Cargo.toml
+        run: cargo test --manifest-path services/kernel/Cargo.toml
 
   collector:
     name: Go Collector
