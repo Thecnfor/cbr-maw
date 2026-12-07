@@ -297,7 +297,7 @@ export const knowledgeRouter = base.router({
       const query = input.query.trim();
       if (!query) throw new Error('缺少 query');
       const hits = await recall(
-        { kernel: context.runtime.kernel.raw },
+        { kernel: context.runtime.kernel.raw, sessions: context.runtime.sessions },
         {
           query,
           scope: input.scope ?? 'session',
@@ -306,6 +306,36 @@ export const knowledgeRouter = base.router({
           sources: input.sources ?? ['memory', 'kb', 'series'],
           mode: input.mode ?? 'hybrid',
           limit: Math.min(Math.max(input.limit ?? 10, 1), 50),
+        },
+      );
+      return { hits };
+    }),
+  /**
+   * 全局搜索：Cmd+K 专用。一次并发召回会话正文、记忆、知识库与序列目录，
+   * 统一 PIT 过滤后按来源分组返回；命令与页面由前端命令表另行匹配。
+   */
+  globalSearch: base
+    .input(
+      z.object({
+        query: z.string(),
+        as_of: z.string().optional(),
+        limit: z.number().min(1).max(50).optional(),
+      }),
+    )
+    .handler(async ({ input, context }) => {
+      const query = input.query.trim();
+      if (query.length < 2) return { hits: [] };
+      const limit = Math.min(Math.max(input.limit ?? 8, 1), 20);
+      const hits = await recall(
+        { kernel: context.runtime.kernel.raw, sessions: context.runtime.sessions },
+        {
+          query,
+          scope: 'global',
+          as_of: input.as_of ?? new Date().toISOString(),
+          pit_strict: false,
+          sources: ['session', 'memory', 'kb', 'series'],
+          mode: 'hybrid',
+          limit,
         },
       );
       return { hits };

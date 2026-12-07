@@ -94,7 +94,7 @@ export async function runExploreTurn(
   input: ExploreTurnInput,
 ): Promise<ExploreTurnOutput> {
   const ctx = buildAciContext(input.unit, input.roleId, input.tainted ?? false);
-  const tools = buildToolset(deps, ctx);
+  const tools = await buildToolset(deps, ctx);
   const toolCalls: Array<{ name: string; input: unknown }> = [];
 
   const wsSummary = new VirtualWorkspace(ctx.workspaceDir).listSummary(input.roleId);

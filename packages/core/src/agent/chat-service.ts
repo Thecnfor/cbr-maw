@@ -372,6 +372,7 @@ export async function* streamAgentChat(
             ...turnAttachments.map((file) => ({ ...file, scope: 'turn' as const })),
             ...historicalAttachments.map((file) => ({ ...file, scope: 'session' as const })),
           ].map((file) => ({ ...file, receipt: receiptMap.get(file.id) ?? null })),
+          sessions: runtime.sessions,
           resolveEnv: async () => {
             const base = getCbrEnv();
             const storedKey = await runtime.secrets.get('DEEPSEEK_API_KEY');

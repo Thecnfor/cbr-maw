@@ -1,4 +1,5 @@
 import type { RecallHit, RecallRequest } from '@cbr-maw/contracts';
+import type { AgentStore } from '../agent/session-store.js';
 import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 
 /**
@@ -19,6 +20,8 @@ export interface RecallDeps {
    *   （它们来自本会话已授权的知识库，域过滤主要针对跨域泄漏的序列目录）。
    */
   allowedDomains?: string[];
+  /** 可选：会话全文检索。Cmd+K 与 agent 都通过这里检索历史对话。 */
+  sessions?: AgentStore;
 }
 
 interface MemoryHit {
@@ -165,6 +168,20 @@ export async function recall(deps: RecallDeps, req: RecallRequest): Promise<Reca
       }
     } catch {
       /* 目录为空时不产生候选。 */
+    }
+  }
+
+  if (wants(req, 'session') && deps.sessions) {
+    for (const hit of deps.sessions.search(req.query, req.limit)) {
+      hits.push({
+        uri: `session://${hit.session_id}#${hit.message_id}`,
+        kind: 'session',
+        title: hit.session_title,
+        excerpt: hit.excerpt,
+        score: null,
+        available_at: hit.created_at,
+        provenance: { message_id: hit.message_id, role: hit.role },
+      });
     }
   }
 
