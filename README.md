@@ -6,7 +6,7 @@
   <img alt="CBR-MAW Logo" src="./assets/logo-light.svg" width="360">
 </picture>
 
-<h3>跨境金融风险预警工作站</h3>
+<h3>跨境金融风险研判与学术实验工作台</h3>
 
 <p>
   <strong>CBR-MAW · Cross-Border Risk Workstation</strong><br>
@@ -44,7 +44,7 @@
 
 ## ✨ 工作区
 
-CBR-MAW 是面向跨境金融风险研判与学术实验的本地桌面工作台。它把当前态势、协同研判、研究验证和证据材料放在同一套可追溯流程里。
+CBR-MAW 是本地优先的跨境金融风险研判与学术实验工作台。它围绕三个问题组织工作：今天该关注什么、结论凭什么成立、结果能否复现。每项结论都能回到证据与数据时点，重要决策由人复核。
 
 ### 态势：今天关注什么
 
@@ -54,9 +54,9 @@ CBR-MAW 是面向跨境金融风险研判与学术实验的本地桌面工作台
 
 ### 研判：结论凭什么成立
 
-- 监管、融资、投资三种视角独立取证，再进行证据共享、交叉核验、分歧识别、协调处置和交付核验。
+- 监管、投资与融资三种视角分别分析，再经过证据共享、交叉核验、分歧识别、协调处置和交付核验。
 - 事实、方向和偏好分歧分别保留；数值附确定性工具证据，可从结论追溯到来源。
-- 决策卡支持人工复核、审计记录和简报、案卷、证据包导出。
+- 决策卡呈现三方判断、证据与未解决分歧，支持人工复核、审计记录和简报、案卷、证据包导出。
 
 ### 研究：结果能否复现
 
@@ -66,11 +66,11 @@ CBR-MAW 是面向跨境金融风险研判与学术实验的本地桌面工作台
 
 ### 八个工作空间
 
-`AI 工作台`、`态势`、`研判`、`研究`、`资料库`、`群聊`、`诊断`、`设置`。AI 工作台会读取当前页面上下文；导航、查询和页面动作共用命令面板。需要写入或触发外部动作时，由用户确认。
+`AI 工作台`、`市场态势`、`研判工作台`、`研究实验`、`资料库`、`Brainstorm 群聊`、`诊断`、`设置`。AI 工作台会读取当前页面上下文；导航、查询和页面动作共用命令面板。需要写入或触发外部动作时，由用户确认。
 
 ### 本地桌面运行
 
-- 唯一交付形态是 Electron 桌面应用，不监听本地 HTTP 端口；业务调用经 oRPC `MessagePort` 在桌面进程间传递。
+- 产品以 Electron 桌面应用交付，不监听本地 HTTP 端口；业务调用经 oRPC `MessagePort` 在桌面进程间传递。
 - Rust 量化内核负责 PIT 查询、CFSI 和统计计算；Go 采集器负责数据源探测、抓取与清洗。
 - 本地数据库与用户设置留在设备上。桌面默认启用 `sandbox`、`contextIsolation`、权限拒绝和精确导航校验。
 
@@ -78,23 +78,23 @@ CBR-MAW 是面向跨境金融风险研判与学术实验的本地桌面工作台
 
 ## 🖥️ 界面预览
 
-以下画面来自全新本地配置，左侧会话列表为空；没有展示个人会话或历史对话。
+以下画面来自独立的全新本地配置，左侧会话列表为空；没有展示个人会话或历史对话。
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="./docs/assets/screenshots/feat-research.png" alt="研究工作区，空会话列表" width="100%">
-      <br><sub><b>研究</b> · 策略验证、样本与结果可信性</sub>
+      <br><sub><b>研究实验</b> · 策略验证、样本与结果可信性</sub>
     </td>
     <td width="50%" align="center">
       <img src="./docs/assets/screenshots/feat-investigation.png" alt="研判工作区，空会话列表" width="100%">
-      <br><sub><b>研判</b> · 监管、融资与投资视角的协同核验</sub>
+      <br><sub><b>研判工作台</b> · 监管、投资与融资视角的协同核验</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="./docs/assets/screenshots/feat-situation.png" alt="态势" width="100%">
-      <br><sub><b>态势</b> · 当前压力位置、预警窗口与待处理事项</sub>
+      <br><sub><b>市场态势</b> · 当前压力位置、预警窗口与待处理事项</sub>
     </td>
     <td width="50%" align="center">
       <img src="./docs/assets/screenshots/feat-library.png" alt="资料库" width="100%">
@@ -169,7 +169,7 @@ flowchart LR
   <img src="./docs/assets/diagrams/arch_simple_4layer.png" alt="四层架构图" width="85%">
 </p>
 <p align="center">
-  <img src="./docs/assets/diagrams/arch_r0_r5_flow.png" alt="研判协同流程" width="85%">
+  <img src="./docs/assets/diagrams/arch_r0_r5_flow.png" alt="独立分析、证据共享、交叉核验、分歧识别、协调处置与交付核验流程" width="85%">
 </p>
 </details>
 
