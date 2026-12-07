@@ -232,10 +232,10 @@ importers:
         version: 7.0.9(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
       '@orpc/client':
         specifier: ^1.16.7
-        version: 1.16.7(@opentelemetry/api@1.9.0)
+        version: 1.16.7(@opentelemetry/api@1.10.0)
       '@orpc/server':
         specifier: ^1.16.7
-        version: 1.16.7(@opentelemetry/api@1.9.0)
+        version: 1.16.7(@opentelemetry/api@1.10.0)
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -373,7 +373,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/core:
     dependencies:
@@ -439,8 +439,8 @@ importers:
         specifier: ^9.3.1
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual':
-        specifier: ^3.14.28
-        version: 3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^3.14.32
+        version: 3.14.32(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -483,7 +483,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
 
@@ -1119,10 +1119,6 @@ packages:
 
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
-    engines: {node: '>=8.0.0'}
-
-  '@opentelemetry/api@1.9.0':
-    resolution: {integrity: sha512-3giAOQvZiH5F9bMlMiv8+GSPMeqg0dbaeo58/0SlA9sxSqZhnUtxzX9/2FzyhS9sWQf5S0GJE0AKBrFqjpeYcg==}
     engines: {node: '>=8.0.0'}
 
   '@opentelemetry/core@2.12.1':
@@ -2530,8 +2526,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@tanstack/react-virtual@3.14.28':
-    resolution: {integrity: sha512-zoM4eddIVUsOsunOe26ur+h6YJQbvdzU10a2tKzIovThu5P4SvEyQ+cRx0mbeKfgnR0Mz7KR/NwrZ3GzVnUF/g==}
+  '@tanstack/react-virtual@3.14.32':
+    resolution: {integrity: sha512-ptjGbGvyEm8zhdO8gdqLIz7QsS6cbWy5TRd6mhmir+U64Ka8NHa1qb6s6DSe97y/2eaU7WOxTA64DiooomXDbw==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -2547,8 +2543,8 @@ packages:
     resolution: {integrity: sha512-zQvlxSNi2qGM3L4jh85Z6hqMfdIR5qOfD9KHOU32nuKFJGN0RlJ7UvV1lsPb1fPVhpFYI0VP3jJGxLdLDpTKjQ==}
     engines: {node: '>=20'}
 
-  '@tanstack/virtual-core@3.19.13':
-    resolution: {integrity: sha512-CyCvMm7m5JuvPW6eMPZkZBZk6diySrlUQNNRpQPiEnh2vakyghx82Hw3wW2THFUsl6xJ6uM4lSUaiA2T0oYW8w==}
+  '@tanstack/virtual-core@3.19.17':
+    resolution: {integrity: sha512-oPqgWxdEaEVPdksi76yQ0IuLWA/mPv/ThES3pbTVicrnHOhDAYJMWOrigfPwgTZO0LrebMM/TEW8/VqZWpNCrw==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -5707,8 +5703,6 @@ snapshots:
 
   '@opentelemetry/api@1.10.0': {}
 
-  '@opentelemetry/api@1.9.0': {}
-
   '@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0)':
     dependencies:
       '@opentelemetry/api': 1.10.0
@@ -5775,28 +5769,10 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/client@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-fetch': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-peer': 1.16.7(@opentelemetry/api@1.9.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
   '@orpc/contract@1.16.7(@opentelemetry/api@1.10.0)':
     dependencies:
       '@orpc/client': 1.16.7(@opentelemetry/api@1.10.0)
       '@orpc/shared': 1.16.7(@opentelemetry/api@1.10.0)
-      '@standard-schema/spec': 1.1.0
-      openapi-types: 12.1.3
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
-  '@orpc/contract@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/client': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
       '@standard-schema/spec': 1.1.0
       openapi-types: 12.1.3
     transitivePeerDependencies:
@@ -5821,23 +5797,6 @@ snapshots:
       - '@opentelemetry/api'
       - fastify
 
-  '@orpc/server@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/client': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/contract': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/interop': 1.16.7
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-aws-lambda': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-fastify': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-fetch': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-node': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-peer': 1.16.7(@opentelemetry/api@1.9.0)
-      cookie: 1.1.1
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-      - fastify
-
   '@orpc/shared@1.16.7(@opentelemetry/api@1.10.0)':
     dependencies:
       radash: 12.1.1
@@ -5845,28 +5804,12 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  '@orpc/shared@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      radash: 12.1.1
-      type-fest: 5.10.0
-    optionalDependencies:
-      '@opentelemetry/api': 1.9.0
-
   '@orpc/standard-server-aws-lambda@1.16.7(@opentelemetry/api@1.10.0)':
     dependencies:
       '@orpc/shared': 1.16.7(@opentelemetry/api@1.10.0)
       '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.10.0)
       '@orpc/standard-server-fetch': 1.16.7(@opentelemetry/api@1.10.0)
       '@orpc/standard-server-node': 1.16.7(@opentelemetry/api@1.10.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
-  '@orpc/standard-server-aws-lambda@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-fetch': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-node': 1.16.7(@opentelemetry/api@1.9.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -5878,25 +5821,10 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-fastify@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-node': 1.16.7(@opentelemetry/api@1.9.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
   '@orpc/standard-server-fetch@1.16.7(@opentelemetry/api@1.10.0)':
     dependencies:
       '@orpc/shared': 1.16.7(@opentelemetry/api@1.10.0)
       '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.10.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
-  '@orpc/standard-server-fetch@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -5908,14 +5836,6 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-node@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server-fetch': 1.16.7(@opentelemetry/api@1.9.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
   '@orpc/standard-server-peer@1.16.7(@opentelemetry/api@1.10.0)':
     dependencies:
       '@orpc/shared': 1.16.7(@opentelemetry/api@1.10.0)
@@ -5923,22 +5843,9 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-peer@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
-      '@orpc/standard-server': 1.16.7(@opentelemetry/api@1.9.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
   '@orpc/standard-server@1.16.7(@opentelemetry/api@1.10.0)':
     dependencies:
       '@orpc/shared': 1.16.7(@opentelemetry/api@1.10.0)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
-  '@orpc/standard-server@1.16.7(@opentelemetry/api@1.9.0)':
-    dependencies:
-      '@orpc/shared': 1.16.7(@opentelemetry/api@1.9.0)
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -7060,9 +6967,9 @@ snapshots:
       - '@types/react'
       - react-dom
 
-  '@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tanstack/react-virtual@3.14.32(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/virtual-core': 3.19.13
+      '@tanstack/virtual-core': 3.19.17
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -7079,7 +6986,7 @@ snapshots:
     dependencies:
       '@tanstack/store': 0.11.3
 
-  '@tanstack/virtual-core@3.19.13': {}
+  '@tanstack/virtual-core@3.19.17': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:
@@ -9910,28 +9817,6 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
-      '@types/node': 26.6.11
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.4.0
-      tinyglobby: 0.2.17
-      vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@opentelemetry/api': 1.9.0
       '@types/node': 26.6.11
     transitivePeerDependencies:
       - msw
