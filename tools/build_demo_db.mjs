@@ -152,9 +152,24 @@ child.stdout.on('data', (b) => {
 });
 child.stderr.on('data', (b) => process.stderr.write(b));
 
+child.on('error', (err) => {
+  console.error(`无法启动内核可执行体：${err.message}`);
+  process.exit(1);
+});
+
+// 兜底超时：内核挂起（如首次向量化模型下载、机器很慢）时不能让 CI job 无限等待。
+const WATCHDOG_MS = 45 * 60 * 1000;
+let timedOut = false;
+const watchdog = setTimeout(() => {
+  timedOut = true;
+  console.error(`内核在 ${WATCHDOG_MS / 60000} 分钟内未退出，终止子进程`);
+  child.kill();
+}, WATCHDOG_MS);
+
 for (const req of requests) child.stdin.write(`${JSON.stringify(req)}\n`);
 
 const code = await new Promise((resolve) => child.on('exit', resolve));
+clearTimeout(watchdog);
 const lines = stdout
   .split('\n')
   .filter(Boolean)
@@ -168,8 +183,17 @@ const lines = stdout
   .filter(Boolean);
 
 const ingest = lines.find((l) => l.id === '2');
-if (code !== 0 || !ingest || ingest.error) {
-  console.error('教程库构建失败', { code, ingest });
+if (code !== 0 || timedOut || !ingest || ingest.error) {
+  // 失败时把每一步的响应都打出来：initialize 失败（如工作区锁冲突）会让后续
+  // 请求统一报 E_NOT_INITIALIZED，只打 ingest 会把真因埋在初始化阶段。
+  console.error('教程库构建失败', {
+    code,
+    timedOut,
+    initialize: lines.find((l) => l.id === '1'),
+    ingest,
+    kbIndex: lines.find((l) => l.id === '3'),
+    memoryUpsert: lines.find((l) => l.id === '3b'),
+  });
   process.exit(1);
 }
 const info = lines.find((l) => l.id === '4')?.result ?? {};
