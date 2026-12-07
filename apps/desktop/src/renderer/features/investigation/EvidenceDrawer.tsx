@@ -11,6 +11,7 @@ import {
 import { Check, Copy } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { copyText } from '../../lib/clipboard';
 
 const KIND_LABEL: Record<string, string> = {
   tool: '工具',
@@ -50,13 +51,9 @@ export const EvidenceDrawer: React.FC<{
 
   const copyId = async () => {
     if (!evidence) return;
-    try {
-      await navigator.clipboard.writeText(evidence.evidence_id);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
+    const copied = await copyText(evidence.evidence_id);
+    setCopied(copied);
+    if (copied) window.setTimeout(() => setCopied(false), 1600);
   };
 
   return (
