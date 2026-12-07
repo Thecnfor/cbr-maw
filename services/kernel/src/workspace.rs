@@ -262,8 +262,39 @@ pub fn memory_root(workspace: &Path) -> PathBuf {
     PathBuf::from(format!("{}.memory", workspace.display()))
 }
 
+/// DuckDB 持久化文件损坏的特征。命中后不再重试同一个文件，而是隔离重建。
+const CORRUPTION_MARKERS: [&str; 8] = [
+    "corrupted dict_fsst",
+    "corrupted",
+    "database has been invalidated",
+    "database is invalidated",
+    "previous fatal error",
+    "attempted to read past the end of the segment",
+    "not a valid duckdb database",
+    "invalid database file",
+];
+
+fn looks_like_corruption(err: &KernelError) -> bool {
+    let message = err.message.to_lowercase();
+    CORRUPTION_MARKERS
+        .iter()
+        .any(|marker| message.contains(marker))
+}
+
 impl Workspace {
+    /// 打开工作区；若持久化文件已损坏，先隔离坏文件再重建，避免整条数据链路失效。
     pub fn open(path: &Path) -> Result<Self> {
+        match Self::open_checked(path) {
+            Ok(ws) => Ok(ws),
+            Err(err) if looks_like_corruption(&err) => {
+                quarantine_workspace(path, &err)?;
+                Self::open_checked(path)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    fn open_checked(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent).map_err(|e| {
@@ -274,6 +305,10 @@ impl Workspace {
         let conn = Connection::open(path).map_err(|e| {
             KernelError::internal(format!("无法打开工作区 {}: {e}", path.display()))
         })?;
+        // DuckDB 1.2 的 FSST 字典段在 checkpoint 时可能写出损坏段，读取时报
+        // `Corrupted DICT_FSST` 并把实例标记为 invalidated。关闭字符串压缩换取
+        // 稳定：仅影响新写入的存储体积，不影响查询语义。
+        let _ = conn.execute_batch("SET GLOBAL force_compression = 'uncompressed';");
         let writer_conn = conn
             .try_clone()
             .map_err(|e| KernelError::internal(format!("创建单写者连接失败: {e}")))?;
@@ -293,7 +328,34 @@ impl Workspace {
             ro_pool: Arc::new(Mutex::new(ro_conns)),
         };
         ws.initialize_schema()?;
+        ws.verify_storage()?;
         Ok(ws)
+    }
+
+    /// 强制 checkpoint：完整读取并重写所有段，把坏段在启动阶段暴露出来，
+    /// 而不是等到用户写入时才把实例标记为 invalidated。
+    fn verify_storage(&self) -> Result<()> {
+        match self.conn.execute_batch("PRAGMA force_checkpoint;") {
+            Ok(()) => Ok(()),
+            Err(err) => {
+                let wrapped = KernelError::internal(format!("工作区完整性校验失败: {err}"));
+                if looks_like_corruption(&wrapped) {
+                    return Err(wrapped);
+                }
+                // 非损坏类错误（例如旧版本不识别该 PRAGMA）不阻塞启动。
+                eprintln!(
+                    "{}",
+                    json!({
+                        "ts": chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string(),
+                        "level": "warn",
+                        "sidecar": "kernel",
+                        "msg": "工作区完整性校验被跳过",
+                        "error": err.to_string(),
+                    })
+                );
+                Ok(())
+            }
+        }
     }
 
     /// 借用只读连接池中的独立连接（无锁并发查询 `db.query` / `doc.read` / `kb.search`）。
@@ -382,13 +444,13 @@ impl Workspace {
             .map_err(|e| KernelError::internal(format!("迁移失败: {e}")))?;
         // v4：signals 增加 horizons（分期限条件概率），老库缺少该列。
         // 允许失败：库已是 v4 时列已存在。
-        let _ = self.conn.execute_batch(
-            "ALTER TABLE signals ADD COLUMN IF NOT EXISTS horizons VARCHAR",
-        );
+        let _ = self
+            .conn
+            .execute_batch("ALTER TABLE signals ADD COLUMN IF NOT EXISTS horizons VARCHAR");
         // v5：documents / kb_chunks 增量补齐多模态 PIT、OCR 溯源与版本链字段。
-        let _ = self.conn.execute_batch(
-            "ALTER TABLE documents ALTER COLUMN publish_time DROP NOT NULL;",
-        );
+        let _ = self
+            .conn
+            .execute_batch("ALTER TABLE documents ALTER COLUMN publish_time DROP NOT NULL;");
         for ddl in [
             "ALTER TABLE documents ADD COLUMN IF NOT EXISTS snap_id VARCHAR",
             "ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_id VARCHAR",
@@ -596,6 +658,86 @@ impl Workspace {
             )
             .map_err(|e| KernelError::internal(e.to_string()))?;
         Ok(())
+    }
+}
+
+/// 把损坏的工作区文件（含 WAL）改名留档，让下一次 `open` 建出干净实例。
+fn quarantine_workspace(path: &Path, cause: &KernelError) -> Result<()> {
+    let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%SZ");
+    let backup = PathBuf::from(format!("{}.corrupt-{stamp}", path.display()));
+    for suffix in ["", ".wal"] {
+        let src = PathBuf::from(format!("{}{suffix}", path.display()));
+        if !src.exists() {
+            continue;
+        }
+        let dst = PathBuf::from(format!("{}{suffix}", backup.display()));
+        if let Err(rename_err) = std::fs::rename(&src, &dst) {
+            // Windows 等平台在句柄未释放时不能改名，退化为复制后删除。
+            std::fs::copy(&src, &dst).map_err(|copy_err| {
+                KernelError::internal(format!(
+                    "隔离损坏工作区失败 {}: {rename_err}; {copy_err}",
+                    src.display()
+                ))
+            })?;
+            std::fs::remove_file(&src).map_err(|remove_err| {
+                KernelError::internal(format!(
+                    "隔离损坏工作区失败 {}: {remove_err}",
+                    src.display()
+                ))
+            })?;
+        }
+    }
+    eprintln!(
+        "{}",
+        json!({
+            "ts": chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string(),
+            "level": "warn",
+            "sidecar": "kernel",
+            "msg": "工作区数据库损坏，已隔离并重建",
+            "workspace": path.display().to_string(),
+            "backup": backup.display().to_string(),
+            "cause": cause.message,
+        })
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+
+    #[test]
+    fn matches_duckdb_fatal_storage_errors() {
+        for message in [
+            "FATAL Error: Failed: database has been invalidated because of a previous fatal error. \
+             The database must be restarted prior to being used again.",
+            "Failed to create checkpoint because of error: Corrupted DICT_FSST segment: \
+             attempted to read past the end of the segment",
+            "IO Error: not a valid DuckDB database file",
+        ] {
+            assert!(
+                looks_like_corruption(&KernelError::internal(message)),
+                "应识别为损坏: {message}"
+            );
+        }
+        // 锁冲突不是损坏，绝不能因此隔离用户数据。
+        assert!(!looks_like_corruption(&KernelError::internal(
+            "Could not set lock on file: being used by another process"
+        )));
+    }
+
+    #[test]
+    fn rebuilds_workspace_when_file_is_corrupted() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("default.duckdb");
+        std::fs::write(&path, b"definitely not a duckdb database").unwrap();
+        let ws = Workspace::open(&path).expect("损坏工作区应被隔离并重建");
+        assert_eq!(ws.scalar_i64("SELECT count(*) FROM documents").unwrap(), 0);
+        let has_backup = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .any(|entry| entry.file_name().to_string_lossy().contains(".corrupt-"));
+        assert!(has_backup, "损坏文件应被改名留档");
     }
 }
 

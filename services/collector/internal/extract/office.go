@@ -69,6 +69,9 @@ func CompileByContentType(raw []byte, contentType, filename string, xhrJSON []by
 func CompileImage(raw []byte, mimeType string, opts Options) *StructuredDocumentV1 {
 	rawSHA := clean.SHA256Hex(raw)
 	canonical := defaultStr(opts.FinalURL, opts.URL)
+	if canonical == "" {
+		canonical = "upload://" + defaultStr(opts.SourceID, "user_attachment") + "/" + rawSHA
+	}
 	docID := "doc_" + clean.SHA256String(canonical + "|" + rawSHA)[:16]
 	snapID := defaultStr(opts.SnapID, "snap_"+clean.SHA256String(canonical + "|" + opts.FetchedAt)[:16])
 	return &StructuredDocumentV1{
@@ -620,8 +623,13 @@ func finalizeNonHTMLDoc(
 	if links == nil {
 		links = []DocLink{}
 	}
-	canonical := defaultStr(opts.FinalURL, opts.URL)
 	rawSHA := clean.SHA256Hex(raw)
+	canonical := defaultStr(opts.FinalURL, opts.URL)
+	if canonical == "" {
+		// 本地上传没有 URL：用稳定的 upload://<source>/<rawSHA> 作为身份，
+		// 同一文件重复发送可命中 L1 去重，不会因时间戳不同产生多版本文档。
+		canonical = "upload://" + defaultStr(opts.SourceID, "user_attachment") + "/" + rawSHA
+	}
 	contentHash := clean.ContentHash(title, mdBody)
 	pitGrade := "unverified_publish_time"
 	availableAt := opts.FetchedAt
