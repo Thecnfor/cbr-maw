@@ -7,6 +7,8 @@
 | 你的目的 | 去看 |
 | --- | --- |
 | 第一次跑起来 | [README 快速开始](../README.md#-快速开始) 与 [开发指南](guides/development.md) |
+| 提 issue、切分支、开 PR、agent 认领与自合 | [贡献指南](../CONTRIBUTING.md) |
+| 配置或排查 GitHub 保护规则、机器人身份 | [仓库治理配置](guides/repository-governance.md) |
 | 改 UI、加组件 | [DESIGN.md](../DESIGN.md) 与 [前端设计规范](architecture/frontend-design-system.md) |
 | 写界面文案、术语取舍 | [界面文案规范](architecture/copy-style.md) |
 | 理解进程划分与 R0–R5 | [产品与业务架构](architecture/final-design.md) |
@@ -42,6 +44,7 @@ docs/
 ├── guides/                       # 开发、发布、排障
 │   ├── development.md
 │   ├── release.md
+│   ├── repository-governance.md
 │   └── troubleshooting.md
 ├── assets/
 │   ├── screenshots/              # 界面截图，README 与设计文档共用

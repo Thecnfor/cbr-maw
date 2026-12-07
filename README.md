@@ -276,7 +276,10 @@ CBR-MAW/
 | `pnpm package:desktop:linux` | 打包 Linux 安装包（AppImage / deb / pacman） |
 | `pnpm --filter @cbr-maw/desktop package:win` | 打包 Windows NSIS 安装器与 portable 程序 |
 | `pnpm --filter @cbr-maw/desktop package:mac` | 打包 macOS dmg |
-| `pnpm test` | 运行全仓 Vitest 单元测试 |
+| `pnpm test` | 运行全仓 Vitest 与治理脚本测试 |
+| `pnpm version:sync` | 从根 `VERSION` 同步各包、锁文件与 README 版本徽章 |
+| `pnpm version:check` | 校验产品版本是否一致 |
+| `pnpm pr:policy` | 校验 PR 标题、目标分支、issue 关联、回归证据与 agent 认领状态 |
 | `pnpm typecheck` | 运行全仓 TypeScript 类型检查 |
 | `pnpm check` | 运行 Biome 代码规范与格式化检查 |
 | `pnpm knip` | 检查未使用的依赖、文件与导出 |
@@ -299,6 +302,7 @@ CBR-MAW/
 
 - **完整文档导航**：[`docs/INDEX.md`](docs/INDEX.md)
 - **代理硬约束与技术栈台账**：[`AGENTS.md`](AGENTS.md)
+- **Issue、分支、PR 与代理协作规范**：[`CONTRIBUTING.md`](CONTRIBUTING.md)
 - **全仓领域词典**：[`CONTEXT.md`](CONTEXT.md)
 - **架构决策记录（ADR）**：[`docs/adr/`](docs/adr)
 - **架构与产品终稿设计**：[`docs/architecture/final-design.md`](docs/architecture/final-design.md)

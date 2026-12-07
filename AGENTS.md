@@ -15,7 +15,13 @@
 | 进程划分与 R0–R5 | [final-design.md](docs/architecture/final-design.md) |
 | 编排、ACI、JEV、桌面拓扑 | [harness-redesign.md](docs/architecture/harness-redesign.md) |
 | 态势 / 研判 / 研究三个空间 | [core-spaces-product-design.md](docs/architecture/core-spaces-product-design.md) |
+| 认领 issue、分支、PR、agent 自治与合并边界 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 发布、版本号与回合流程 | [release.md](docs/guides/release.md) |
 
+- **先确认任务来源**：只处理已 `ready`、未分配且没有 `in-progress` 的 issue；开始前留言方案。无 issue 的临时任务必须由维护者明确授权，并在 PR 写 `No-Issue: 原因`。
+- **独立工作区**：每个 issue 使用 `.local-workspace/worktrees/<issue>` 独立 worktree；不得在他人有未提交改动的 checkout 中切分支、stash 或提交。
+- **分支与 PR**：从最新 `develop` 切 `type/issue-slug`；PR 指向 `develop`，标题符合 Conventional Commits，正文填写关联 issue、回归证据和验证命令。
+- **自治边界**：普通 PR 仅在 CI、`pr-policy` 全绿且证据齐全时可 auto-merge 到 `develop`；高风险路径必须等维护者 code owner approval。禁止合并 `main`、打 tag、发 Release、改保护规则或 secrets，禁止自行修改治理文件和新增未登记依赖。完整规则见 [CONTRIBUTING.md](CONTRIBUTING.md#代理开发附加规则)。
 - **纯桌面交付**：唯一产品形态是 Electron 桌面应用（`apps/desktop`），渲染层经 oRPC `MessagePort` 直连 `utilityProcess`，不监听 HTTP 端口。
 - **现成库优先**：优先使用已登记的现成库，禁止绕过库自造轮子（如手写重试、手写拖拽、手写表格、手写局部 JSON 解析）。
 - **单文件上限**：TS/TSX 单文件硬上限 600 行（`pnpm arch:check` 阻断）。
@@ -78,6 +84,7 @@
 pnpm typecheck && pnpm check && pnpm knip && pnpm arch:check
 pnpm test && pnpm verify:contracts
 pnpm prompts:lint && pnpm prompts:test
+pnpm version:check
 pnpm build:demo     # 生成 data/demo（构建产物，不入库）
 ```
 

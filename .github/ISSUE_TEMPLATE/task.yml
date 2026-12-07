@@ -1,0 +1,56 @@
+name: 工程任务
+description: 已确认的修复、重构、测试、CI 或文档任务
+title: 'chore(scope): 简述任务'
+labels: [needs-triage]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: 背景与问题
+      description: 关联审计、评审意见、CI 失败或具体技术债；给出证据。
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: 改动边界
+      description: 明确要改哪些模块，以及本次不做什么。
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      placeholder: |
+        - 可执行的测试、命令或可观察结果。
+        - 涉及数据口径时说明预期错误与边界条件。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      multiple: true
+      options:
+        - 桌面端
+        - 编排与 Agent
+        - 契约
+        - Rust 内核
+        - Go 采集
+        - CLI / MCP
+        - 测试 / CI / 发布
+        - 文档与治理
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: risks
+    attributes:
+      label: 高风险项
+      description: 勾选后需要维护者 code owner approval，不允许 agent 自行合并。
+      options:
+        - label: 契约、数值口径、权限、核心 harness、桌面主进程或治理配置
+          required: false
