@@ -6,48 +6,35 @@ import type {
   AgentMessage,
   AgentSession,
   AgentToolTrace,
-  DecisionCard,
   PendingAction,
-  ViewContext,
 } from '@cbr-maw/contracts';
 import { AblationFlagsSchema } from '@cbr-maw/contracts';
 import type { HumanBridge, VerbDeps } from '../aci/verbs.js';
-import { loadHarnessConfig, type ReasoningEffort } from '../config/harness-config.js';
+import { loadHarnessConfig } from '../config/harness-config.js';
 import { runExploreTurn } from '../harness/explore-agent.js';
 import { resolveResearchUnit } from '../harness/session.js';
+
 import type { CoreRuntime } from '../runtime/context.js';
 import {
+  type AgentChatInput,
   type AgentStreamPacket,
+  attachmentTurnPrompt,
   collectCitations,
   createEmptyRun,
   loadRolesAndGate,
+  messagePromptContent,
+  quotePromptLines,
+  resolveTurnContext,
   streamRunEvents,
   summarizeToolOutput,
   toolLabel,
+  turnQuestion,
 } from './chat-helpers.js';
 import { type ActiveAgentRun, newAgentMessageId } from './run-manager.js';
 import { createSessionStageRunner } from './stage-runner.js';
 import { createWorkbenchRunner } from './workbench-runner.js';
 
-export type { AgentStreamPacket };
-
-export interface AgentChatInput {
-  sessionId?: string;
-  question: string;
-  contextCard?: DecisionCard | null;
-  asOf?: string;
-  pageContext?: {
-    space?: string;
-    title?: string;
-    facts?: Array<{ label?: string; value?: string }>;
-  };
-  viewContext?: ViewContext;
-  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
-  editOf?: string;
-  regenerateOf?: string;
-  reasoningEffort?: ReasoningEffort;
-  abortSignal?: AbortSignal;
-}
+export type { AgentChatInput, AgentStreamPacket };
 
 export async function* streamAgentChat(
   runtime: CoreRuntime,
@@ -66,7 +53,9 @@ export async function* streamAgentChat(
   let question = questionInput;
   let userMessage: AgentMessage;
   let assistantParentId: string | null;
-
+  const regeneratingUser = regenerating?.role === 'assistant' ? findById(regenerating.parent_id) : null;
+  const sourceUser = editing?.role === 'user' ? editing : regeneratingUser;
+  const { attachments: turnAttachments, quotes: turnQuotes } = resolveTurnContext(input, sourceUser);
   if (regenerating && regenerating.role === 'assistant') {
     const parent = findById(regenerating.parent_id);
     question = (parent?.content ?? questionInput).trim() || questionInput;
@@ -99,11 +88,13 @@ export async function* streamAgentChat(
       parts: [],
       parent_id: editing.parent_id,
       stop_reason: 'done',
+      attachments: turnAttachments,
+      quotes: turnQuotes,
     };
     runtime.sessions.append(userMessage);
     assistantParentId = userMessage.id;
   } else {
-    if (!question) {
+    if (!question && turnAttachments.length === 0 && turnQuotes.length === 0) {
       yield { event: 'error', data: { message: '缺少问题内容' } };
       return;
     }
@@ -120,6 +111,8 @@ export async function* streamAgentChat(
       parts: [],
       parent_id: parent,
       stop_reason: 'done',
+      attachments: turnAttachments,
+      quotes: turnQuotes,
     };
     runtime.sessions.append(userMessage);
     assistantParentId = userMessage.id;
@@ -333,13 +326,25 @@ export async function* streamAgentChat(
         input.pageContext?.facts && input.pageContext.facts.length > 0
           ? `当前研判实时态势：${input.pageContext.facts.map((f) => `${f.label}=${f.value}`).join('；')}`
           : '';
+      const sessionMessages = runtime.sessions.activeMessages(active.id);
+      const attachmentContext = attachmentTurnPrompt({
+        messages: sessionMessages,
+        currentMessageId: userMessage.id,
+        attachments: turnAttachments,
+      });
+      const receiptMap = attachmentContext.receipts;
+      const historicalAttachments = attachmentContext.historical;
+      const attachmentsLine = attachmentContext.prompt;
+      const quotesLine = quotePromptLines(turnQuotes);
       const contextLines = [
         input.viewContext ? `当前页面：${input.viewContext.title ?? input.viewContext.space}` : '',
         factsLine,
         input.contextCard
           ? `关联决策卡：${input.contextCard.run_id}（${input.contextCard.risk_level}）${input.contextCard.headline}`
           : '',
-        question,
+        attachmentsLine,
+        quotesLine,
+        turnQuestion(question, turnQuotes, turnAttachments),
       ]
         .filter(Boolean)
         .join('\n');
@@ -349,11 +354,11 @@ export async function* streamAgentChat(
           ? input.history
           : runtime.sessions
               .activeMessages(active.id)
-              .filter((m) => m.id !== userMessage.id && m.content.trim().length > 0)
+              .filter((m) => m.id !== userMessage.id && messagePromptContent(m).length > 0)
               .slice(-8)
               .map((m) => ({
                 role: m.role as 'user' | 'assistant',
-                content: m.content.slice(0, 2000),
+                content: messagePromptContent(m).slice(0, 6000),
               }));
 
       const out = await runExploreTurn(
@@ -362,6 +367,10 @@ export async function* streamAgentChat(
           kernel: runtime.kernel.raw,
           collector: runtime.collector.raw,
           dataHome: runtime.dataHome,
+          attachments: [
+            ...turnAttachments.map((file) => ({ ...file, scope: 'turn' as const })),
+            ...historicalAttachments.map((file) => ({ ...file, scope: 'session' as const })),
+          ].map((file) => ({ ...file, receipt: receiptMap.get(file.id) ?? null })),
           osint: runtime.osint,
           gate,
           registry,
