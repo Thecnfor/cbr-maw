@@ -278,6 +278,11 @@ export const useChatStore = create<ChatState>((set, get) => {
           useRunStore.getState().setIsRunning(false);
           if (card) useCaseStore.getState().setCurrentCard(card);
         },
+        onInterjection: (message) =>
+          update(id, (current) => ({
+            ...touch(),
+            messages: dedupeMessages([...current.messages, message]),
+          })),
         onDone: () => {
           useRunStore.getState().setIsRunning(false);
           void reconcile(id);
@@ -382,6 +387,17 @@ export const useChatStore = create<ChatState>((set, get) => {
       const quotes = draft?.quotes ?? [];
       update(id, (current) => composerAfterSend(current));
       return run(id, text.trim(), ctx, 'send', undefined, attachments, quotes);
+    },
+    interject: async (id, text) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      const slice = get().slices[id];
+      if (!slice?.running) return;
+      try {
+        await orpcClient.agent.interject({ sessionId: id, text: trimmed });
+      } catch {
+        /* 插话失败保留用户草稿以外的输入，不打断本轮 */
+      }
     },
     startInvestigation: async (id, params) => {
       const slice = get().slices[id] ?? ensure(id);

@@ -66,7 +66,6 @@ const MessageRow: React.FC<{
   busyAction: string | null;
   disabled: boolean;
   pinned?: boolean;
-  resolveEvidence?: (evidenceId: string) => { value: number; unit?: string } | null;
 }> = ({
   message,
   versions,
@@ -78,7 +77,6 @@ const MessageRow: React.FC<{
   busyAction,
   disabled,
   pinned = false,
-  resolveEvidence,
 }) => {
   if (message.role === 'user') {
     // 页面按钮触发的隐藏指令只用于回溯，不进入可见消息流。
@@ -219,7 +217,6 @@ export const ConversationView: React.FC<{
     confirmed: boolean,
   ) => void;
   pendingBusy?: boolean;
-  resolveEvidence?: (evidenceId: string) => { value: number; unit?: string } | null;
 }> = ({
   variant,
   sessionId,
@@ -233,7 +230,6 @@ export const ConversationView: React.FC<{
   onSwitchVersion,
   onResolvePendingAction,
   pendingBusy = false,
-  resolveEvidence,
 }) => {
   // 自动跟随交给 use-stick-to-bottom；吸顶靠给回答区一个「至少一屏」的最小高度：
   // 发出新提问后回答区撑满剩余视口，把用户消息顶在上方留白处，
@@ -425,7 +421,6 @@ export const ConversationView: React.FC<{
                       busyAction={busyAction}
                       disabled={disabled}
                       pinned={running && message.id === lastUserId}
-                      resolveEvidence={resolveEvidence}
                     />
                   </MessageErrorBoundary>
                 </div>

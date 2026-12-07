@@ -7,7 +7,6 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import { useAppCommand } from '../../lib/appCommands';
-import { makeEvidenceResolver } from '../../lib/evidenceResolver';
 import { orpcClient } from '../../lib/orpc';
 import type { AgentDreamResponse } from '../../lib/types';
 import { usePanelDisclosure } from '../../lib/usePanelDisclosure';
@@ -41,6 +40,7 @@ export const AgentStage: React.FC = () => {
   const load = useChatStore((s) => s.load);
   const syncRun = useChatStore((s) => s.syncRun);
   const send = useChatStore((s) => s.send);
+  const interject = useChatStore((s) => s.interject);
   const editUser = useChatStore((s) => s.editUser);
   const regenerate = useChatStore((s) => s.regenerate);
   const stop = useChatStore((s) => s.stop);
@@ -53,7 +53,6 @@ export const AgentStage: React.FC = () => {
   const [dreamBusy, setDreamBusy] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
-  const evidenceResolver = useMemo(() => makeEvidenceResolver(currentCard), [currentCard]);
   const runAppCommand = useAppCommand();
   const [editingUser, setEditingUser] = useState<AgentMessage | null>(null);
   const handleFiles = useAttachmentStaging();
@@ -188,6 +187,12 @@ export const AgentStage: React.FC = () => {
       void navigate({ to: '/$space', params: { space: target }, search: {} });
       return;
     }
+    // OpenUI 里的 L0 导航动作（如 ui.navigate.investigation）：直接切换空间，便于边看协同过程边等结果。
+    if (action === 'open_investigation') {
+      void navigate({ to: '/$space', params: { space: 'investigation' }, search: {} });
+      return;
+    }
+    if (runAppCommand(action, 'agent')) return;
     setBusyAction(action);
     try {
       const note = (content: string) => {
@@ -349,7 +354,6 @@ export const AgentStage: React.FC = () => {
                     void resolvePendingAction(pending, decision, confirmed)
                   }
                   pendingBusy={pendingBusy}
-                  resolveEvidence={evidenceResolver}
                 />
 
                 <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)] px-6 pb-3 pt-2">
@@ -376,6 +380,7 @@ export const AgentStage: React.FC = () => {
                       sessionId={sessionId}
                       running={running}
                       onSend={(text) => void handleSend(text)}
+                      onInterject={(text) => sessionId && void interject(sessionId, text)}
                       onStop={() => sessionId && void stop(sessionId)}
                       placeholder={editingUser ? '修改后重新提问…' : '问当前页面…'}
                       above={
