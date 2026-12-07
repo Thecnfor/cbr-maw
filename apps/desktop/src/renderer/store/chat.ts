@@ -1,6 +1,13 @@
-import type { AgentMessage } from '@cbr-maw/contracts';
+import type { ChatAttachment, ChatQuote } from '@cbr-maw/contracts';
 import { create } from 'zustand';
-import { appendDelta, setStepDuration, upsertToolPart } from '../features/ai/messageParts';
+import {
+  appendDelta,
+  dedupeMessages,
+  messagePromptContent,
+  optimisticUserMessage,
+  setStepDuration,
+  upsertToolPart,
+} from '../features/ai/messageParts';
 import { orpcClient } from '../lib/orpc';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
@@ -11,13 +18,16 @@ import {
   type ChatRequestContext,
   type ChatSlice,
   type ChatState,
+  composerAfterSend,
+  type DraftAttachment,
   emptyInvestigationBlock,
   type InvestigationPart,
   mergeSnapshot,
+  readyAttachmentMeta,
 } from './chat-types';
 import { useRunStore } from './run';
 
-export type { ChatRequestContext, ChatSlice };
+export type { ChatRequestContext, ChatSlice, DraftAttachment };
 
 const controllers = new Map<string, AbortController>();
 
@@ -27,17 +37,6 @@ function blank(sessionId: string): ChatSlice {
 
 function localId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function dedupe(list: AgentMessage[]): AgentMessage[] {
-  const seen = new Set<string>();
-  const out: AgentMessage[] = [];
-  for (const message of list) {
-    if (seen.has(message.id)) continue;
-    seen.add(message.id);
-    out.push(message);
-  }
-  return out;
 }
 
 export const useChatStore = create<ChatState>((set, get) => {
@@ -109,7 +108,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       error: run.error ?? null,
       lastEventAt: Date.now(),
       pendingAction: run.pending_action ?? null,
-      messages: dedupe([...current.messages, run.user_message]),
+      messages: dedupeMessages([...current.messages, run.user_message]),
       optimisticUserId: null,
     }));
 
@@ -119,23 +118,19 @@ export const useChatStore = create<ChatState>((set, get) => {
     ctx: ChatRequestContext,
     mode: 'send' | 'edit' | 'regen',
     ids?: { userId?: string; assistantId?: string },
+    attachments: ChatAttachment[] = [],
+    quotes: ChatQuote[] = [],
   ) => {
     const slice = ensure(id);
     if (slice.running) return;
 
-    const optimisticUser: AgentMessage = {
+    const optimisticUser = optimisticUserMessage({
       id: localId('u'),
-      session_id: id,
-      role: 'user',
+      sessionId: id,
       content: text,
-      created_at: new Date().toISOString(),
-      citations: [],
-      tools: [],
-      surface_ids: [],
-      parts: [],
-      parent_id: null,
-      stop_reason: 'done',
-    };
+      attachments,
+      quotes,
+    });
 
     update(id, (current) => {
       if (mode === 'regen' && ids?.assistantId) {
@@ -177,8 +172,9 @@ export const useChatStore = create<ChatState>((set, get) => {
     controllers.set(id, controller);
 
     const history = get()
-      .slices[id].messages.filter((m) => m.content.trim())
-      .map((m) => ({ role: m.role, content: m.content }));
+      .slices[id].messages.filter((m) => m.id !== optimisticUser.id && messagePromptContent(m))
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: messagePromptContent(m) }));
 
     try {
       await streamAgentChat({
@@ -189,6 +185,20 @@ export const useChatStore = create<ChatState>((set, get) => {
         pageContext: ctx.pageContext,
         viewContext: ctx.viewContext,
         history,
+        attachments: attachments.map((file) => ({
+          id: file.id,
+          name: file.name,
+          kind: file.kind,
+          size: file.size,
+          hint: file.hint,
+        })),
+        quotes: quotes.map((quote) => ({
+          id: quote.id,
+          message_id: quote.message_id,
+          role: quote.role,
+          text: quote.text,
+          source_title: quote.source_title,
+        })),
         editOf: mode === 'edit' ? ids?.userId : undefined,
         regenerateOf: mode === 'regen' ? ids?.assistantId : undefined,
         signal: controller.signal,
@@ -197,10 +207,10 @@ export const useChatStore = create<ChatState>((set, get) => {
             const temp = current.optimisticUserId;
             const messages = temp
               ? current.messages.map((m) => (m.id === temp ? event.user_message : m))
-              : dedupe([...current.messages, event.user_message]);
+              : dedupeMessages([...current.messages, event.user_message]);
             return {
               ...touch(),
-              messages: dedupe(messages),
+              messages: dedupeMessages(messages),
               optimisticUserId: null,
               runId: event.run_id,
               assistantId: event.assistant_id,
@@ -304,6 +314,34 @@ export const useChatStore = create<ChatState>((set, get) => {
     slices: {},
     ensure,
     setDraft: (id, text) => update(id, () => ({ draft: text })),
+    addAttachments: (id, files) =>
+      update(id, (current) => ({
+        attachments: [
+          ...current.attachments.filter((existing) => !files.some((f) => f.localId === existing.localId)),
+          ...files,
+        ],
+      })),
+    updateAttachment: (id, localId, patch) =>
+      update(id, (current) => ({
+        attachments: current.attachments.map((file) =>
+          file.localId === localId ? { ...file, ...patch } : file,
+        ),
+      })),
+    removeAttachment: (id, localId) =>
+      update(id, (current) => ({
+        attachments: current.attachments.filter((file) => file.localId !== localId),
+      })),
+    addQuotes: (id, quotes) =>
+      update(id, (current) => {
+        const existing = new Set(current.quotes.map((quote) => `${quote.message_id}:${quote.text}`));
+        const next = quotes
+          .filter((quote) => !existing.has(`${quote.message_id}:${quote.text}`))
+          .map((quote) => ({ ...quote, id: localId('quote') }));
+        return { quotes: [...current.quotes, ...next] };
+      }),
+    setQuotes: (id, quotes) => update(id, () => ({ quotes })),
+    removeQuote: (id, quoteId) =>
+      update(id, (current) => ({ quotes: current.quotes.filter((quote) => quote.id !== quoteId) })),
     clearError: (id) => update(id, () => ({ error: null })),
     load: async (id) => {
       const current = get().slices[id] ?? ensure(id);
@@ -338,7 +376,13 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
       adoptRun(id, run);
     },
-    send: (id, text, ctx) => run(id, text.trim(), ctx, 'send'),
+    send: (id, text, ctx) => {
+      const draft = get().slices[id];
+      const attachments = readyAttachmentMeta(draft?.attachments ?? []);
+      const quotes = draft?.quotes ?? [];
+      update(id, (current) => composerAfterSend(current));
+      return run(id, text.trim(), ctx, 'send', undefined, attachments, quotes);
+    },
     startInvestigation: async (id, params) => {
       const slice = get().slices[id] ?? ensure(id);
       if (slice.running) return;
@@ -392,7 +436,7 @@ export const useChatStore = create<ChatState>((set, get) => {
               // 隐藏指令只用于回溯，不进入可见消息流。
               messages: event.user_message.hidden_user
                 ? current.messages
-                : dedupe([...current.messages, event.user_message]),
+                : dedupeMessages([...current.messages, event.user_message]),
             })),
           onStart: () => withBlock((block) => ({ ...block, status: 'running' })),
           onEvent: (ev) => useRunStore.getState().pushRunEvent(ev),
@@ -432,7 +476,9 @@ export const useChatStore = create<ChatState>((set, get) => {
           onFinished: (payload) => {
             update(id, (current) => ({
               ...touch(),
-              messages: payload.message ? dedupe([...current.messages, payload.message]) : current.messages,
+              messages: payload.message
+                ? dedupeMessages([...current.messages, payload.message])
+                : current.messages,
             }));
           },
           onStopped: () => update(id, () => ({ ...touch(), phase: 'stopped' })),
@@ -460,7 +506,11 @@ export const useChatStore = create<ChatState>((set, get) => {
         }
       }
     },
-    editUser: (id, userId, text, ctx) => run(id, text.trim(), ctx, 'edit', { userId }),
+    editUser: (id, userId, text, ctx, quotes = []) => {
+      const attachments = readyAttachmentMeta(get().slices[id]?.attachments ?? []);
+      update(id, (current) => composerAfterSend(current));
+      return run(id, text.trim(), ctx, 'edit', { userId }, attachments, quotes);
+    },
     regenerate: (id, assistantId, ctx) => run(id, '', ctx, 'regen', { assistantId }),
     stop: async (id) => {
       // 让服务端主动停止并落盘部分内容；SSE 收到 stopped 后自行收敛。

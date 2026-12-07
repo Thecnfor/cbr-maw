@@ -1,5 +1,47 @@
 import type { AgentMessage, AgentMessagePart, AgentToolTrace } from '@cbr-maw/contracts';
 
+/** 历史中的空正文消息可能仍携带引用或附件，不能因 content 为空而丢弃。 */
+export function messagePromptContent(message: AgentMessage): string {
+  const quotes = (message.quotes ?? [])
+    .map((quote) => `[引用原文｜${quote.source_title ?? quote.role}]\n${quote.text.slice(0, 6000)}`)
+    .join('\n\n');
+  const attachments = (message.attachments ?? []).map((file) => `[附件：${file.name}]`).join('\n');
+  return [message.content, quotes, attachments].filter(Boolean).join('\n\n');
+}
+
+export function optimisticUserMessage(input: {
+  id: string;
+  sessionId: string;
+  content: string;
+  attachments: AgentMessage['attachments'];
+  quotes: AgentMessage['quotes'];
+}): AgentMessage {
+  return {
+    id: input.id,
+    session_id: input.sessionId,
+    role: 'user',
+    content: input.content,
+    created_at: new Date().toISOString(),
+    citations: [],
+    tools: [],
+    surface_ids: [],
+    parts: [],
+    parent_id: null,
+    stop_reason: 'done',
+    attachments: input.attachments,
+    quotes: input.quotes,
+  };
+}
+
+export function dedupeMessages(list: AgentMessage[]): AgentMessage[] {
+  const seen = new Set<string>();
+  return list.filter((message) => {
+    if (seen.has(message.id)) return false;
+    seen.add(message.id);
+    return true;
+  });
+}
+
 /** parts 为空时从旧结构派生，保证历史消息也能按新 UI 渲染。 */
 export function partsOf(message: AgentMessage): AgentMessagePart[] {
   const existing = message.parts ?? [];

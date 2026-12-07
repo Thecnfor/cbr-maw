@@ -4,6 +4,8 @@ import type {
   AgentSession,
   AgentToolTrace,
   AnalysisMode,
+  ChatAttachment,
+  ChatQuote,
   DecisionCard,
   InterruptPayload,
   PendingAction,
@@ -114,6 +116,8 @@ export async function streamAgentChat(params: {
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   editOf?: string;
   regenerateOf?: string;
+  attachments?: ChatAttachment[];
+  quotes?: ChatQuote[];
   signal?: AbortSignal;
   onSession: (event: ChatSessionEvent) => void;
   onPhase?: (phase: string, text: string) => void;
@@ -149,6 +153,8 @@ export async function streamAgentChat(params: {
         reasoningEffort: useUiStore.getState().reasoningEffort,
         editOf: params.editOf,
         regenerateOf: params.regenerateOf,
+        attachments: params.attachments,
+        quotes: params.quotes,
       },
       { signal: params.signal },
     );
