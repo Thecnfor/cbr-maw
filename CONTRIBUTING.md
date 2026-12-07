@@ -111,9 +111,9 @@ PR 标题使用同一格式，因为 squash 合并后标题会成为主干提交
 - 每个 issue 使用独立 git worktree，默认位于 `.local-workspace/worktrees/<issue>`；不得在维护者有未提交改动的 checkout 中切分支，不得自动 stash、丢弃或提交不属于本任务的文件。
 - 只认领已 `ready`、未分配且没有 `in-progress` 的 issue。开始前留言实现方案和预计影响面；发现需要改变方案或扩大范围时先停下来确认。
 - 不直接 push `main`/`develop`，不创建、移动或删除 tag，不创建 Release，不修改保护规则、secrets、团队权限或仓库设置。
-- 未经 issue 明确授权，不修改 `.github/`、`AGENTS.md`、`CONTRIBUTING.md`、`CODEOWNERS`、`configs/roles.json`，不新增依赖，不改变数值口径、契约或权限模型。
+- 给 PR 添加 `agent` 标签。未经 issue 明确授权，不修改 `.github/`、`AGENTS.md`、`CONTRIBUTING.md`、`CODEOWNERS`、`configs/roles.json`、治理脚本，不新增依赖，不改变数值口径、契约或权限模型。
 - 普通 `develop` PR 只有在 issue 已分配给机器人、处于 `in-progress`、CI 与 `pr-policy` 全绿、回归证据齐全时才能启用 auto-merge。
-- `packages/contracts/`、`contracts/`、`services/kernel/`、`packages/core/src/{aci,agent,agents,harness}/`、桌面主进程与 preload、`configs/roles.json`、`.github/`、治理文档和 ADR 属于高风险路径，必须获得维护者 code owner approval，不得自行合并。
+- `.github/CODEOWNERS` 中登记的路径属于高风险路径，必须获得维护者 code owner approval，不得自行合并；路径清单以该文件为唯一真源。
 - `main` 的 PR、发布、hotfix 和 `main → develop` 回合只能由维护者合并。
 - 停止任务时清理自己的 worktree；无法完成时在 issue 留下已验证事实、失败原因和下一步，不提交半成品。
 

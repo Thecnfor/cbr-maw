@@ -31,7 +31,7 @@ pnpm version:check              # CI 校验一致性
 1. 从最新 `develop` 切 `chore/release-<version>`。
 2. 运行 `pnpm version:sync <version>`，在 `CHANGELOG.md` 顶部整理本次变更。
 3. 跑 `pnpm typecheck && pnpm check && pnpm knip && pnpm arch:check && pnpm test && pnpm verify:contracts && pnpm version:check`。
-4. 开 PR 到 `develop`，合并后等待 `CI gate` 通过。
+4. 开 PR 到 `develop`；没有对应 issue 时在正文写 `No-Issue: release X.Y.Z`。合并后等待 `CI gate` 通过。
 5. 在合并提交上打 annotated tag 并推送：
 
 ```bash
@@ -47,7 +47,7 @@ alpha 按批次手动发布，不随每个 PR 自动构建安装包。
 
 1. 从最新 `develop` 切 `release/X.Y`。
 2. 运行 `pnpm version:sync <X.Y.Z-beta.N 或 X.Y.Z>`，更新 `CHANGELOG.md`。
-3. 开 `release/X.Y` → `main` 的 PR。标题使用 `chore(release): ...`，正文列出变更、验证和已知问题。
+3. 开 `release/X.Y` → `main` 的 PR。标题使用 `chore(release): ...`，正文列出变更、验证、已知问题和关联 issue；没有对应 issue 时写 `No-Issue: release X.Y.Z`。
 4. 等待 `CI gate` 与三平台安装包全部通过；高风险路径按 `CODEOWNERS` 完成批准。
 5. 用 merge commit 合并到 `main`，在合并提交上打 tag 并推送。
 6. 将 `main` 回合到 `develop`：直接开 `main` → `develop` PR；有冲突时从 `main` 切 `chore/backmerge-X.Y.Z`，解决冲突后 PR 到 `develop`。回合使用 merge commit，不 squash。

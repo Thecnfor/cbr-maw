@@ -3,7 +3,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const TITLE_RE = /^(feat|fix|refactor|perf|docs|test|build|ci|chore|revert)(\([a-z0-9_./-]+\))?!?: .+/;
-const BRANCH_RE = /^(feat|fix|refactor|perf|docs|test|build|ci|chore)\/[a-z0-9][a-z0-9._/-]*$/;
+const BRANCH_RE =
+  /^(feat|fix|refactor|perf|docs|test|build|ci|chore|revert|hotfix|release)\/[a-z0-9][a-z0-9._/-]*$/;
 const ISSUE_RE = /(?:Fixes|Closes|Resolves|Refs)\s+#(\d+)/gi;
 const GOVERNANCE_FILES = [
   /^\.github\//,
@@ -12,6 +13,7 @@ const GOVERNANCE_FILES = [
   /^CODEOWNERS$/,
   /^docs\/guides\/repository-governance\.md$/,
   /^configs\/roles\.json$/,
+  /^tools\/(?:pr_policy|version_sync|arch_check|verify_contracts|sync_contracts)\.mjs$/,
 ];
 
 function stripComments(body) {
@@ -88,6 +90,9 @@ export function evaluatePrPolicy(pr, context = {}) {
   }
 
   if (isAgent) {
+    if (!labels.has('agent')) {
+      errors.push('agent PR 必须添加 agent 标签。');
+    }
     if (issueNumbers.length > 0) {
       const authorizedOverride = labels.has('agent-authorized');
       const assigned = issues.some(

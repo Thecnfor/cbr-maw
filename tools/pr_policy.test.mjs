@@ -92,7 +92,12 @@ test('dependabot is exempt from title, issue, branch and evidence rules', () => 
 });
 
 test('agent needs an assigned in-progress issue', () => {
-  const pr = { ...basePr, author: 'cbr-agent', body: `Fixes #34\n\n${basePr.body}` };
+  const pr = {
+    ...basePr,
+    author: 'cbr-agent',
+    labels: ['agent'],
+    body: `Fixes #34\n\n${basePr.body}`,
+  };
   const denied = evaluatePrPolicy(pr, { agentLogins: ['cbr-agent'], issues: [] });
   assert.match(denied.errors.join('\n'), /assign/);
   const allowed = evaluatePrPolicy(pr, {
@@ -106,6 +111,7 @@ test('agent cannot use No-Issue or edit governance without authorization', () =>
   const pr = {
     ...basePr,
     author: 'cbr-agent',
+    labels: ['agent'],
     body: `No-Issue: local task\n\n${basePr.body}`,
   };
   const result = evaluatePrPolicy(pr, {
