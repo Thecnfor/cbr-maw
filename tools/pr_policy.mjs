@@ -13,7 +13,14 @@ const GOVERNANCE_FILES = [
   /^CODEOWNERS$/,
   /^docs\/guides\/repository-governance\.md$/,
   /^configs\/roles\.json$/,
-  /^tools\/(?:pr_policy|version_sync|arch_check|verify_contracts|sync_contracts)\.mjs$/,
+  /^tools\//,
+  /(?:^|\/)package\.json$/,
+  /^pnpm-lock\.yaml$/,
+  /^pnpm-workspace\.yaml$/,
+  /(?:^|\/)Cargo\.(?:toml|lock)$/,
+  /^services\/collector\/go\.(?:mod|sum)$/,
+  /(?:^|\/)tsconfig[^/]*\.json$/,
+  /^(?:biome|knip)\.json$/,
 ];
 
 function stripComments(body) {
