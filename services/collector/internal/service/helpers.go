@@ -231,11 +231,8 @@ func intermediateDir(dataHome string) string {
 	return filepath.Join(dataHome, "intermediate")
 }
 
-// inboxDir 返回投喂箱目录（workspace/inbox，回落到 data_home/inbox）。
-func inboxDir(workspace, dataHome string) string {
-	if workspace != "" {
-		return filepath.Join(workspace, "inbox")
-	}
+// inboxDir 返回投喂箱目录。workspace 是 DuckDB 文件路径，不能作为父目录。
+func inboxDir(dataHome string) string {
 	return filepath.Join(dataHome, "inbox")
 }
 
