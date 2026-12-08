@@ -3,8 +3,10 @@ import { create } from 'zustand';
 import {
   appendDelta,
   dedupeMessages,
+  mergeFinalMessage,
   messagePromptContent,
   optimisticUserMessage,
+  preserveReasoningAcrossHistory,
   setStepDuration,
   upsertToolPart,
 } from '../features/ai/messageParts';
@@ -12,6 +14,16 @@ import { orpcClient } from '../lib/orpc';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
 import { useCaseStore } from './case';
+import {
+  beginRunEpoch,
+  clearSessionHistory,
+  currentHistoryVersion,
+  currentRunEpoch,
+  isStaleHistoryVersion,
+  isStaleRunEpoch,
+  sharedSessionHistory,
+} from './chat-history';
+import { reconcileChatRun } from './chat-reconcile';
 import {
   blankChatSlice,
   type ChatPhase,
@@ -57,42 +69,6 @@ export const useChatStore = create<ChatState>((set, get) => {
   /** 收到任意真实流事件即证明连接仍有效，同时刷新静默看门狗计时。 */
   const touch = () => ({ attached: true as const, lastEventAt: Date.now() });
 
-  const reconcile = async (id: string, checkRun = false) => {
-    // 流可能只是静默失效，而服务端 run 仍在跑：此时切回快照继续，而不是判定为停止。
-    if (checkRun) {
-      try {
-        const { runs: list } = await orpcClient.agent.runsList({ sessionId: id });
-        const run = list.find((item) => item.session_id === id);
-        if (run) {
-          adoptRun(id, run);
-          return;
-        }
-      } catch {
-        /* 查询失败时继续走终态收敛 */
-      }
-    }
-    try {
-      const detail = await orpcClient.agent.sessionsGet({ id });
-      update(id, () => ({ messages: detail.messages, versions: detail.versions, loaded: true }));
-    } catch {
-      /* 拉取失败时保留本地流式内容，下一次进入会话会再同步 */
-    }
-    update(id, () => ({
-      running: false,
-      attached: false,
-      parts: [],
-      content: '',
-      phase: 'idle',
-      statusText: '',
-      retry: null,
-      optimisticUserId: null,
-      assistantId: null,
-      runId: null,
-      stopReason: 'done',
-      pendingAction: null,
-    }));
-  };
-
   /** 用服务端快照接管活动 run；只有确认无本地流时才由调用方使用。 */
   const adoptRun = (id: string, run: AgentRunSnapshot) =>
     update(id, (current) => ({
@@ -111,6 +87,9 @@ export const useChatStore = create<ChatState>((set, get) => {
       messages: dedupeMessages([...current.messages, run.user_message]),
       optimisticUserId: null,
     }));
+
+  const reconcile = (id: string, checkRun = false, epoch = currentRunEpoch(id)) =>
+    reconcileChatRun(id, checkRun, epoch, update, adoptRun);
 
   const run = async (
     id: string,
@@ -170,6 +149,7 @@ export const useChatStore = create<ChatState>((set, get) => {
 
     const controller = new AbortController();
     controllers.set(id, controller);
+    const epoch = beginRunEpoch(id);
 
     const history = get()
       .slices[id].messages.filter((m) => m.id !== optimisticUser.id && messagePromptContent(m))
@@ -283,18 +263,21 @@ export const useChatStore = create<ChatState>((set, get) => {
             ...touch(),
             messages: dedupeMessages([...current.messages, message]),
           })),
-        onDone: () => {
+        onDone: ({ message }) => {
           useRunStore.getState().setIsRunning(false);
-          void reconcile(id);
+          update(id, (current) => ({
+            messages: mergeFinalMessage(current.messages, message, current.parts),
+          }));
+          void reconcile(id, false, epoch);
         },
         onStopped: () => {
           useRunStore.getState().setIsRunning(false);
-          void reconcile(id);
+          void reconcile(id, false, epoch);
         },
         onError: (message) => {
           useRunStore.getState().setIsRunning(false);
           update(id, () => ({ error: message }));
-          void reconcile(id);
+          void reconcile(id, false, epoch);
         },
       });
 
@@ -305,13 +288,13 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
     } catch {
       if (controller.signal.aborted) {
-        await reconcile(id);
+        await reconcile(id, false, epoch);
       } else {
         // 网络中断不等同于运行失败：先看服务端是否仍在跑，能接续就继续接续。
-        await reconcile(id, true);
+        await reconcile(id, true, epoch);
       }
     } finally {
-      controllers.delete(id);
+      if (controllers.get(id) === controller) controllers.delete(id);
     }
   };
 
@@ -349,16 +332,26 @@ export const useChatStore = create<ChatState>((set, get) => {
       update(id, (current) => ({ quotes: current.quotes.filter((quote) => quote.id !== quoteId) })),
     clearError: (id) => update(id, () => ({ error: null })),
     load: async (id) => {
-      const current = get().slices[id] ?? ensure(id);
+      ensure(id);
+      const epoch = currentRunEpoch(id);
+      const historyVersion = currentHistoryVersion(id);
+      const request = sharedSessionHistory(id);
       try {
-        const detail = await orpcClient.agent.sessionsGet({ id });
-        update(id, () =>
+        const detail = await request;
+        if (isStaleRunEpoch(id, epoch) || isStaleHistoryVersion(id, historyVersion)) return;
+        update(id, (current) =>
           current.attached
             ? { versions: detail.versions, loaded: true }
-            : { messages: detail.messages, versions: detail.versions, loaded: true },
+            : {
+                messages: preserveReasoningAcrossHistory(detail.messages, current.messages),
+                versions: detail.versions,
+                loaded: true,
+              },
         );
       } catch {
-        update(id, () => ({ loaded: true }));
+        if (!isStaleRunEpoch(id, epoch)) update(id, () => ({ loaded: true }));
+      } finally {
+        clearSessionHistory(id, request);
       }
       // 刷新后/切回后接管仍在服务端运行的 run。
       await get().syncRun(id);

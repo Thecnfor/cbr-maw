@@ -85,6 +85,30 @@ jobs:
           cp "services/kernel/target/release/cbr-kernel${ext}" "build/bin/cbr-kernel${ext}"
           (cd services/collector && go build -o "../../build/bin/cbr-collector${ext}" ./cmd/collector)
 
+      - name: Verify Windows sidecar architecture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($name in @('cbr-kernel.exe', 'cbr-collector.exe')) {
+            $path = Join-Path (Resolve-Path 'build/bin') $name
+            $stream = [System.IO.File]::OpenRead($path)
+            try {
+              $reader = [System.IO.BinaryReader]::new($stream)
+              $stream.Position = 0x3c
+              $peOffset = $reader.ReadInt32()
+              $stream.Position = $peOffset
+              $signature = $reader.ReadUInt32()
+              if ($signature -ne 0x00004550) { throw "$name 不是有效 PE 文件" }
+              $machine = $reader.ReadUInt16()
+              if ($machine -ne 0x8664) {
+                throw "$name 架构不是 x64：machine=0x$($machine.ToString('x4'))"
+              }
+              Write-Host "$name: PE x64, $((Get-Item $path).Length) bytes"
+            } finally {
+              $stream.Dispose()
+            }
+          }
+
       # build:desktop = build + build:demo + 桌面端 main/preload 打包；
       # 只跑 pnpm build 不会产出 dist/main/index.mjs，electron-builder 会报入口文件缺失。
       - name: Build workspace, demo data and desktop bundle

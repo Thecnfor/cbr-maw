@@ -420,14 +420,14 @@ export async function handleVerbFetch(
   }
 
   const reqId = `fetch_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
-  let kernelReady = false;
+  let udsReady = false;
   try {
     await deps.kernel.ensureStarted();
-    kernelReady = deps.kernel.isReady;
+    udsReady = deps.kernel.isReady && Boolean(deps.kernel.rustUdsPath);
   } catch {
-    kernelReady = false;
+    udsReady = false;
   }
-  const sink = kernelReady ? 'rust_uds' : 'spool_only';
+  const sink = udsReady ? 'rust_uds' : 'spool_only';
 
   let res: CrawlSidecarResult;
   try {

@@ -43,7 +43,9 @@ cp services/kernel/target/release/cbr-kernel build/bin/
 (cd services/collector && go build -o ../../build/bin/cbr-collector ./cmd/collector)
 ```
 
-Windows 上两个产物都要带 `.exe` 后缀，主控进程按 `process.platform` 拼接文件名。
+Windows 上两个产物都要带 `.exe` 后缀，主控进程按 `process.platform` 拼接文件名。`pnpm package:desktop:win` 负责 TypeScript、演示数据和 Electron 安装包；执行前仍需先完成上述两个 sidecar 的 release 构建，否则打包资源会缺少内核。
+
+`pnpm build:demo` 会先执行 `pnpm models:prefetch`，下载并校验离线语义模型。发布安装包同样需要该步骤；模型文件不入库。
 
 ## 准备数据
 

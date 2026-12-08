@@ -63,7 +63,9 @@ interface UiState {
   setDockLayout: (layout: Record<string, number>) => void;
   processDrawerOpen: boolean;
   setProcessDrawerOpen: (v: boolean) => void;
-  /** 研判案卷的批注侧栏；默认收起，按用户偏好恢复。 */
+  /** 研判队列与批注侧栏的显隐按用户偏好恢复。 */
+  investigationQueueOpen: boolean;
+  setInvestigationQueueOpen: (v: boolean) => void;
   annotationRailOpen: boolean;
   setAnnotationRailOpen: (v: boolean) => void;
   /** 研判页「本轮洞察」抽屉的分栏比例。 */
@@ -140,6 +142,8 @@ export const useUiStore = create<UiState>()(
       },
       processDrawerOpen: true,
       setProcessDrawerOpen: (processDrawerOpen) => set({ processDrawerOpen }),
+      investigationQueueOpen: true,
+      setInvestigationQueueOpen: (investigationQueueOpen) => set({ investigationQueueOpen }),
       annotationRailOpen: false,
       setAnnotationRailOpen: (annotationRailOpen) => set({ annotationRailOpen }),
       drawerLayout: null,
@@ -231,6 +235,7 @@ export const useUiStore = create<UiState>()(
         aiDockOpen: s.aiDockOpen,
         dockLayout: s.dockLayout,
         processDrawerOpen: s.processDrawerOpen,
+        investigationQueueOpen: s.investigationQueueOpen,
         annotationRailOpen: s.annotationRailOpen,
         drawerLayout: s.drawerLayout,
         welcomeOpen: s.welcomeOpen,

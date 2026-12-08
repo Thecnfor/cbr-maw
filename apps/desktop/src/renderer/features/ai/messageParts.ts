@@ -33,6 +33,38 @@ export function optimisticUserMessage(input: {
   };
 }
 
+/** 终态消息不持久化 reasoning；同一会话收敛历史时保留已收到的思考片段。 */
+export function preserveReasoning(
+  message: AgentMessage,
+  previousParts: AgentMessagePart[] = [],
+): AgentMessage {
+  const reasoning = previousParts.filter((part) => part.type === 'reasoning');
+  if (reasoning.length === 0 || message.parts?.some((part) => part.type === 'reasoning')) {
+    return message;
+  }
+  return { ...message, parts: [...reasoning, ...(message.parts ?? [])] };
+}
+
+export function preserveReasoningAcrossHistory(
+  history: AgentMessage[],
+  current: AgentMessage[],
+): AgentMessage[] {
+  const previous = new Map(current.map((message) => [message.id, message]));
+  return history.map((message) => preserveReasoning(message, previous.get(message.id)?.parts));
+}
+
+export function mergeFinalMessage(
+  messages: AgentMessage[],
+  message: AgentMessage,
+  streamingParts: AgentMessage['parts'],
+): AgentMessage[] {
+  const index = messages.findIndex((item) => item.id === message.id);
+  if (index < 0) return [...messages, preserveReasoning(message, streamingParts)];
+  return messages.map((item, current) =>
+    current === index ? preserveReasoning(message, [...(item.parts ?? []), ...(streamingParts ?? [])]) : item,
+  );
+}
+
 export function dedupeMessages(list: AgentMessage[]): AgentMessage[] {
   const seen = new Set<string>();
   return list.filter((message) => {

@@ -274,7 +274,8 @@ CBR-MAW/
 | `pnpm build` | 按拓扑顺序构建 `packages/*` 与 `apps/desktop`（`main / preload / utility / renderer`） |
 | `pnpm build:desktop` | 构建桌面端产物并打包演示数据库 |
 | `pnpm package:desktop:linux` | 打包 Linux 安装包（AppImage / deb / pacman） |
-| `pnpm --filter @cbr-maw/desktop package:win` | 打包 Windows NSIS 安装器与 portable 程序 |
+| `pnpm package:desktop:win` | 构建桌面端与演示数据，并打包 Windows 一键安装器、可选目录安装器和 portable 程序 |
+| `pnpm models:prefetch` | 下载并校验随包离线语义模型；已有文件通过 SHA256 校验时跳过 |
 | `pnpm --filter @cbr-maw/desktop package:mac` | 打包 macOS dmg |
 | `pnpm test` | 运行全仓 Vitest 单元测试 |
 | `pnpm typecheck` | 运行全仓 TypeScript 类型检查 |

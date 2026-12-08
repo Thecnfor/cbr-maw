@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
  *   - 现场灌 4.9 万行约需 4~4.5 分钟，对首次进入教程的用户不可接受；
  *   - 预构建后教程启动只是拷贝文件（约 2 秒）。
  *
- * 用法：node tools/build_demo_db.mjs [--seed <path>] [--out <path>]
+ * 用法：node tools/build_demo_db.mjs [--seed <path>] [--out <path>] [--model-dir <path>]
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,6 +50,7 @@ function materializeSeed(seed) {
 const seedPath = materializeSeed(resolveSeed());
 const outPath = arg('out', path.join(ROOT, 'data/demo/demo.duckdb'));
 const corpusDir = path.join(ROOT, 'data/knowledge/corpus');
+const modelDir = arg('model-dir', path.join(ROOT, 'data/models'));
 
 if (!fs.existsSync(KERNEL)) {
   console.error(`缺少内核可执行体：${KERNEL}`);
@@ -76,6 +77,7 @@ const requests = [
       workspace: outPath,
       data_home: path.dirname(outPath),
       resource_home: ROOT,
+      model_dir: modelDir,
     },
   },
   {
@@ -140,7 +142,16 @@ const requests = [
 
 const child = spawn(
   KERNEL,
-  ['--workspace', outPath, '--data-home', path.dirname(outPath), '--resource-home', ROOT],
+  [
+    '--workspace',
+    outPath,
+    '--data-home',
+    path.dirname(outPath),
+    '--resource-home',
+    ROOT,
+    '--model-dir',
+    modelDir,
+  ],
   {
     stdio: ['pipe', 'pipe', 'pipe'],
   },

@@ -12,6 +12,7 @@
     "build": "pnpm --filter @cbr-maw/contracts build && pnpm --filter @cbr-maw/core build && pnpm --filter @cbr-maw/design-system build && pnpm --filter @cbr-maw/cli build && pnpm --filter @cbr-maw/desktop build",
     "build:desktop": "pnpm run build && pnpm run build:demo",
     "package:desktop:linux": "pnpm run build:desktop && pnpm --filter @cbr-maw/desktop package:linux",
+    "package:desktop:win": "pnpm run build:desktop && pnpm --filter @cbr-maw/desktop package:win",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "biome lint .",
@@ -31,7 +32,8 @@
     "prompts:test": "node tools/prompts_test.mjs",
     "build:campaigns": "node tools/build_campaigns.mjs",
     "seed:workspace": "node tools/seed_workspace.mjs",
-    "build:demo": "node tools/build_demo_db.mjs"
+    "models:prefetch": "node tools/prefetch_embedding_model.mjs",
+    "build:demo": "pnpm run models:prefetch && node tools/build_demo_db.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

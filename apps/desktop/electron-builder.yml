@@ -17,6 +17,9 @@ files:
 extraResources:
   - from: ../../build/bin
     to: build/bin
+    filter:
+      - '**/*'
+      - '!**/*~'
   - from: ../../configs
     to: configs
   - from: ../../contracts
@@ -36,19 +39,31 @@ extraResources:
       - '!models/**'
   - from: ../../data/knowledge
     to: data/knowledge
+  # 语义检索与记忆使用随包模型，首次启动不依赖 Hugging Face 下载。
+  # 内核读取根目录 model.onnx；onnx/ 只是预取源文件，不重复打入安装包。
+  - from: ../../data/models/bge-small-zh-v1.5
+    to: data/models/bge-small-zh-v1.5
+    filter:
+      - '**/*'
+      - '!onnx'
+      - '!onnx/**'
+      - '!*.download-*'
 win:
   icon: ../../assets/icon.png
   target:
     - nsis
     - portable
 nsis:
-  oneClick: false
+  oneClick: true
   perMachine: false
-  allowToChangeInstallationDirectory: true
+  runAfterFinish: true
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: CBR-MAW
   deleteAppDataOnUninstall: false
+  artifactName: ${productName}-${version}-${os}-${arch}-Setup.${ext}
+portable:
+  artifactName: ${productName}-${version}-${os}-${arch}-Portable.${ext}
 linux:
   icon: ../../assets/icon.png
   category: Office

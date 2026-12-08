@@ -35,16 +35,16 @@ Windows 和 macOS 安装包未签名。Windows 可能显示 SmartScreen 来源�
 安装包按 `electron-builder.yml` 的 `artifactName` 生成：
 
 ```text
-CBR-MAW-<version>-<os>-<arch>.<ext>
+CBR-MAW-<version>-<os>-<arch>-<variant>.<ext>
 ```
 
 | 平台 | 格式 |
 | --- | --- |
 | Linux | AppImage、deb、pacman |
-| Windows | NSIS 安装器（可选安装目录，默认当前用户安装） |
+| Windows | 当前用户一键安装器（`Setup`）、可选安装目录安装器（`Setup-Assisted`）、免安装程序（`Portable`） |
 | macOS | 未签名 dmg |
 
-Windows NSIS 安装器提供可选安装目录、开始菜单入口和桌面快捷方式；卸载时保留用户数据。Linux 提供 AppImage、deb 和 pacman 包。Debian 包会声明 Electron 运行所需的系统依赖。
+Windows 安装器创建开始菜单和桌面快捷方式，卸载时保留用户数据。`Portable` 不写安装目录，但仍使用同一用户数据目录。Linux 提供 AppImage、deb 和 pacman 包。Debian 包会声明 Electron 运行所需的系统依赖。
 
 ## Release 正文
 
