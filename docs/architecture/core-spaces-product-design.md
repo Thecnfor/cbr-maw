@@ -176,7 +176,7 @@
 1. `situation.overview` 扩展：`horizons`（`signal.compute`）、`actor_snapshot`（最近 run `role_cards`，带 run_id/as_of）、`todos`（六源聚合）、维度 `series_id/source/delta_basis`；全部标 `derived_from = snapshot_id`。
 2. `research.validation` 聚合：`configuration / metrics(值,CI,p,n,显著性) / crises(逐日) / baselines / snapshot_hash / limitations`。
 3. 预警表现层由 kernel 新增 Rust `eval.*` 方法：`eval.prediction`（分期限 PR-AUC / 前 10% 召回 / Brier / ECE / 事件级提前期）与 `eval.paired_ci`（配对 bootstrap，默认 1000 次重抽样）；输入为 forecast 概率 + 冻结阈值标签 + 固定评估日集合，零 LLM、同输入同输出；按契约优先顺序三语言同步并过 `verify:contracts` 与 `cargo test`。
-4. 演示数据：2015–2025 日频 CFSI 与 5 情景窗口；评估日集合与标签口径入 manifest；全程标 `demo`；不构造 100% 命中。
+4. 评估数据：由服务端提供日频 CFSI 与危机情景窗口；评估日集合与标签口径随数据集版本下发；标明数据来源与评估区间，不构造 100% 命中。
 5. 传输：桌面端 oRPC `MessagePort` 直连，不监听本地 HTTP 端口。
 
 ## 8. 不做什么

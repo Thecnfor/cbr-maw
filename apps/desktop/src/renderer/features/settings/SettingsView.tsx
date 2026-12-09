@@ -1,4 +1,4 @@
-import { Badge, Button, SegmentedControl, Select, Spinner, StatusDot } from '@cbr-maw/design-system';
+import { Badge, Button, SegmentedControl, Select, StatusDot } from '@cbr-maw/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { gsap } from 'gsap';
@@ -297,9 +297,8 @@ export const SettingsView: React.FC = () => {
                   }
                 />
                 {campaigns.length === 0 ? (
-                  <div className="flex items-center gap-2 py-6 text-dense text-[var(--text-tertiary)]">
-                    <Spinner />
-                    正在读取关卡…
+                  <div className="py-6 text-dense text-[var(--text-tertiary)]">
+                    历史危机情景将由服务端提供，当前数据源尚未接入。
                   </div>
                 ) : (
                   <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--surface-base)]">

@@ -4,14 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 
 /**
- * `pnpm prompts:test` —— Prompt 渲染快照 + 硬约束断言。
+ * `pnpm prompts:test` —— Prompt 渲染与硬约束断言。
  *
  * 不依赖 LLM：用占位值渲染每个 prompt，检查
  * 1. 渲染后不残留 {{变量}}；
- * 2. 不含被禁止的确定性表述（必涨/必跌/稳赚）；
- * 3. 输出快照写入 `configs/prompts/__snapshots__/`，变更需显式更新。
+ * 2. 不含被禁止的确定性表述（必涨/必跌/稳赚）。
  *
- * `--update` 重写快照。
+ * 快照是本地生成的审阅产物，不随 Git 分发：
+ * - `--check` 额外要求已有快照与当前渲染结果逐字一致；
+ * - `--update` 重写快照。
  */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,6 +22,11 @@ const VAR_RE = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
 const FORBIDDEN = ['必涨', '必跌', '稳赚'];
 
 const update = process.argv.includes('--update');
+const checkSnapshot = process.argv.includes('--check');
+if (update && checkSnapshot) {
+  console.error('--update 与 --check 不能同时使用');
+  process.exit(2);
+}
 const registry = parseYaml(fs.readFileSync(path.join(PROMPTS_DIR, 'registry.yaml'), 'utf8'));
 const declaredFragments = registry.fragments ?? {};
 
@@ -31,7 +37,7 @@ function fragmentPath(ref) {
   return path.join(PROMPTS_DIR, 'fragments', category, `${name}.md`);
 }
 
-fs.mkdirSync(SNAP_DIR, { recursive: true });
+if (update) fs.mkdirSync(SNAP_DIR, { recursive: true });
 
 const problems = [];
 let written = 0;
@@ -68,13 +74,17 @@ for (const prompt of registry.prompts ?? []) {
   }
 
   const snapFile = path.join(SNAP_DIR, `${prompt.id}.md`);
-  if (update || !fs.existsSync(snapFile)) {
+  if (update) {
     fs.writeFileSync(snapFile, rendered, 'utf8');
     written++;
-  } else {
-    const prev = fs.readFileSync(snapFile, 'utf8').replace(/\r\n/g, '\n');
-    if (prev !== rendered) {
-      problems.push(`${prompt.id}: 快照不一致（如属预期变更，运行 pnpm prompts:test -- --update）`);
+  } else if (checkSnapshot) {
+    if (!fs.existsSync(snapFile)) {
+      problems.push(`${prompt.id}: 快照不存在（先运行 pnpm prompts:test -- --update）`);
+    } else {
+      const prev = fs.readFileSync(snapFile, 'utf8').replace(/\r\n/g, '\n');
+      if (prev !== rendered) {
+        problems.push(`${prompt.id}: 快照不一致（如属预期变更，运行 pnpm prompts:test -- --update）`);
+      }
     }
   }
   checked++;
@@ -85,4 +95,5 @@ if (problems.length) {
   console.error(`\nprompts:test 失败：${problems.length} 个问题`);
   process.exit(1);
 }
-console.log(`prompts:test 通过：${checked} 个 prompt（新写入快照 ${written} 个）`);
+const mode = update ? `已写入快照 ${written} 个` : checkSnapshot ? '本地快照一致' : '未启用快照比对';
+console.log(`prompts:test 通过：${checked} 个 prompt（${mode}）`);

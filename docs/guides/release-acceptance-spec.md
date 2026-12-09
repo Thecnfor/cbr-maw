@@ -61,7 +61,7 @@ pnpm typecheck && pnpm check && pnpm knip && pnpm arch:check
 pnpm test && pnpm prompts:lint && pnpm prompts:test
 pnpm smoke:aci && pnpm smoke:gateway && pnpm smoke:desktop
 pnpm eval:gates
-pnpm build:demo && pnpm build && pnpm package:desktop:linux
+pnpm models:prefetch && pnpm build && pnpm package:desktop:linux
 ```
 
 交付物包括：本验收规范、自动化验收脚本、完整验收报告（含实测数据与修复清单）以及 Linux 安装包产物（不自动 `git push` 或打发布 tag）。

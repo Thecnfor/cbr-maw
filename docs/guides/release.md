@@ -8,6 +8,8 @@
 - `services/kernel/Cargo.toml` 与 `Cargo.lock` 中的 `cbr-kernel` 包版本
 - `README.md` 的版本徽章
 
+发布前确认安装包能访问目标环境的服务端数据接口；业务数据不随安装包分发，也不要求 CI 准备种子、演示库或历史危机档案。
+
 ```bash
 pnpm version:sync 1.2.0-beta.1  # 写入 VERSION 并同步上述位置
 pnpm version:check              # CI 校验一致性
@@ -60,7 +62,9 @@ push `v*` tag 触发 [`.github/workflows/release.yml`](../../.github/workflows/r
 
 - 三平台矩阵构建：`ubuntu-latest`、`windows-latest`、`macos-latest`
 - 每个平台编译 Rust 内核与 Go 采集器到 `build/bin/`
-- `pnpm build` → `pnpm build:demo` → `electron-builder`
+- `pnpm build` → `pnpm models:prefetch` → `electron-builder`
+- PR CI 在合并前分别构建 Linux、Windows、macOS 安装包，并检查预期格式均已生成
+- alpha 包不要求代码签名或 notarization
 - 产物上传到同一个 GitHub Release
 - Release 附件包含 `SHA256SUMS`
 - 带预发布标识（例如 `-alpha.1`、`-beta.1`）的版本创建 GitHub prerelease

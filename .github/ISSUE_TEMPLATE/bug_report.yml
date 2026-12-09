@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        先搜索已有 issue，并在最新 `develop` 上确认能否复现。缺少 sidecar、未构建演示库、窗口启动问题先看[排障指南](https://github.com/Thecnfor/cbr-maw/blob/develop/docs/guides/troubleshooting.md)。
+        先搜索已有 issue，并在最新 `develop` 上确认能否复现。缺少 sidecar、空工作区、窗口启动问题先看[排障指南](https://github.com/Thecnfor/cbr-maw/blob/develop/docs/guides/troubleshooting.md)。
         不要提交密钥、会话原文、个人信息或未脱敏的金融数据。
 
   - type: textarea
@@ -23,7 +23,7 @@ body:
       label: 最小复现步骤
       placeholder: |
         1. 使用全新本地配置启动
-        2. 执行 pnpm build:demo && pnpm dev
+        2. 执行 pnpm install && pnpm dev
         3. 进入「研判」并点击…
         4. 观察到…
     validations:
