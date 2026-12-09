@@ -17,7 +17,7 @@
 | 理解研判 Harness、X-AlertAgent 四模块与 HITL | [研判 Harness 架构](architecture/investigation-harness.md) |
 | 理解领域数据融合与极致思维链（CoT） | [领域数据融合与 CoT 设计](architecture/domain-data-and-cot-design.md) |
 | 理解网页采集、多模态编译、离线 OCR 与冷热归档 | [网页采集与多模态归档架构](architecture/crawler-architecture.md) |
-| 改态势 / 研判 / 研究三个核心空间 | [三大核心空间产品设计](architecture/core-spaces-product-design.md) |
+| 改态势 / 研判 / 研究三个核心空间，规划批量研究 | [三大核心空间产品设计](architecture/core-spaces-product-design.md#65-科学批量研究边界) |
 | 打 tag、发版本、看产物命名 | [发布指南](guides/release.md) |
 | 上线前全链路验收规范 | [上线前最终联调验收规范](guides/release-acceptance-spec.md) |
 | 上线前最终联调验收报告 | [上线前最终联调验收报告](guides/release-acceptance-report.md) |
