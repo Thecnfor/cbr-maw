@@ -1,4 +1,4 @@
-import type { AgentMessage, PendingAction } from '@cbr-maw/contracts';
+import type { AgentMessage, ChatQuoteInput, PendingAction } from '@cbr-maw/contracts';
 import { Badge, Button, cn, formatTokenCount, IconButton, Spinner, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -20,36 +20,13 @@ import { useUiStore } from '../../store/ui';
 import type { OpenUiAction } from './AssistantContent';
 import { ChatComposer } from './ChatComposer';
 import { ConversationView } from './ConversationView';
+import { DropOverlay } from './DropOverlay';
 import { ResourceDetailProvider } from './ResourceDetail';
 import { SuggestionChips } from './SuggestionChips';
+import { DreamMetric, MetricTile, readPerf } from './stageInsightBits';
+import { useAttachmentStaging } from './useAttachmentStaging';
+import { useFileDrop } from './useFileDrop';
 import { usePageSuggestions } from './usePageSuggestions';
-
-/**
- * AI 工作台（全屏）。
- *
- * 与侧舱共用同一个会话运行时与同一套对话组件；右侧「本轮洞察」只保留
- * 指标、引用、记忆与复盘，工具过程交给对话内的时间线，避免两处重复。
- */
-
-function readPerf(dream: AgentDreamResponse, key: string): string {
-  const perf = (dream.performance ?? {}) as Record<string, unknown>;
-  const raw = perf[key];
-  return typeof raw === 'number' ? raw.toFixed(2) : '—';
-}
-
-const MetricTile: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2 py-1.5">
-    <div className="text-meta text-[var(--text-tertiary)]">{label}</div>
-    <div className="font-mono-code text-dense text-[var(--text-primary)]">{value}</div>
-  </div>
-);
-
-const DreamMetric: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="flex items-center justify-between text-meta">
-    <span className="text-[var(--text-secondary)]">{label}</span>
-    <span className="font-mono-code text-[var(--text-primary)]">{value}</span>
-  </div>
-);
 
 export const AgentStage: React.FC = () => {
   const navigate = useNavigate();
@@ -69,14 +46,18 @@ export const AgentStage: React.FC = () => {
   const stop = useChatStore((s) => s.stop);
   const switchVersion = useChatStore((s) => s.switchVersion);
   const setDraft = useChatStore((s) => s.setDraft);
+  const addQuotes = useChatStore((s) => s.addQuotes);
+  const setQuotes = useChatStore((s) => s.setQuotes);
 
   const [dream, setDream] = useState<AgentDreamResponse | null>(null);
   const [dreamBusy, setDreamBusy] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
-  const runAppCommand = useAppCommand();
   const evidenceResolver = useMemo(() => makeEvidenceResolver(currentCard), [currentCard]);
+  const runAppCommand = useAppCommand();
   const [editingUser, setEditingUser] = useState<AgentMessage | null>(null);
+  const handleFiles = useAttachmentStaging();
+  const { dragging, dropProps } = useFileDrop(handleFiles);
   const drawerOpen = useUiStore((s) => s.processDrawerOpen);
   const setDrawerOpen = useUiStore((s) => s.setProcessDrawerOpen);
   const drawerLayout = useUiStore((s) => s.drawerLayout);
@@ -165,23 +146,23 @@ export const AgentStage: React.FC = () => {
     }
     setDream(null);
     if (editingUser) {
-      void editUser(id, editingUser.id, text, requestContext());
+      void editUser(id, editingUser.id, text, requestContext(), slice?.quotes ?? []);
       setEditingUser(null);
       return;
     }
     void send(id, text, requestContext());
   };
 
-  const quote = (text: string) => {
+  const quote = (input: ChatQuoteInput) => {
     if (!sessionId) return;
-    const current = slice?.draft ?? '';
-    setDraft(sessionId, `${current}${current ? '\n\n' : ''}> ${text}`);
+    addQuotes(sessionId, [input]);
   };
 
   const startEdit = (message: AgentMessage) => {
     if (!sessionId) return;
     setEditingUser(message);
     setDraft(sessionId, message.content);
+    setQuotes(sessionId, message.quotes ?? []);
   };
 
   const runDream = async () => {
@@ -319,7 +300,11 @@ export const AgentStage: React.FC = () => {
           )}
         >
           <Panel id="stage" minSize={420} className="min-w-0">
-            <section className="@container flex h-full min-w-0 flex-col bg-[var(--surface-sunken)]">
+            <section
+              className="@container relative flex h-full min-w-0 flex-col bg-[var(--surface-sunken)]"
+              {...dropProps}
+            >
+              <DropOverlay visible={dragging} />
               <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -376,7 +361,10 @@ export const AgentStage: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setEditingUser(null);
-                            if (sessionId) setDraft(sessionId, '');
+                            if (sessionId) {
+                              setDraft(sessionId, '');
+                              setQuotes(sessionId, []);
+                            }
                           }}
                           className="shrink-0 rounded p-0.5 hover:text-[var(--text-primary)]"
                         >

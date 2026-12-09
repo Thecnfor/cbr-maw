@@ -1,11 +1,15 @@
+import type { ChatQuoteInput } from '@cbr-maw/contracts';
 import { Button, Surface, Tooltip } from '@cbr-maw/design-system';
 import { Copy, Quote } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { copyText } from '../../lib/clipboard';
 
 interface SelectionState {
   text: string;
+  messageId: string | null;
+  role: 'user' | 'assistant' | 'page';
   left: number;
   top: number;
 }
@@ -18,8 +22,9 @@ interface SelectionState {
  */
 export const SelectionActions: React.FC<{
   containerRef: React.RefObject<HTMLElement | null>;
-  onQuote: (text: string) => void;
-}> = ({ containerRef, onQuote }) => {
+  onQuote: (quote: ChatQuoteInput) => void;
+  messageId?: string | null;
+}> = ({ containerRef, onQuote, messageId = null }) => {
   const [selection, setSelection] = useState<SelectionState | null>(null);
   const [copied, setCopied] = useState(false);
   const hideTimer = useRef<number | null>(null);
@@ -44,11 +49,19 @@ export const SelectionActions: React.FC<{
         hide();
         return;
       }
+      const anchor =
+        range.commonAncestorContainer instanceof Element
+          ? range.commonAncestorContainer
+          : range.commonAncestorContainer.parentElement;
+      const messageEl = anchor?.closest<HTMLElement>('[data-message-id]');
       const rect = range.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
       setCopied(false);
+      const role = messageEl?.dataset.msgRole;
       setSelection({
         text,
+        messageId: messageEl?.dataset.messageId ?? messageId,
+        role: role === 'user' || role === 'assistant' ? role : 'page',
         left: Math.min(window.innerWidth - 24, Math.max(24, rect.left + rect.width / 2)),
         top: Math.max(48, rect.top - 8),
       });
@@ -69,7 +82,7 @@ export const SelectionActions: React.FC<{
       window.removeEventListener('resize', hide);
       if (hideTimer.current) window.clearTimeout(hideTimer.current);
     };
-  }, [containerRef]);
+  }, [containerRef, messageId]);
 
   if (!selection) return null;
 
@@ -87,7 +100,7 @@ export const SelectionActions: React.FC<{
           size="sm"
           className="h-6 px-1.5 text-meta"
           onClick={() => {
-            void navigator.clipboard?.writeText(selection.text);
+            void copyText(selection.text);
             setCopied(true);
             window.setTimeout(() => setSelection(null), 300);
           }}
@@ -102,7 +115,11 @@ export const SelectionActions: React.FC<{
           size="sm"
           className="h-6 px-1.5 text-meta"
           onClick={() => {
-            onQuote(selection.text);
+            onQuote({
+              text: selection.text,
+              message_id: selection.messageId,
+              role: selection.role,
+            });
             setSelection(null);
           }}
         >

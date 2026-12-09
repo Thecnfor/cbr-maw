@@ -299,15 +299,29 @@ export async function handleVerbRead(
   }
 
   if (parsed.scheme === 'kb') {
-    try {
-      const res = (await deps.kernel.request('doc.read', {
-        uri: input.uri,
+    const readDoc = (uri: string) =>
+      deps.kernel.request('doc.read', {
+        uri,
         as_of: ctx.asOf,
         pit_strict: ctx.pitStrict,
         offset,
         limit,
         ...(input.cursor ? { cursor: input.cursor } : {}),
-      })) as DocReadKernelResponse;
+      }) as Promise<DocReadKernelResponse>;
+    try {
+      let res: DocReadKernelResponse;
+      try {
+        res = await readDoc(input.uri);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        // 早期附件回执把 doc_id 直接拼成了 kb://<doc_id>。仅在明显是文档 ID
+        // 且按分片读取不存在时重试文档正文，不把任意 miss 都伪装成成功。
+        const legacyDocId = /^doc_[A-Za-z0-9]+$/.test(parsed.path) && message.includes('不存在');
+        if (!legacyDocId) throw err;
+        const documentUri = `kb://doc/${parsed.path}`;
+        res = await readDoc(documentUri);
+        return formatDocReadResult(documentUri, 'kb', ctx, res);
+      }
       return formatDocReadResult(input.uri, 'kb', ctx, res);
     } catch (err) {
       const kind = (err as { kind?: string })?.kind;

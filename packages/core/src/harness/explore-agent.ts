@@ -7,6 +7,7 @@ import {
   type UiTemplate,
 } from '../llm/control-points.js';
 import { type RetryProgress, withProgressiveRetry } from '../llm/progressive-retry.js';
+import { pruneExploreMessages } from './explore-context.js';
 import { buildEvidenceSummary } from './explore-summary.js';
 import {
   applyRelevanceFilter,
@@ -21,7 +22,7 @@ import { VirtualWorkspace } from './virtual-workspace.js';
 export { applyRelevanceFilter, buildAciContext, buildEvidenceSummary, buildToolset, type ExploreAgentDeps };
 
 import { SECRET_ENV_KEYS } from '@cbr-maw/contracts';
-import { pruneMessages, ToolLoopAgent } from 'ai';
+import { ToolLoopAgent } from 'ai';
 
 /**
  * 探索轨道。
@@ -181,10 +182,7 @@ export async function runExploreTurn(
       return {
         // 用当前完整消息状态做裁剪：只拼 steps.response 会丢掉原始用户问题，
         // 模型后续步骤就会忘记自己在回答什么。保留末条推理段。
-        messages: pruneMessages({
-          messages,
-          toolCalls: 'before-last-2-messages',
-        }),
+        messages: pruneExploreMessages(messages),
       };
     },
   });
