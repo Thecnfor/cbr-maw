@@ -1,7 +1,7 @@
 import type { MarketColorConvention } from '@cbr-maw/contracts';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { uiRuntimeFlags } from '../lib/desktop';
+import { desktopBridge, uiRuntimeFlags } from '../lib/desktop';
 
 export type Theme = 'dark' | 'light';
 export type ThemePreference = Theme | 'system';
@@ -20,9 +20,30 @@ function initialTheme(): Theme {
   return systemTheme();
 }
 
+/**
+ * WCO 与窗口底色由 OS 绘制，CSS 令牌管不到；主题一变就把当前令牌算出的颜色回传 Main。
+ * 浏览器 / 纯 dev 下没有桌面桥，静默跳过。
+ */
+function syncWindowChrome() {
+  const bridge = desktopBridge();
+  if (!bridge?.setWindowChrome || typeof getComputedStyle !== 'function') return;
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  const chrome = {
+    overlayColor: read('--surface-base'),
+    overlaySymbolColor: read('--text-primary'),
+    backgroundColor: read('--surface-sunken'),
+  };
+  // 样式表尚未就绪时读到空值，宁可保留 Main 的深色默认值也不传半截颜色。
+  if (chrome.overlayColor && chrome.overlaySymbolColor && chrome.backgroundColor) {
+    bridge.setWindowChrome(chrome);
+  }
+}
+
 export function applyTheme(theme: Theme) {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = theme;
+    syncWindowChrome();
   }
 }
 

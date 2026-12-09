@@ -466,6 +466,7 @@ export const AiDock: React.FC = () => {
                   <span className="min-w-0 flex-1 truncate">编辑后重新提问</span>
                   <button
                     type="button"
+                    aria-label="取消编辑"
                     onClick={() => {
                       setEditingUser(null);
                       if (sessionId) {
