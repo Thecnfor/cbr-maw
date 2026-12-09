@@ -6,6 +6,7 @@ import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell } f
 import { BRIDGE_CONNECT_CHANNEL, type DesktopBridge, startDesktopBridge } from './bridge.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
+import { parseWindowChrome, WINDOW_CHROME_CHANNEL } from './window-chrome.js';
 import {
   loadWindowState,
   MIN_WINDOW_HEIGHT,
@@ -94,6 +95,8 @@ function createWindow(dataHome: string, resourceHome: string) {
     minHeight: MIN_WINDOW_HEIGHT,
     // macOS 保留原生红绿灯（trafficLightPosition 与 44px 顶栏对齐）；
     // Windows/Linux 用 hidden + 自绘按钮，overlay 颜色与 --surface-base 一致。
+    // 这里的颜色只是首帧默认值（深色令牌）；渲染进程拿到真实主题后会经
+    // `cbr:window:chrome` 回传，避免浅色主题下留一块深色标题栏。
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,
     titleBarOverlay:
@@ -281,6 +284,21 @@ app.whenReady().then(() => {
     else mainWin?.maximize();
   });
   ipcMain.handle('cbr:window:close', () => mainWin?.close());
+
+  // 主题切换后由主窗口渲染进程回传 OS 绘制的底色与 WCO 配色（见 window-chrome.ts）。
+  ipcMain.on(WINDOW_CHROME_CHANNEL, (event, payload: unknown) => {
+    if (!mainWin || mainWin.isDestroyed() || event.sender !== mainWin.webContents) return;
+    const chrome = parseWindowChrome(payload);
+    if (!chrome) return;
+    mainWin.setBackgroundColor(chrome.backgroundColor);
+    if (process.platform === 'win32') {
+      mainWin.setTitleBarOverlay({
+        color: chrome.overlayColor,
+        symbolColor: chrome.overlaySymbolColor,
+        height: 48,
+      });
+    }
+  });
   ipcMain.handle('cbr:secrets:hasKey', async () => Boolean(await secrets.get('DEEPSEEK_API_KEY')));
 
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。

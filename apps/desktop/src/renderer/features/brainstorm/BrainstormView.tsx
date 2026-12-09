@@ -153,7 +153,13 @@ export const BrainstormView: React.FC = () => {
             type="button"
             onClick={openThread}
             disabled={busy}
-            className="h-9 shrink-0 rounded-md bg-[var(--accent-primary)] px-4 text-body font-medium text-[var(--accent-ink)] transition-opacity duration-[var(--dur-fast)] disabled:opacity-60"
+            className={cn(
+              'h-9 shrink-0 rounded-md px-4 text-body font-medium transition-colors duration-[var(--dur-fast)] disabled:opacity-60',
+              // 同一屏只留一个主操作：没有线程时「开启群聊」是唯一动作，有线程后让位给「发送」。
+              thread
+                ? 'border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                : 'bg-[var(--accent-primary)] text-[var(--accent-ink)]',
+            )}
           >
             开启群聊
           </button>
