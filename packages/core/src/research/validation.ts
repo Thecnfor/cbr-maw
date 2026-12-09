@@ -31,18 +31,6 @@ export interface CrisisCaseResult {
   unavailable_reason?: string;
 }
 
-let crisisCache: { key: string; at: number; data: CrisisCaseResult[] } | null = null;
-
-function zipRows(columns: string[] = [], rows: unknown[][] = []) {
-  return rows.map((row) => {
-    const obj: Record<string, unknown> = {};
-    columns.forEach((col, i) => {
-      obj[col] = row[i];
-    });
-    return obj;
-  });
-}
-
 export async function computeWilsonInterval(
   runtime: CoreRuntime,
   k: number,
@@ -74,42 +62,13 @@ export async function getBacktestSummary(
 
 export async function getCrisisSeries(
   runtime: CoreRuntime,
-  id: string,
+  _id: string,
   start?: string,
   end?: string,
 ): Promise<Record<string, unknown>> {
-  const manifestPath = path.join(runtime.repoRoot, 'data/campaigns/manifest.json');
-  if (fs.existsSync(manifestPath)) {
-    const campaigns = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as CampaignMeta[];
-    const camp = campaigns.find((x) => x.id === id);
-    if (camp) {
-      const winStart = start ?? camp.window_start;
-      const winEnd =
-        end ??
-        (() => {
-          const d = new Date(camp.as_of);
-          d.setDate(d.getDate() + 28);
-          return d.toISOString().slice(0, 10);
-        })();
-      const raw = (await runtime.kernel.raw.request('db.query', {
-        view: 'cfsi_history',
-        as_of: `${winEnd}T23:59:59+08:00`,
-        filters: { start: winStart, end: winEnd },
-        limit: 400,
-      })) as { columns?: string[]; rows?: unknown[][] };
-      return {
-        campaign_id: camp.id,
-        title: camp.title,
-        as_of: camp.as_of,
-        window_start: winStart,
-        window_end: winEnd,
-        rows: zipRows(raw?.columns, raw?.rows),
-      };
-    }
-  }
   return await runtime.kernel.dbQuery({
     view: 'cfsi_history',
-    filters: { ...(id ? { series_id: id } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}) },
+    filters: { ...(start ? { start } : {}), ...(end ? { end } : {}) },
     limit: 1000,
   });
 }
@@ -134,11 +93,11 @@ export async function getResearchValidation(runtime: CoreRuntime, requestedAsOf?
     }
   }
 
-  const manifestPath = path.join(runtime.repoRoot, 'data/campaigns/manifest.json');
-  const campaigns: CampaignMeta[] = fs.existsSync(manifestPath)
-    ? (JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as CampaignMeta[])
-    : [];
-  const campaignDays = campaigns.map((x) => (x.date || x.as_of).slice(0, 10)).sort();
+  // 历史情景由服务端研究数据源提供；仓库不再内置危机清单。
+  const campaigns: CampaignMeta[] = [];
+  const campaignDays: string[] = [];
+  const crisisStatus = 'not_connected' as const;
+  const crisisReason = 'E_DATA_MISSING: 历史危机情景由服务端提供，当前数据源尚未接入';
 
   const cfg = runtime.slotRouter.getConfig();
   const configuration = {
@@ -370,93 +329,11 @@ export async function getResearchValidation(runtime: CoreRuntime, requestedAsOf?
     ],
   };
 
-  const shiftDay = (iso: string, days: number): string => {
-    const d = new Date(iso);
-    d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
-  };
-  const rank: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
-  const cacheKey = campaignDays.join('|');
-  const cachedCrisis =
-    crisisCache && crisisCache.key === cacheKey && Date.now() - crisisCache.at < 10 * 60_000
-      ? crisisCache.data
-      : null;
-
-  const crises =
-    cachedCrisis ??
-    (await Promise.all(
-      campaigns.map(async (camp): Promise<CrisisCaseResult> => {
-        const dayStr = (camp.date || camp.as_of).slice(0, 10);
-        let baseline: { level: string; cfsi: number } | null = null;
-        try {
-          const res = await runtime.kernel.raw.request<{ level?: string; cfsi?: number }>(
-            'cfsi.compute',
-            { as_of: camp.as_of },
-            30_000,
-          );
-          if (res?.level) baseline = { level: res.level, cfsi: Number(res.cfsi ?? 0) };
-        } catch {
-          baseline = null;
-        }
-        if (!baseline) {
-          return {
-            campaign_id: camp.id,
-            title: camp.title,
-            as_of: dayStr,
-            baseline: null,
-            first_warning_day: null,
-            lead_time_days: null,
-            hit: null,
-            max_probability: null,
-            horizons: [],
-            unavailable_reason: '该时点 CFSI 不可计算（数据不足），不展示替代值',
-          };
-        }
-        const horizons: CrisisHorizon[] = [];
-        for (const [h, offset] of [
-          [5, 7],
-          [10, 14],
-          [20, 28],
-        ] as const) {
-          try {
-            const res = await runtime.kernel.raw.request<{ level?: string }>(
-              'cfsi.compute',
-              { as_of: shiftDay(camp.as_of, offset) },
-              30_000,
-            );
-            const level = res?.level ?? null;
-            horizons.push({
-              h,
-              dayOffset: offset,
-              level,
-              reachedHigh: level ? rank[level] >= 2 : null,
-            });
-          } catch {
-            horizons.push({ h, dayOffset: offset, level: null, reachedHigh: null });
-          }
-        }
-        const firstHigh = horizons.find((x) => x.reachedHigh === true);
-        return {
-          campaign_id: camp.id,
-          title: camp.title,
-          as_of: dayStr,
-          baseline,
-          first_warning_day: firstHigh ? shiftDay(camp.as_of, firstHigh.dayOffset) : null,
-          lead_time_days: firstHigh ? firstHigh.dayOffset : null,
-          hit: rank[baseline.level] >= 2 && horizons.some((x) => x.reachedHigh === true),
-          max_probability: null,
-          horizons,
-        };
-      }),
-    ));
-  if (!cachedCrisis) {
-    crisisCache = { key: cacheKey, at: Date.now(), data: crises };
-  }
-
-  const scored = crises.filter((x) => x.baseline);
-  const predictedHigh = scored.filter((x) => rank[x.baseline?.level ?? ''] >= 2).length;
-  const hits = scored.filter((x) => x.hit).length;
-  const hitCi = await safeWilson(hits, predictedHigh);
+  const crises: CrisisCaseResult[] = [];
+  const scored: CrisisCaseResult[] = [];
+  const predictedHigh = 0;
+  const hits = 0;
+  const hitCi = null;
 
   const reports = [...runtime.experimentStore.values()];
   const latestReport = reports.length ? reports[reports.length - 1] : null;
@@ -516,9 +393,9 @@ export async function getResearchValidation(runtime: CoreRuntime, requestedAsOf?
       hits,
       hit_rate: predictedHigh > 0 ? hits / predictedHigh : null,
       hit_rate_ci: hitCi,
-      note:
-        '5 个样本，不足以做显著性检验；命中率只描述这批历史情景，不外推为准确率。' +
-        '最大概率需接通逐日 signal.compute，当前显示「未接入」。',
+      status: crisisStatus,
+      reason: crisisReason,
+      note: '历史危机清单与回放由服务端研究数据源提供；接入前不展示本地样例或替代值。',
     },
     baselines,
     limitations,

@@ -28,7 +28,7 @@ main ──hotfix/*──> PR 回 main ──回合 develop
 
 ### 提交前
 
-先搜索已有 issue，并在最新 `develop` 上复现。标准路径是 `pnpm install && pnpm build:demo && pnpm dev`；sidecar、演示库和启动问题先看 [排障](docs/guides/troubleshooting.md)。
+先搜索已有 issue，并在最新 `develop` 上复现。标准路径是 `pnpm install && pnpm dev`；sidecar、空工作区和启动问题先看 [排障](docs/guides/troubleshooting.md)。
 
 Bug 报告必须包含：实际现象、预期行为、最小复现步骤、运行方式、版本或提交、操作系统、完整脱敏报错。不要提交密钥、用户会话或原始金融数据。
 

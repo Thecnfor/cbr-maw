@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildDualPathMeasure,
@@ -7,6 +10,7 @@ import {
   evaluateMoeExperts,
   semanticize8Dimensions,
 } from './index.js';
+import { getResearchValidation } from './research/validation.js';
 
 describe('M2 research engines (PRD v3.5)', () => {
   it('FR-02: semanticizes 8 dimensions and marks missing without filling 0', () => {
@@ -60,5 +64,35 @@ describe('M2 research engines (PRD v3.5)', () => {
       realizedHighStress: true,
     });
     expect(upd.new_weight).toBeGreaterThan(1.0);
+  });
+
+  it('marks historical crises as server data unavailable instead of synthesizing cases', async () => {
+    const dataHome = fs.mkdtempSync(path.join(os.tmpdir(), 'cbr-research-no-data-'));
+    try {
+      const runtime = {
+        dataHome,
+        slotRouter: { getConfig: () => ({ provider: 'test', model: 'test' }) },
+        kernel: {
+          raw: { request: async () => Promise.reject(new Error('kernel unavailable')) },
+          evalWilsonCi: async () => ({ ci_low: 0, ci_high: 0 }),
+          evalMeanCi: async () => ({ ci_low: null, ci_high: null }),
+        },
+        experimentStore: new Map(),
+      };
+      const result = await getResearchValidation(runtime as never);
+      expect(result.crises).toEqual([]);
+      expect(result.crisis_summary).toMatchObject({
+        total: 0,
+        predicted_high: 0,
+        hits: 0,
+        hit_rate: null,
+        status: 'not_connected',
+      });
+      expect(result.crisis_summary.reason).toContain('E_DATA_MISSING');
+      expect(result.configuration.sample_start).toBeNull();
+      expect(result.configuration.eval_date_count).toBe(0);
+    } finally {
+      fs.rmSync(dataHome, { recursive: true, force: true });
+    }
   });
 });

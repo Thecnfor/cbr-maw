@@ -24,21 +24,7 @@ extraResources:
     to: configs
   - from: ../../contracts
     to: contracts
-  - from: ../../data/campaigns
-    to: data/campaigns
-  # 教程演示库：随包分发，教程启动时直接拷贝（现场灌需 2 分钟以上）
-  - from: ../../data/demo
-    to: data/demo
-    filter:
-      - demo.duckdb
-  - from: ../../data/demo/demo.duckdb.memory
-    to: data/demo/demo.duckdb.memory
-    filter:
-      - '**/*'
-      - '!models'
-      - '!models/**'
-  - from: ../../data/knowledge
-    to: data/knowledge
+  # 业务观测、历史情景、知识库与演示工作区由服务端提供，不打入安装包。
   # 语义检索与记忆使用随包模型，首次启动不依赖 Hugging Face 下载。
   # 内核读取根目录 model.onnx；onnx/ 只是预取源文件，不重复打入安装包。
   - from: ../../data/models/bge-small-zh-v1.5

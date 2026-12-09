@@ -76,19 +76,13 @@ export const knowledgeRouter = base.router({
       }
       return { ok: true, results };
     }),
-  bootstrapSeed: base
-    .input(z.object({ path: z.string().optional() }).optional())
-    .handler(async ({ input, context }) => {
-      const seedPath = input?.path ?? `${context.runtime.dataHome}/seed_primary_obs.jsonl`;
-      const outcome = await context.runtime.pipeline.bootstrapSeed(seedPath);
-      return { ok: true, ...outcome };
-    }),
-  kbIndex: base
-    .input(z.object({ force: z.boolean().optional() }).optional())
-    .handler(async ({ input, context }) => {
-      const res = await context.runtime.pipeline.ensureKbIndex(Boolean(input?.force));
-      return { ok: true, ...res };
-    }),
+  kbIndex: base.input(z.object({ force: z.boolean().optional() }).optional()).handler(() => ({
+    ok: false,
+    error: 'E_DATA_MISSING: 内置知识库语料由服务端提供，当前数据源尚未接入',
+    documents: 0,
+    chunks: 0,
+    built: false,
+  })),
   memory: base
     .input(z.object({ q: z.string().optional(), as_of: z.string().optional() }).optional())
     .handler(async ({ input, context }) => {

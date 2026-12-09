@@ -16,4 +16,4 @@
 - [实时抓取边界](../assets/diagrams/realtime_crawl_boundary.png)
 - [产品场景](../assets/diagrams/pm_scenarios.png)
 
-历史汇报投影（含 R0–R5 逐阶段说明、多模态融合、三类决策情境）在 [archive/slides](../archive/slides/)。
+历史汇报投影、论文、PRD 与一次性审计材料放在本地 `docs/archive/`；该目录已被 Git 忽略，不随仓库分发。

@@ -252,5 +252,4 @@ cargo clippy -- -D warnings
 cargo test
 ```
 
-黄金向量测试需要 `data/seed/pit_real_obs.jsonl`（真实 PIT 库导出）。缺失时该测试**跳过**并打印提示，
-不会伪造数据通过。
+CFSI、维度离散度与资本联动的全样本黄金向量测试可选用外部 PIT 导出 `data/seed/pit_real_obs.jsonl`。该文件不是开发、测试或发布的前置条件；缺失时这些数据密集型回归测试**跳过**并打印提示，其余单元测试照常运行，不会伪造数据通过。
