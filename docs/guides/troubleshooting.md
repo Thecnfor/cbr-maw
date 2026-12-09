@@ -40,6 +40,12 @@ Electron 45 在 Wayland + Vulkan 组合下 GPU 进程不可用。`pnpm dev:deskt
 
 先看服务端日志里 `pit.ingest` 的返回行数。上传、采集、历史档案三条路径都经过 `DataPipeline`，任何一条返回 0 行都说明落库被拒绝。常见原因是把内核派生序列（`term_spread`、`cgb_index` 等）当原始序列提交，内核会以 `E_INVALID_PARAMS` 拒绝。
 
+## 工作区数据库损坏（`Corrupted DICT_FSST` / `database has been invalidated`）
+
+现象：采集落库返回 `E_INTERNAL`，底层信息是 `Corrupted DICT_FSST segment` 或 `database has been invalidated because of a previous fatal error`，之后的态势计算与协同研判都会失败。
+
+处理：内核启动时会对工作区做一次强制 checkpoint，完整读取并重写数据段。命中损坏特征时，内核把 `<workspace>` 与同名 `.wal` 改名为 `<workspace>.corrupt-<时间戳>`，再重建空库，采集与研判随即恢复；旧文件留在数据目录，需要时可由它恢复数据。为避免 DuckDB 1.2 的 FSST 段损坏，新写入统一走未压缩存储：查询语义不变，磁盘占用会上升。
+
 ## 安装依赖时 Electron 下载失败
 
 网络受限时给 pnpm 配镜像：

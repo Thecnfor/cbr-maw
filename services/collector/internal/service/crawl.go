@@ -36,8 +36,12 @@ func (s *Service) handleCrawlTransform(_ *string, raw json.RawMessage) (any, *rp
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, rpc.ErrInvalidParams("crawl.transform 参数解析失败", "")
 	}
-	if p.URL == "" || p.RawPath == "" || p.FetchedAt == "" || p.InputKind == "" {
+	if p.RawPath == "" || p.FetchedAt == "" || p.InputKind == "" {
 		return nil, rpc.ErrInvalidParams("crawl.transform 缺少必填字段", "")
+	}
+	// 浏览器捕获必须有来源 URL；本地附件允许空 URL，由提取层生成 upload:// 稳定身份。
+	if p.InputKind != "local_file" && p.URL == "" {
+		return nil, rpc.ErrInvalidParams("crawl.transform 缺少必填字段 url", "url")
 	}
 	s.mu.Lock()
 	eng := s.crawlEngine
