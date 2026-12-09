@@ -93,6 +93,7 @@ export interface ChatState {
   load: (id: string) => Promise<void>;
   syncRun: (id: string) => Promise<void>;
   send: (id: string, text: string, ctx: ChatRequestContext) => Promise<void>;
+  interject: (id: string, text: string) => Promise<void>;
   startInvestigation: (
     id: string,
     params: { asOf: string; mode: string; weakEvidence?: boolean },

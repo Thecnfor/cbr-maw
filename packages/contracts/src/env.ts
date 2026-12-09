@@ -25,7 +25,15 @@ export const DockModeSchema = z.enum(['auto', 'open', 'closed']);
 export const LlmModeSchema = z.enum(['live', 'replay', 'mock']);
 export const ThemeOverrideSchema = z.enum(['dark', 'light', 'system']);
 export const TraceLevelSchema = z.enum(['off', 'summary', 'full', '0', '1']);
-export const SearchProviderSchema = z.enum(['auto', 'tavily', 'brave', 'exa', 'searxng', 'ledger_only']);
+export const SearchProviderSchema = z.enum([
+  'auto',
+  'deepseek',
+  'tavily',
+  'brave',
+  'exa',
+  'searxng',
+  'ledger_only',
+]);
 
 /**
  * 允许同步下发给沙箱渲染进程（`preload`）的脱敏 UI/开发开关。
@@ -170,7 +178,7 @@ export const ENV_VAR_DESCRIPTORS: readonly EnvVarDescriptor[] = [
   {
     key: 'CBR_SEARCH_PROVIDER',
     group: 'agent_llm',
-    description: '实时搜索发现引擎（auto | tavily | brave | exa | searxng | ledger_only）',
+    description: '实时搜索发现引擎（auto | deepseek | tavily | brave | exa | searxng | ledger_only）',
   },
   { key: 'SEARXNG_URL', group: 'agent_llm', description: '自托管 SearXNG 实例地址' },
   {

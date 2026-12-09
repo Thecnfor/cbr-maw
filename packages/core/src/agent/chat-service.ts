@@ -124,6 +124,7 @@ export async function* streamAgentChat(
     userMessage,
     phase: 'thinking',
     statusText: '思考中',
+    assistantParentId,
   });
 
   const asOfIso = input.asOf ?? active.as_of ?? new Date().toISOString();
@@ -211,7 +212,7 @@ export async function* streamAgentChat(
         surface_ids: [],
         parts: run.parts,
         context_note: contextNote,
-        parent_id: assistantParentId,
+        parent_id: run.assistantParentId,
         stop_reason: stopReason,
       };
       runtime.sessions.append(assistant);
@@ -372,6 +373,7 @@ export async function* streamAgentChat(
             ...turnAttachments.map((file) => ({ ...file, scope: 'turn' as const })),
             ...historicalAttachments.map((file) => ({ ...file, scope: 'session' as const })),
           ].map((file) => ({ ...file, receipt: receiptMap.get(file.id) ?? null })),
+          sessions: runtime.sessions,
           resolveEnv: async () => {
             const base = getCbrEnv();
             const storedKey = await runtime.secrets.get('DEEPSEEK_API_KEY');

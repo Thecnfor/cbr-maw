@@ -7,7 +7,6 @@ import { ChevronDown, Maximize2, PanelRightClose, PencilLine, X } from 'lucide-r
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppCommand } from '../../lib/appCommands';
-import { makeEvidenceResolver } from '../../lib/evidenceResolver';
 import { resolveNavIntent } from '../../lib/navIntent';
 import { orpcClient } from '../../lib/orpc';
 import { isSpace, SPACE_META } from '../../lib/spaces';
@@ -65,6 +64,7 @@ export const AiDock: React.FC = () => {
   const load = useChatStore((s) => s.load);
   const syncRun = useChatStore((s) => s.syncRun);
   const send = useChatStore((s) => s.send);
+  const interject = useChatStore((s) => s.interject);
   const editUser = useChatStore((s) => s.editUser);
   const regenerate = useChatStore((s) => s.regenerate);
   const stop = useChatStore((s) => s.stop);
@@ -77,7 +77,6 @@ export const AiDock: React.FC = () => {
   const [dismissedEvent, setDismissedEvent] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
-  const evidenceResolver = useMemo(() => makeEvidenceResolver(currentCard), [currentCard]);
   const [editingUser, setEditingUser] = useState<AgentMessage | null>(null);
   const eventRef = useRef<HTMLDivElement>(null);
 
@@ -426,7 +425,6 @@ export const AiDock: React.FC = () => {
                 void resolvePendingAction(pending, decision, confirmed)
               }
               pendingBusy={pendingBusy}
-              resolveEvidence={evidenceResolver}
             />
 
             <div className="relative shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)] px-2 pb-2 pt-1.5">
@@ -487,6 +485,7 @@ export const AiDock: React.FC = () => {
                 sessionId={sessionId}
                 running={running}
                 onSend={(text) => void handleSend(text)}
+                onInterject={(text) => sessionId && void interject(sessionId, text)}
                 onStop={() => sessionId && void stop(sessionId)}
                 placeholder={editingUser ? '修改后重新提问…' : '问当前页面…'}
                 above={

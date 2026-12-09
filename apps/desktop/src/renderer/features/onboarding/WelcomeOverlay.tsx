@@ -88,82 +88,85 @@ export const WelcomeOverlay: React.FC = () => {
   return (
     <section
       aria-label="首次启动配置"
-      className="@container flex h-dvh w-screen flex-col overflow-hidden bg-[var(--surface-base)]"
+      className="relative h-dvh w-screen overflow-hidden bg-[var(--surface-base)]"
     >
-      {/* 居中滚动舞台：矮窗高下内容先局部滚动，绝不与底部主按钮重叠 */}
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-8">
-        <div className="my-auto w-full max-w-[680px] text-center">
+      {/* 全窗口居中舞台：内容以窗口为基准居中，不受底部锚点影响 */}
+      <div className="absolute inset-0 flex items-center justify-center overflow-y-auto px-8 py-10">
+        <div className="w-full max-w-[680px] text-center">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={step}
               custom={direction}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, x: direction * 28 }}
-              animate={
-                reduce ? { opacity: 1 } : { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } }
-              }
+              initial={false}
               exit={
                 reduce
                   ? { opacity: 0 }
                   : { opacity: 0, x: direction * -18, transition: { duration: 0.35, ease: EASE } }
               }
-              transition={{ duration: 0.6, ease: EASE }}
               className="flex w-full flex-col items-center"
             >
-              {step === 'welcome' ? (
-                <>
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex size-6 items-center justify-center rounded-md bg-[var(--accent-primary)]">
-                      <CircleDot className="size-3.5 text-[var(--accent-ink)]" strokeWidth={2.2} />
-                    </span>
-                    <span className="text-subtitle font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                      CBR-MAW
-                    </span>
-                  </div>
-                  <h1 className="mt-7 text-display font-semibold leading-[1.18] tracking-[-0.025em] text-[var(--text-primary)]">
-                    跨境金融风险<span className="text-[var(--text-tertiary)]">，看清每天的变化</span>
-                  </h1>
-                  <p className="mt-4 max-w-[44ch] text-body leading-relaxed text-[var(--text-tertiary)]">
-                    本地量化内核与三主体协同研判，结论附原始证据。
-                  </p>
-                </>
-              ) : null}
+              {/* 入场动画交给随步骤重挂载的 CSS 关键帧，保证每次切换都能触发。 */}
+              <div
+                className="welcome-step-in flex w-full flex-col items-center"
+                style={{ '--enter-x': `${reduce ? 0 : direction * 28}px` } as React.CSSProperties}
+              >
+                {step === 'welcome' ? (
+                  <>
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex size-6 items-center justify-center rounded-md bg-[var(--accent-primary)]">
+                        <CircleDot className="size-3.5 text-[var(--accent-ink)]" strokeWidth={2.2} />
+                      </span>
+                      <span className="text-subtitle font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                        CBR-MAW
+                      </span>
+                    </div>
+                    <h1 className="mt-7 text-display font-semibold leading-[1.18] tracking-[-0.025em] text-[var(--text-primary)]">
+                      跨境金融风险<span className="text-[var(--text-tertiary)]">，看清每天的变化</span>
+                    </h1>
+                    <p className="mt-4 max-w-[44ch] text-body leading-relaxed text-[var(--text-tertiary)]">
+                      本地量化内核与三主体协同研判，结论附原始证据。
+                    </p>
+                  </>
+                ) : null}
 
-              {step === 'appearance' ? (
-                <>
-                  <h1 className="text-title font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                    选择外观
-                  </h1>
-                  <div className="mt-7 w-full">
-                    <WelcomeAppearanceStep
-                      themePreference={themePreference}
-                      onSelectTheme={setThemePreference}
-                      colorConvention={colorConvention}
-                      onSelectConvention={setColorConvention}
-                    />
-                  </div>
-                </>
-              ) : null}
+                {step === 'appearance' ? (
+                  <>
+                    <h1 className="text-title font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                      选择外观
+                    </h1>
+                    <div className="mt-7 w-full">
+                      <WelcomeAppearanceStep
+                        themePreference={themePreference}
+                        onSelectTheme={setThemePreference}
+                        colorConvention={colorConvention}
+                        onSelectConvention={setColorConvention}
+                      />
+                    </div>
+                  </>
+                ) : null}
 
-              {step === 'model' ? (
-                <>
-                  <h1 className="text-title font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                    接入模型
-                  </h1>
-                  <div className="mt-6 w-full">
-                    <WelcomeModelStep
-                      formId="welcome-model-form"
-                      onVerifyingChange={setVerifying}
-                      onComplete={finishOnboarding}
-                    />
-                  </div>
-                </>
-              ) : null}
+                {step === 'model' ? (
+                  <>
+                    <h1 className="text-title font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                      接入模型
+                    </h1>
+                    <div className="mt-6 w-full">
+                      <WelcomeModelStep
+                        formId="welcome-model-form"
+                        onVerifyingChange={setVerifying}
+                        onComplete={finishOnboarding}
+                      />
+                    </div>
+                  </>
+                ) : null}
+              </div>
             </motion.div>
           </AnimatePresence>
         </div>
       </div>
 
-      <footer className="shrink-0 flex flex-col items-center px-6 pb-8 pt-2">
+      {/* 底部操作锚点：悬浮固定，不参与居中计算，主按钮位置在三步间完全锁定 */}
+      <footer className="absolute inset-x-0 bottom-16 z-10 flex flex-col items-center px-8">
         <div className="grid w-full max-w-[680px] grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="justify-self-end pr-2">
             {step !== 'welcome' ? (
@@ -173,7 +176,7 @@ export const WelcomeOverlay: React.FC = () => {
             ) : null}
           </div>
 
-          <div className="w-[180px] @lg:w-[220px]">
+          <div className="w-[220px]">
             {step === 'welcome' ? (
               <Button variant="primary" size="lg" className="w-full" onClick={() => goTo('appearance')}>
                 开始配置

@@ -120,12 +120,17 @@ process.parentPort.postMessage({ kind: 'ready' });
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  if (udsServer) {
-    await udsServer.close();
-    udsServer = null;
+  try {
+    if (udsServer) {
+      await udsServer.close();
+      udsServer = null;
+    }
+    await runtime.shutdown();
+    process.exit(0);
+  } catch (error) {
+    console.error('[utility] 关闭后台服务失败：', error);
+    process.exit(1);
   }
-  await runtime.shutdown();
-  process.exit(0);
 }
 
 process.on('uncaughtException', (err) => {
