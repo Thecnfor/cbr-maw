@@ -169,6 +169,17 @@
 
 不存在无样本量说明的百分比；任一结论可展开到指标/评估日/快照/局限；两视图共享同一结果数据。
 
+### 6.5 科学批量研究边界
+
+科学批量研究复用[内核 PIT、风险指标与评测能力](../../services/kernel/README.md)，按以下顺序拆分可独立验收的任务：
+
+1. **受控金融计算层**：支持批量任务、进度、取消、失败重试、资源限额和结果表。LLM 只选择工具与参数，不计算或改写数值；缺失观测与失败组合必须显式保留，不填充为 0。
+2. **鲁棒性与敏感性实验室**：批量组合样本区间、滚动窗口、阈值、滞后项、指标口径和随机种子，输出效应量、置信区间、多重比较校正、失败组合及敏感性图，并与原始证据一一对应。
+3. **通用科学计算层**：在隔离环境执行 Python/R，锁定依赖、挂载数据并管理任务队列；禁止在宿主环境执行 Agent 生成的代码，网络与文件权限默认拒绝。
+4. **可复现产物**：保存数据快照与版本、契约和代码指纹、参数、随机种子、依赖锁、原始结果、日志及图表；支持从同一输入重放并校验结果。
+
+历史情景与业务数据由服务端提供。批量任务只使用当前主体有权访问且符合 `as_of` 可见性的数据快照，不用内置演示数据补齐样本；“已入库”不等于“已阅读”，单次显著结果不等于稳健结论。
+
 ## 7. 数据与接口增量（契约优先）
 
 顺序：`contracts/README.md` → Schema → 三语言实现 → `pnpm verify:contracts`。缺失即 `null` + 原因。
@@ -176,7 +187,7 @@
 1. `situation.overview` 扩展：`horizons`（`signal.compute`）、`actor_snapshot`（最近 run `role_cards`，带 run_id/as_of）、`todos`（六源聚合）、维度 `series_id/source/delta_basis`；全部标 `derived_from = snapshot_id`。
 2. `research.validation` 聚合：`configuration / metrics(值,CI,p,n,显著性) / crises(逐日) / baselines / snapshot_hash / limitations`。
 3. 预警表现层由 kernel 新增 Rust `eval.*` 方法：`eval.prediction`（分期限 PR-AUC / 前 10% 召回 / Brier / ECE / 事件级提前期）与 `eval.paired_ci`（配对 bootstrap，默认 1000 次重抽样）；输入为 forecast 概率 + 冻结阈值标签 + 固定评估日集合，零 LLM、同输入同输出；按契约优先顺序三语言同步并过 `verify:contracts` 与 `cargo test`。
-4. 演示数据：2015–2025 日频 CFSI 与 5 情景窗口；评估日集合与标签口径入 manifest；全程标 `demo`；不构造 100% 命中。
+4. 历史危机与评估数据由服务端提供；评估日集合、标签口径、数据快照和可用范围随目录返回。数据源未接入时显式显示原因，不内置演示样本，不构造 100% 命中。
 5. 传输：桌面端 oRPC `MessagePort` 直连，不监听本地 HTTP 端口。
 
 ## 8. 不做什么
