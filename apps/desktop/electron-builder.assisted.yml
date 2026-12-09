@@ -1,0 +1,7 @@
+extends: ./electron-builder.yml
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-${version}-${os}-${arch}-Setup-Assisted.${ext}

@@ -144,6 +144,53 @@ func TestInitializeHandshake(t *testing.T) {
 	}
 }
 
+func TestInboxIngestWithDuckDBWorkspaceFile(t *testing.T) {
+	h := newHarness(t)
+	dataHome := filepath.Join(h.dataDir, "data home 中文")
+	workspace := filepath.Join(dataHome, "workspaces", "default.duckdb")
+	if err := os.MkdirAll(filepath.Dir(workspace), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(workspace, []byte("duckdb-file"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeLedger(t, dataHome, []map[string]any{{
+		"id": "default", "kind": "http_json", "enabled": true,
+		"series": []string{"market.cn_equity.csi300"}, "params": map[string]any{"url": "http://x"},
+	}})
+	_, rpcErr := h.call("initialize", map[string]any{
+		"contract_version": "2.0.0",
+		"client_version":   "0.1.0",
+		"workspace":        workspace,
+		"data_home":        dataHome,
+		"resource_home":    h.dataDir,
+	})
+	if rpcErr != nil {
+		t.Fatalf("initialize: %+v", rpcErr)
+	}
+
+	input := filepath.Join(h.dataDir, "windows upload.csv")
+	csv := "series_id,obs_date,value,release_time,source,unit\n" +
+		"market.cn_equity.csi300,2026-12-03,4031.25,2026-12-03 18:00:00,windows-test,点\n"
+	if err := os.WriteFile(input, []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, rpcErr := h.call("inbox.ingest", map[string]any{
+		"path": input, "as_of": "2026-12-31",
+	})
+	if rpcErr != nil {
+		t.Fatalf("inbox.ingest: %+v", rpcErr)
+	}
+	accepted := result.(map[string]any)["accepted"].([]any)
+	if len(accepted) != 1 {
+		t.Fatalf("accepted = %+v", accepted)
+	}
+	rejectedDir := filepath.Join(dataHome, "inbox", "rejected")
+	if info, err := os.Stat(rejectedDir); err != nil || !info.IsDir() {
+		t.Fatalf("rejected dir %s: info=%v err=%v", rejectedDir, info, err)
+	}
+}
+
 func TestBusinessBeforeInitialize(t *testing.T) {
 	h := newHarness(t)
 	_, rpcErr := h.call("sources.list", map[string]any{})

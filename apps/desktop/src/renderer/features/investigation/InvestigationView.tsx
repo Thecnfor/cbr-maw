@@ -69,7 +69,8 @@ export const InvestigationView: React.FC = () => {
   } = useRunStore();
 
   const [tab, setTab] = useState<'brief' | 'process'>('brief');
-  const [queueOpen, setQueueOpen] = useState(true);
+  const queueOpen = useUiStore((s) => s.investigationQueueOpen);
+  const setQueueOpen = useUiStore((s) => s.setInvestigationQueueOpen);
   const annMode = useUiStore((s) => s.annotationRailOpen);
   const setAnnMode = useUiStore((s) => s.setAnnotationRailOpen);
   const [annBusy, setAnnBusy] = useState(false);
@@ -336,7 +337,7 @@ export const InvestigationView: React.FC = () => {
               variant="ghost"
               size="sm"
               className="hidden h-7 px-2 @4xl:inline-flex"
-              onClick={() => setQueueOpen((v) => !v)}
+              onClick={() => setQueueOpen(!queueOpen)}
               aria-label="收起或展开研判队列"
             >
               <PanelLeft className="size-3.5" strokeWidth={1.7} />
