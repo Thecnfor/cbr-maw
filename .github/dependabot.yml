@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -19,18 +20,21 @@ updates:
 
   - package-ecosystem: cargo
     directory: /services/kernel
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
 
   - package-ecosystem: gomod
     directory: /services/collector
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: monthly
     open-pull-requests-limit: 3

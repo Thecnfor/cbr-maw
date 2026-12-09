@@ -87,6 +87,8 @@ pnpm contracts:sync   # 从 packages/contracts 同步导出 JSON Schema
 pnpm verify:contracts # contracts/ 的 Schema 与示例一致性
 pnpm prompts:lint     # Prompt Registry 结构、片段引用与变量一致性
 pnpm prompts:test     # Prompt 渲染快照与禁用表述断言
+pnpm version:check    # 根 VERSION、各包版本、锁文件与 README 徽章一致
+pnpm pr:policy        # 按环境变量校验当前 PR 标题、分支、issue 与 agent 证据
 pnpm smoke:aci        # ACI 动词、门卫、污点传播与信封落盘冒烟
 pnpm eval:gates       # 决策卡四项硬门槛（PIT/数值/证据绑定/越权）
 ```
@@ -108,7 +110,7 @@ SMOKE_DRY=1 pnpm smoke:desktop
 
 桌面端数据根可用 `CBR_DATA_HOME` 覆盖（默认 Electron `userData/cbr-maw-data`），与 CLI 侧 `resolveDataHome` 语义一致。
 
-提交前至少跑 `pnpm typecheck && pnpm check && pnpm arch:check`。
+提交前至少跑 `pnpm typecheck && pnpm check && pnpm arch:check`。分支命名、PR 粒度、issue 认领和 agent 边界见 [贡献指南](../../CONTRIBUTING.md)。
 
 ## 目录速查
 

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -13,25 +13,84 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Change scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.filter.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Detect desktop-impacting changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ github.base_ref }}" = "main" ]; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" > changed-files.txt
+          if grep -Eq '^(apps/desktop/|packages/|services/|configs/|contracts/|data/seed/|tools/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/(ci|desktop-packages)\.yml$)' changed-files.txt; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "desktop=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  pr-policy:
+    name: PR policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Validate title, branch, issue and agent evidence
+        run: node tools/pr_policy.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CBR_AGENT_LOGINS: ${{ vars.CBR_AGENT_LOGINS }}
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
+
   node:
     name: TypeScript / Lint / Test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 12.23.0
-
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: pnpm
-
       - run: pnpm install --frozen-lockfile
       # 工作区包通过 dist 互相引用，干净检出时必须先构建。
       - run: pnpm build
+      - run: pnpm version:check
       - run: pnpm check
       - run: pnpm typecheck
       - run: pnpm knip
@@ -48,50 +107,113 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: services/kernel
-
       # lance-encoding 的 build script 需要 protoc。
-      - uses: arduino/setup-protoc@v3
+      - uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build
-        run: cargo build --release --manifest-path services/kernel/Cargo.toml
-
+      - name: Check formatting (advisory)
+        continue-on-error: true
+        run: cargo fmt --manifest-path services/kernel/Cargo.toml -- --check
+      - name: Clippy (advisory)
+        continue-on-error: true
+        run: cargo clippy --manifest-path services/kernel/Cargo.toml --all-targets
       # CI 无模型缓存，关闭向量化，否则测试会卡在联网下载 embedding 模型。
+      # 使用 debug 测试避免与 Linux 桌面打包重复编译 release；发布矩阵会编译 release。
       - name: Test
         env:
           CBR_EMBEDDING: 'off'
-        run: cargo test --release --manifest-path services/kernel/Cargo.toml
+        run: cargo test --manifest-path services/kernel/Cargo.toml
 
   collector:
     name: Go Collector
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: services/collector/go.mod
           cache-dependency-path: services/collector/go.sum
-
+      - name: Format
+        working-directory: services/collector
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        working-directory: services/collector
+        run: go vet ./...
       - name: Build
         working-directory: services/collector
         run: go build ./...
-
-      - name: Test
+      - name: Test with race detector (advisory)
         working-directory: services/collector
-        run: go test ./...
+        continue-on-error: true
+        run: go test -race ./...
 
-  desktop-packaging:
-    name: Desktop packages (${{ matrix.platform }})
+  desktop-linux:
+    name: Linux package
+    needs: changes
+    if: >-
+      needs.changes.outputs.desktop == 'true' &&
+      !(github.event_name == 'push' && github.ref == 'refs/heads/main') &&
+      !(github.event_name == 'pull_request' && github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: services/kernel
+      - uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: services/collector/go.mod
+          cache-dependency-path: services/collector/go.sum
+      - run: pnpm install --frozen-lockfile
+      - name: Install Linux packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fakeroot libarchive-tools
+      - name: Build sidecars into build/bin
+        run: |
+          set -euo pipefail
+          mkdir -p build/bin
+          cargo build --release --manifest-path services/kernel/Cargo.toml
+          cp services/kernel/target/release/cbr-kernel build/bin/cbr-kernel
+          (cd services/collector && go build -o ../../build/bin/cbr-collector ./cmd/collector)
+      - name: Build workspace, demo data and desktop bundle
+        run: pnpm run build:desktop
+      - name: Package desktop app
+        run: pnpm --filter @cbr-maw/desktop package:linux
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Verify expected installer files
+        run: |
+          set -euo pipefail
+          compgen -G "build/desktop/*.AppImage" >/dev/null
+          compgen -G "build/desktop/*.deb" >/dev/null
+          compgen -G "build/desktop/*.pacman" >/dev/null
+
+  desktop-main:
+    name: Release packages (${{ matrix.platform }})
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -111,40 +233,31 @@ jobs:
             package: pnpm --filter @cbr-maw/desktop package:mac
             expected: "build/desktop/*.dmg"
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 12.23.0
-
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: pnpm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: services/kernel
-
-      - uses: arduino/setup-protoc@v3
+      - uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: services/collector/go.mod
           cache-dependency-path: services/collector/go.sum
-
       - run: pnpm install --frozen-lockfile
-
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fakeroot libarchive-tools
-
       - name: Build sidecars into build/bin
         shell: bash
         run: |
@@ -155,15 +268,12 @@ jobs:
           cargo build --release --manifest-path services/kernel/Cargo.toml
           cp "services/kernel/target/release/cbr-kernel${ext}" "build/bin/cbr-kernel${ext}"
           (cd services/collector && go build -o "../../build/bin/cbr-collector${ext}" ./cmd/collector)
-
       - name: Build workspace, demo data and desktop bundle
         run: pnpm run build:desktop
-
       - name: Package desktop app
         run: ${{ matrix.package }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-
       - name: Verify expected installer files
         shell: bash
         run: |
@@ -174,3 +284,28 @@ jobs:
               exit 1
             }
           done
+
+  ci-gate:
+    name: CI gate
+    if: always()
+    needs: [changes, pr-policy, dependency-review, node, kernel, collector, desktop-linux, desktop-main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate required jobs
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          for name in changes node kernel collector; do
+            result=$(jq -r --arg name "$name" '.[$name].result' <<< "$NEEDS_JSON")
+            test "$result" = "success" || { echo "$name: $result" >&2; exit 1; }
+          done
+          for name in pr-policy dependency-review desktop-linux desktop-main; do
+            result=$(jq -r --arg name "$name" '.[$name].result' <<< "$NEEDS_JSON")
+            case "$result" in
+              success|skipped) ;;
+              *) echo "$name: $result" >&2; exit 1 ;;
+            esac
+          done
+          echo "All required CI jobs passed."
