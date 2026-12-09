@@ -25,10 +25,10 @@ import type {
   CrisisRow,
   CrisisSeriesResponse,
   InvestigationSummary,
-  ResearchValidation,
   ValidationGroup,
   ValidationMetric,
 } from '../../lib/types';
+import { researchValidationOptions } from '../../lib/workspaceData';
 import { useAgentSessionStore } from '../../store/agentSession';
 import { useCaseStore } from '../../store/case';
 
@@ -166,12 +166,7 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
   const [selectedCrisisId, setSelectedCrisisId] = useState<string | null>(null);
   const [replayBusy, setReplayBusy] = useState(false);
 
-  const { data, isLoading, isFetching, refetch, error } = useQuery({
-    queryKey: ['research-validation', asOf],
-    queryFn: () => orpcClient.research.validation({ asOf }) as unknown as Promise<ResearchValidation>,
-    staleTime: 60_000,
-    retry: 1,
-  });
+  const { data, isLoading, isFetching, refetch, error } = useQuery(researchValidationOptions(asOf));
 
   const { data: recentRuns = [] } = useQuery({
     queryKey: ['investigations'],

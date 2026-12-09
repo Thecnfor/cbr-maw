@@ -2,6 +2,7 @@ import type { ViewContext } from '@cbr-maw/contracts';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { buildCommandTable } from '../lib/commands';
+import { useSpaceActive, useSpaceId } from '../lib/spaceActivity';
 import { SPACE_META } from '../lib/spaces';
 
 /**
@@ -36,10 +37,12 @@ export interface ViewContextInput {
 
 interface PageContextState extends PageContext {
   signature: string;
+  pageOwner: string;
   /** 结构化视图信息，与 facts 并行维护。 */
   view: ViewContextInput;
-  setPageContext: (next: PageContext) => void;
-  setViewContext: (next: ViewContextInput) => void;
+  viewOwner: string;
+  setPageContext: (next: PageContext, owner?: string) => void;
+  setViewContext: (next: ViewContextInput, owner?: string) => void;
 }
 
 const EMPTY: PageContext = { space: '', title: '', facts: [] };
@@ -47,34 +50,42 @@ const EMPTY: PageContext = { space: '', title: '', facts: [] };
 export const usePageContextStore = create<PageContextState>((set, get) => ({
   ...EMPTY,
   signature: '',
+  pageOwner: '',
   view: {},
-  setPageContext: (next) => {
+  viewOwner: '',
+  setPageContext: (next, owner = next.space) => {
     const signature = JSON.stringify(next);
-    if (get().signature === signature) return;
-    set({ ...next, signature });
+    if (get().signature === signature && get().pageOwner === owner) return;
+    set({ ...next, signature, pageOwner: owner });
   },
-  setViewContext: (view) => {
-    if (JSON.stringify(get().view) === JSON.stringify(view)) return;
-    set({ view });
+  setViewContext: (view, owner = '') => {
+    if (JSON.stringify(get().view) === JSON.stringify(view) && get().viewOwner === owner) return;
+    set({ view, viewOwner: owner });
   },
 }));
 
 /** 在视图里登记当前页面事实；值不变时不触发重渲染。 */
 export function useRegisterPageContext(space: string, title: string, facts: PageFact[]) {
+  const active = useSpaceActive();
+  const registeredSpace = useSpaceId();
   const signature = JSON.stringify({ space, title, facts });
   // biome-ignore lint/correctness/useExhaustiveDependencies: signature 已覆盖全部字段，逐项依赖会因数组字面量每帧重建。
   useEffect(() => {
-    usePageContextStore.getState().setPageContext({ space, title, facts });
-  }, [signature]);
+    if (!active) return;
+    usePageContextStore.getState().setPageContext({ space, title, facts }, registeredSpace);
+  }, [signature, active, registeredSpace]);
 }
 
 /** 在视图里登记结构化视图上下文（resources / selection / 可见区间）。 */
 export function useRegisterViewContext(input: ViewContextInput) {
+  const active = useSpaceActive();
+  const registeredSpace = useSpaceId();
   const signature = JSON.stringify(input);
   // biome-ignore lint/correctness/useExhaustiveDependencies: signature 已覆盖全部字段。
   useEffect(() => {
-    usePageContextStore.getState().setViewContext(input);
-  }, [signature]);
+    if (!active) return;
+    usePageContextStore.getState().setViewContext(input, registeredSpace);
+  }, [signature, active, registeredSpace]);
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { InterruptAction, RoleId, SuspendedRunSummary, TopologyNode } from '@cbr-maw/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { askAssistant } from '../../lib/askAssistant';
+import { askAssistant, sendAssistant } from '../../lib/askAssistant';
 import { orpcClient } from '../../lib/orpc';
 import { consumeInvestigationStream } from '../../lib/streams';
 import { useAgentSessionStore } from '../../store/agentSession';
@@ -88,7 +88,7 @@ export function useInvestigationRunner(opts: {
     opts.setTab('process');
     const modeZh =
       analysisMode === 'collaborative' ? '协同' : analysisMode === 'independent' ? '独立对照' : '单助手';
-    await askAssistant(`请对 ${asOf.slice(0, 10)} 进行${modeZh}研判。`);
+    await sendAssistant(`请对 ${asOf.slice(0, 10)} 进行${modeZh}研判。`);
   };
 
   const handleStop = () => {
