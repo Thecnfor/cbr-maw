@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('cbrDesktop', {
   hasKey: () => ipcRenderer.invoke('cbr:secrets:hasKey'),
   setWindowChrome: (chrome: { overlayColor: string; overlaySymbolColor: string; backgroundColor: string }) =>
     ipcRenderer.send(WINDOW_CHROME_CHANNEL, chrome),
+  copyText: (text: string) => ipcRenderer.invoke('cbr:clipboard:writeText', text),
 });
 
 ipcRenderer.on('cbr:menu', (_event, action: string) => {

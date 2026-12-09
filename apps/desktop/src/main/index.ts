@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { extractUiFlags, getCbrEnv, loadDotEnv, resolveDataHome } from '@cbr-maw/core';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
-import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
 import { BRIDGE_CONNECT_CHANNEL, type DesktopBridge, startDesktopBridge } from './bridge.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
@@ -300,6 +300,12 @@ app.whenReady().then(() => {
     }
   });
   ipcMain.handle('cbr:secrets:hasKey', async () => Boolean(await secrets.get('DEEPSEEK_API_KEY')));
+  // 渲染层默认拒绝全部 Web 权限，`navigator.clipboard` 会被拦下；复制统一走主进程。
+  ipcMain.handle('cbr:clipboard:writeText', (_event, text: unknown) => {
+    if (typeof text !== 'string') return false;
+    clipboard.writeText(text);
+    return true;
+  });
 
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
   setupOsintSandbox();

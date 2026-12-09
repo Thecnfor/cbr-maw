@@ -359,6 +359,13 @@ export const knowledgeRouter = base.router({
   uploadDrop: base
     .input(z.object({ name: z.string(), bytes: z.instanceof(Uint8Array), asOf: z.string().optional() }))
     .handler(({ input, context }) => dropUploadToKernel(context.runtime, input)),
+  /** 对话附件：落盘并返回 id/类型；真正的解析与入库由 agent 在发送后自主调用。 */
+  attachmentSave: base
+    .input(z.object({ name: z.string(), bytes: z.instanceof(Uint8Array) }))
+    .handler(async ({ input, context }) => {
+      const { saveAttachment } = await import('../../ingest/attachments.js');
+      return { attachment: await saveAttachment(context.runtime.dataHome, input) };
+    }),
   uploadPreview: base
     .input(z.object({ name: z.string(), bytes: z.instanceof(Uint8Array), asOf: z.string().optional() }))
     .handler(({ input, context }) => previewUploadToKernel(context.runtime, input)),

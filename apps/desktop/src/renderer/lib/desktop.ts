@@ -20,6 +20,8 @@ export interface DesktopBridge {
   maximize: () => void;
   close: () => void;
   setWindowChrome?: (chrome: WindowChrome) => void;
+  /** 复制文本；由主进程 Electron clipboard 执行（渲染层无 Web 剪贴板权限）。 */
+  copyText?: (text: string) => Promise<boolean>;
 }
 
 export function desktopBridge(): DesktopBridge | null {

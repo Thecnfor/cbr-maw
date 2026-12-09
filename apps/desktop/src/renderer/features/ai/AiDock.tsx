@@ -1,4 +1,4 @@
-import type { AgentMessage, PendingAction } from '@cbr-maw/contracts';
+import type { AgentMessage, ChatQuoteInput, PendingAction } from '@cbr-maw/contracts';
 import { Collapse, IconButton, Tooltip } from '@cbr-maw/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
@@ -20,8 +20,11 @@ import { composeViewContext, usePageContextStore } from '../../store/pageContext
 import { useUiStore } from '../../store/ui';
 import { ChatComposer } from './ChatComposer';
 import { ConversationView } from './ConversationView';
+import { DropOverlay } from './DropOverlay';
 import { ResourceDetailProvider } from './ResourceDetail';
 import { SuggestionChips } from './SuggestionChips';
+import { useAttachmentStaging } from './useAttachmentStaging';
+import { useFileDrop } from './useFileDrop';
 import { usePageSuggestions } from './usePageSuggestions';
 
 /**
@@ -54,7 +57,6 @@ export const AiDock: React.FC = () => {
   const page = usePageContextStore((s) => s);
   const pageActions = usePageActionStore((s) => s.actions);
   const runAppCommand = useAppCommand();
-  const evidenceResolver = useMemo(() => makeEvidenceResolver(currentCard), [currentCard]);
 
   const sessionId = useAgentSessionStore((s) => s.activeSessionId);
   const setActiveSessionId = useAgentSessionStore((s) => s.setActiveSessionId);
@@ -68,12 +70,14 @@ export const AiDock: React.FC = () => {
   const stop = useChatStore((s) => s.stop);
   const switchVersion = useChatStore((s) => s.switchVersion);
   const setDraft = useChatStore((s) => s.setDraft);
+  const addQuotes = useChatStore((s) => s.addQuotes);
+  const setQuotes = useChatStore((s) => s.setQuotes);
 
   const [contextOpen, setContextOpen] = useState(false);
   const [dismissedEvent, setDismissedEvent] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const evidenceResolver = useMemo(() => makeEvidenceResolver(currentCard), [currentCard]);
   const [editingUser, setEditingUser] = useState<AgentMessage | null>(null);
   const eventRef = useRef<HTMLDivElement>(null);
 
@@ -179,23 +183,23 @@ export const AiDock: React.FC = () => {
       id = created.id;
     }
     if (editingUser) {
-      void editUser(id, editingUser.id, text, requestContext());
+      void editUser(id, editingUser.id, text, requestContext(), slice?.quotes ?? []);
       setEditingUser(null);
       return;
     }
     void send(id, text, requestContext());
   };
 
-  const quote = (text: string) => {
+  const quote = (input: ChatQuoteInput) => {
     if (!sessionId) return;
-    const current = slice?.draft ?? '';
-    setDraft(sessionId, `${current}${current ? '\n\n' : ''}> ${text}`);
+    addQuotes(sessionId, [input]);
   };
 
   const startEdit = (message: AgentMessage) => {
     if (!sessionId) return;
     setEditingUser(message);
     setDraft(sessionId, message.content);
+    setQuotes(sessionId, message.quotes ?? []);
   };
 
   const expand = () => {
@@ -302,27 +306,9 @@ export const AiDock: React.FC = () => {
     }
   };
 
-  // 拖入文件：上传后把回执写进当前会话；无会话时先建一个。
-  const handleFiles = async (files: FileList) => {
-    if (!files.length) return;
-    let id = sessionId;
-    if (!id) {
-      const created = await orpcClient.agent.sessionsCreate();
-      setActiveSessionId(created.id);
-      id = created.id;
-    }
-    const note = (content: string) => useChatStore.getState().appendNote(id as string, content);
-    for (const file of Array.from(files)) {
-      try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const res = await orpcClient.knowledge.uploadDrop({ name: file.name, bytes });
-        note(`已上传 ${file.name}：${res.summary ?? '完成'}`);
-      } catch (err) {
-        note(`上传失败：${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-    void queryClient.invalidateQueries({ queryKey: ['library-sources'] });
-  };
+  // 拖入文件：只暂存为输入框附件，不自动发送。
+  const handleFiles = useAttachmentStaging();
+  const { dragging, dropProps } = useFileDrop(handleFiles);
 
   if (onAiStage) return null;
 
@@ -356,7 +342,12 @@ export const AiDock: React.FC = () => {
 
   return (
     <ResourceDetailProvider>
-      <aside aria-label="AI 工作台" className="relative flex h-full w-full flex-col overflow-hidden">
+      <aside
+        aria-label="AI 工作台"
+        className="relative flex h-full w-full flex-col overflow-hidden"
+        {...dropProps}
+      >
+        <DropOverlay visible={dragging} />
         <div className="relative flex h-full w-full flex-col">
           <header className="shrink-0">
             <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
@@ -438,32 +429,7 @@ export const AiDock: React.FC = () => {
               resolveEvidence={evidenceResolver}
             />
 
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: 拖拽上传区，非键盘交互入口 */}
-            <div
-              className="relative shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)] px-2 pb-2 pt-1.5"
-              onDragOver={(event) => {
-                if (event.dataTransfer.types.includes('Files')) {
-                  event.preventDefault();
-                  setDragging(true);
-                }
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                  setDragging(false);
-                }
-              }}
-              onDrop={(event) => {
-                if (!event.dataTransfer.files.length) return;
-                event.preventDefault();
-                setDragging(false);
-                void handleFiles(event.dataTransfer.files);
-              }}
-            >
-              {dragging ? (
-                <div className="pointer-events-none absolute inset-1 z-[var(--z-sticky)] flex items-center justify-center rounded-lg border border-dashed border-[var(--accent-primary)] bg-[var(--surface-inset)]/90 text-dense text-[var(--text-secondary)]">
-                  松开以上传文件
-                </div>
-              ) : null}
+            <div className="relative shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-base)] px-2 pb-2 pt-1.5">
               {latestEvent ? (
                 <div
                   ref={eventRef}
@@ -505,7 +471,10 @@ export const AiDock: React.FC = () => {
                     aria-label="取消编辑"
                     onClick={() => {
                       setEditingUser(null);
-                      if (sessionId) setDraft(sessionId, '');
+                      if (sessionId) {
+                        setDraft(sessionId, '');
+                        setQuotes(sessionId, []);
+                      }
                     }}
                     className="shrink-0 rounded p-0.5 hover:text-[var(--text-primary)]"
                   >

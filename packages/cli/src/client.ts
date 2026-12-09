@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
+import { uint8ArrayRpcSerializer } from '@cbr-maw/contracts';
 import {
   createCoreRuntime,
   createInMemoryUiBridge,
@@ -150,6 +151,7 @@ export async function connectCbr(
     const link = new RPCLink({
       url: 'http://cbr-local.ipc',
       fetch: createUdsFetch(socketPath),
+      customJsonSerializers: [uint8ArrayRpcSerializer],
     });
     const client = createORPCClient<RouterClient<AppRouter>>(link);
     return {

@@ -1,3 +1,4 @@
+import { uint8ArrayRpcSerializer } from '@cbr-maw/contracts';
 import {
   createCoreRuntime,
   createInMemoryUiBridge,
@@ -82,7 +83,9 @@ const runtime = createCoreRuntime({
 });
 
 const uiBridge = createInMemoryUiBridge((cmd) => mainClient.ui.dispatch(cmd));
-const rpcHandler = new RPCHandler(appRouter);
+const rpcHandler = new RPCHandler(appRouter, {
+  customJsonSerializers: [uint8ArrayRpcSerializer],
+});
 
 let udsServer: UdsRpcServerHandle | null = null;
 if (env.CBR_IPC_SOCKET !== '0') {
