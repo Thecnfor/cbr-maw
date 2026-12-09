@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        报之前先确认在 `main` 上能复现。缺 sidecar 二进制、没构建演示库、端口占用都已在 [排障](https://github.com/Thecnfor/cbr-maw/blob/main/docs/guides/troubleshooting.md) 里列出。
+        报之前先确认在 `main` 上能复现。缺 sidecar 二进制、空工作区、端口占用都已在 [排障](https://github.com/Thecnfor/cbr-maw/blob/main/docs/guides/troubleshooting.md) 里列出。
 
   - type: textarea
     id: what-happened
@@ -20,7 +20,7 @@ body:
     attributes:
       label: 复现步骤
       placeholder: |
-        1. pnpm build:demo
+        1. pnpm install
         2. pnpm dev
         3. 进入「研判」，点击…
     validations:

@@ -8,7 +8,8 @@
 2. 在 `CHANGELOG.md` 顶部写本次变更。
 3. 本地跑 `pnpm typecheck && pnpm check && pnpm test && pnpm verify:contracts`。
 4. 合并已通过检查的发布提交到 `main`。
-5. 打 tag 并推送：
+5. 确认安装包能访问目标环境的服务端数据接口；业务数据不随安装包分发，也不要求 CI 准备种子、演示库或历史危机档案。
+6. 打 tag 并推送：
 
 ```bash
 git tag -a vX.Y.Z-alpha.N -m "CBR-MAW vX.Y.Z-alpha.N"
@@ -19,7 +20,7 @@ push tag 会触发 [`.github/workflows/release.yml`](../../.github/workflows/rel
 
 - 三平台矩阵构建：`ubuntu-latest`、`windows-latest`、`macos-latest`
 - 每个平台编译 Rust 内核与 Go 采集器到 `build/bin/`
-- `pnpm build` → `pnpm build:demo` → `electron-builder`
+- `pnpm build` → `pnpm models:prefetch` → `electron-builder`
 - PR CI 在合并前分别构建 Linux、Windows、macOS 安装包，并检查预期格式均已生成
 - alpha 包不要求代码签名或 notarization
 - 产物上传到同一个 GitHub Release

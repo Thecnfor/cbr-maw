@@ -48,21 +48,14 @@ function prepareDataHome() {
   const workspace = path.join(dir, 'workspace');
   fs.mkdirSync(workspace, { recursive: true });
 
-  // 优先用离线构建的 demo 库（不被 dev server 占用），其次才用当前工作区快照。
-  const demoSource = path.join(ROOT, 'data', 'demo');
-  const demoDuck = path.join(demoSource, 'demo.duckdb');
-  if (fs.existsSync(demoDuck)) {
-    fs.cpSync(demoDuck, path.join(workspace, 'cbr.duckdb'));
-    const demoMemory = path.join(demoSource, 'demo.duckdb.memory');
-    if (fs.existsSync(demoMemory)) {
-      fs.cpSync(demoMemory, path.join(workspace, 'cbr.duckdb.memory'), { recursive: true });
+  // 默认使用空工作区，验证应用在无本地业务数据时可以启动。
+  // 需要回归真实数据链路时，显式设置 CBR_SMOKE_WORKSPACE 指向已有工作区目录。
+  const sourceWorkspace = process.env.CBR_SMOKE_WORKSPACE;
+  if (sourceWorkspace) {
+    if (!fs.existsSync(sourceWorkspace)) {
+      throw new Error(`CBR_SMOKE_WORKSPACE 不存在：${sourceWorkspace}`);
     }
-  } else {
-    const live = path.join(ROOT, '.local-workspace', 'workspace', 'cbr.duckdb');
-    if (!fs.existsSync(live)) {
-      throw new Error(`缺少 ${live}；先运行 pnpm build:demo 或 pnpm seed:workspace。`);
-    }
-    fs.cpSync(path.join(ROOT, '.local-workspace', 'workspace'), workspace, { recursive: true });
+    fs.cpSync(sourceWorkspace, workspace, { recursive: true });
   }
 
   const srcTraces = path.join(ROOT, '.local-workspace', 'traces');
@@ -372,13 +365,24 @@ async function main() {
     check('oRPC system.initStatus 返回正常', Boolean(status), `${metrics.init_status_ms} ms`);
     check('真实模型密钥经密钥通道可见', Boolean(status?.llm_configured), status?.llm_masked_key ?? '');
     check('Rust 内核就绪', Boolean(status?.kernel_ready), `obs=${status?.workspace_obs_count ?? 0}`);
-    check('历史危机档案可发现', Boolean(status?.campaigns_ready));
+    check('历史危机数据源状态已暴露', status?.campaigns_ready === false, '服务端接入后应为 true');
     metrics.init_status_warm_ms = (await orpcCall(cdp, 'system.initStatus()')).ms;
 
-    // 2) 激活档案（真实数据落库，验证写路径也过桥）
-    const activate = await orpcCall(cdp, `campaigns.activate({ id: ${JSON.stringify(CAMPAIGN)} })`, 300_000);
+    // 未接入危机包时必须显式失败，不能回退到内置样例。
+    const activate = await orpcCall(
+      cdp,
+      `campaigns.activate({ id: ${JSON.stringify(CAMPAIGN ?? 'smoke')} })`,
+      30_000,
+    );
     metrics.activate_ms = activate.ms;
-    check('档案激活成功', activate.status === 200, activate.text.slice(0, 140));
+    const activation = activate.data;
+    check(
+      '未接入危机包时显式返回 E_DATA_MISSING',
+      activate.status === 200 &&
+        activation?.ok === false &&
+        String(activation.error).includes('E_DATA_MISSING'),
+      activate.text.slice(0, 180),
+    );
 
     // 3) 大响应路径：记录真实体积
     const largeCandidates = [

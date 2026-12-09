@@ -18,11 +18,9 @@
 | 改态势 / 研判 / 研究三个核心空间 | [三大核心空间产品设计](architecture/core-spaces-product-design.md) |
 | 打 tag、发版本、看产物命名 | [发布指南](guides/release.md) |
 | 上线前全链路验收规范 | [上线前最终联调验收规范](guides/release-acceptance-spec.md) |
-| 上线前最终联调验收报告 | [上线前最终联调验收报告](guides/release-acceptance-report.md) |
 | 编译失败、端口占用、窗口打不开 | [排障](guides/troubleshooting.md) |
 | 找领域术语定义 | [领域词典 CONTEXT.md](../CONTEXT.md) |
 | 找架构决策记录 | [ADR-0001](adr/0001-pure-desktop-orpc-messageport.md) · [ADR-0007 环境变量与 Agent-Native CLI/MCP](adr/0007-env-schema-uds-and-agent-native-cli-mcp.md) |
-| 找历史论文、PRD、汇报投影 | [归档说明](archive/README.md) |
 
 ## 目录结构
 
@@ -46,10 +44,10 @@ docs/
 ├── assets/
 │   ├── screenshots/              # 界面截图，README 与设计文档共用
 │   └── diagrams/                 # 架构图、场景图、基准图
-└── archive/                      # 历史材料，只读
+└── archive/                      # 本地内部资料（已忽略，不随 Git 分发）
     ├── papers/                   # 论文与框架稿
     ├── prd/                      # 各版本 PRD
-    ├── meetings/                 # 组会汇报
+    ├── meetings/                 # 组会汇报与一次性审计材料
     └── slides/                   # 汇报投影导出的单页图
 ```
 
@@ -62,7 +60,7 @@ docs/
 
 ## 维护约定
 
-- 新文档先判断归属：设计决策进 `architecture/`，操作步骤进 `guides/`，一次性材料进 `archive/`。
+- 新文档先判断归属：设计决策进 `architecture/`，操作步骤进 `guides/`，一次性内部材料进本地 `archive/`；不要在正式导航中链接已忽略的本地文件。
 - 移动文件时同步改引用。合并前跑一次 `grep -rn "docs/" --include='*.md'` 检查残留。
 - 界面截图统一放 `assets/screenshots/`，文件名用 `feat-<space>.png`；同页明暗两版加 `-dark` 后缀。
-- 归档材料不修改内容，只补一句来源与时间的说明。
+- 归档材料不修改内容，只补一句来源与时间的说明；`docs/archive/` 不提交。

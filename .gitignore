@@ -1,17 +1,55 @@
+# 依赖与包管理器缓存
 node_modules/
+.pnpm-store/
+
+# 编译、打包与测试产物
 dist/
 out/
 build/
-.env
-.env.local
-.local-workspace/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.vite/
+*.tsbuildinfo
 services/kernel/target/
+
+# Prompt 渲染快照由 prompts:test -- --update 本地生成，仅用于审阅差异
+/configs/prompts/__snapshots__/
+
+# 本地环境、密钥与证书；仅保留 .env.example
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+
+# 本地运行状态与临时工作区
+.local-workspace/
+.cbr/
 *.duckdb
 *.duckdb.wal
 *.duckdb.tmp
-.DS_Store
+*.duckdb.memory/
 *.log
+logs/
 
-# 教程演示库由 `pnpm build:demo` 生成（CI 打包时重建），不入库。
-data/demo/
-data/models/
+# 本地模型缓存与遗留数据目录；业务数据由服务端提供，不是开发前置条件。
+/data/
+
+# 内部文档与一次性过程记录，仅保留在本地
+/docs/archive/
+/docs/ref/
+/TODO.md
+/docs/guides/release-acceptance-report.md
+
+# 编辑器、操作系统与本地调试痕迹
+.trae/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

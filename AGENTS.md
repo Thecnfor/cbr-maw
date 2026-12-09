@@ -70,7 +70,7 @@
 | 数值工具 / 查询 / 统计 | `services/kernel/src/` |
 | 数据源与抓取 | `services/collector/` 与 `configs/sources.json` |
 | 角色与 Prompt | `configs/roles.json`、`configs/prompts/` |
-| 文档与 ADR | 领域词典 `CONTEXT.md`、架构决策 `docs/adr/`、设计 `docs/architecture/`、指南 `docs/guides/` |
+| 文档与 ADR | 领域词典 `CONTEXT.md`、架构决策 `docs/adr/`、设计 `docs/architecture/`、指南 `docs/guides/`；内部归档只放本地 `docs/archive/`，不提交 |
 
 ## 验证
 
@@ -78,7 +78,6 @@
 pnpm typecheck && pnpm check && pnpm knip && pnpm arch:check
 pnpm test && pnpm verify:contracts
 pnpm prompts:lint && pnpm prompts:test
-pnpm build:demo     # 生成 data/demo（构建产物，不入库）
 ```
 
 提交前至少跑 `typecheck` 与 `check`。Node 项目启动用现成的 dev server，不要为了「干净」反复 build 破坏缓存；真出问题时再按框架惯例清缓存重来。
@@ -93,6 +92,7 @@ grep -rn "docs/" --include='*.md' . --exclude-dir=node_modules --exclude-dir=.gi
 
 ## 不要做
 
-- 不提交 `build/`、`data/demo/`、`.local-workspace/`、`.env`。
+- 不提交 `build/`、`dist/`、`out/`、`coverage/`、`.local-workspace/`、`.env`。
+- 不提交整个 `data/`：业务数据由服务端提供，本地目录只用于模型缓存或遗留文件；也不提交 `docs/archive/`、根目录 `TODO.md` 和一次性验收实测报告。
 - 不为通过检查而放宽 `biome.json` 或 `tsconfig` 规则。
 - 不在没有代码改动的情况下重复发同一个版本号；发布流程见 [docs/guides/release.md](docs/guides/release.md)。

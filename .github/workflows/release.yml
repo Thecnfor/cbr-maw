@@ -109,9 +109,9 @@ jobs:
             }
           }
 
-      # build:desktop = build + build:demo + 桌面端 main/preload 打包；
+      # build:desktop = build + models:prefetch + 桌面端 main/preload 打包；
       # 只跑 pnpm build 不会产出 dist/main/index.mjs，electron-builder 会报入口文件缺失。
-      - name: Build workspace, demo data and desktop bundle
+      - name: Build workspace, embedding model and desktop bundle
         run: pnpm run build:desktop
 
       - name: Package desktop app

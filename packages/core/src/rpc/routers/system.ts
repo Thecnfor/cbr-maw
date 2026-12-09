@@ -82,7 +82,8 @@ export const systemRouter = base.router({
       embedding_mode: embeddingModeFromStats(memoryStats),
       workspace_obs_count: Number(wsInfo.obs_count ?? 0),
       workspace_series_count: Number(wsInfo.series_count ?? 0),
-      campaigns_ready: true,
+      // 服务端危机目录接入后，由数据源健康状态替换此常量。
+      campaigns_ready: false,
     };
   }),
   verifyKey: base

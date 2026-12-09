@@ -4,7 +4,7 @@
 
 ## 提 issue 前
 
-先在 `main` 上复现一次。`pnpm install && pnpm build:demo && pnpm dev` 是标准复现路径，缺 sidecar 二进制会导致启动直接退出，见 [排障](docs/guides/troubleshooting.md)。
+先在 `main` 上复现一次。`pnpm install && pnpm dev` 是标准复现路径，缺 sidecar 二进制会导致启动直接退出，见 [排障](docs/guides/troubleshooting.md)。
 
 报问题时给出：操作系统、Node/pnpm/Rust/Go 版本、复现步骤、完整报错，以及是否使用桌面端。
 
