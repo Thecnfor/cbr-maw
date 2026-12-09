@@ -195,7 +195,7 @@ export const AssistantContent: React.FC<{
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" data-assistant-answer-text>
       {segments.map((segment, index) =>
         segment.kind === 'prose' ? (
           <LongProse

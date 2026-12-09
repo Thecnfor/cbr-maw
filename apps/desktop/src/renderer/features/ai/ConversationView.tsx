@@ -1,13 +1,15 @@
-import type { AgentMessage, PendingAction } from '@cbr-maw/contracts';
+import type { AgentMessage, ChatQuoteInput, PendingAction } from '@cbr-maw/contracts';
 import { cn } from '@cbr-maw/design-system';
+import { FileText } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { getScrollTop, makeScrollKey, setScrollTop } from '../../lib/scrollMemory';
 import type { ChatSlice } from '../../store/chat';
 import { ActionRequestCard } from './ActionRequestCard';
 import { ActivityTimeline, TimelineEscapeContext } from './ActivityTimeline';
 import type { OpenUiAction } from './AssistantContent';
+import { QuoteExcerpt } from './DraftContextChips';
 import { InvestigationBlock } from './InvestigationBlock';
 import { MessageActions, VersionSwitcher } from './MessageControls';
 import { partsOf } from './messageParts';
@@ -28,11 +30,36 @@ function uniqueCitations(list: AgentMessage['citations']) {
   );
 }
 
+/** 单条消息渲染失败时只降级这一条，不让整个工作台或应用白屏。 */
+class MessageErrorBoundary extends Component<
+  React.PropsWithChildren<{ messageId: string }>,
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('[cbr] 消息渲染失败', this.props.messageId, error);
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="rounded-md border border-[var(--danger-border)] bg-[var(--danger-tint)] px-3 py-2 text-meta leading-relaxed text-[var(--danger-ink)]">
+        这条消息的部分内容无法渲染，可复制原文或重新生成。
+      </div>
+    );
+  }
+}
+
 const MessageRow: React.FC<{
   message: AgentMessage;
   versions: Record<string, string[]>;
   onSwitchVersion: (messageId: string) => void;
-  onQuote: (text: string) => void;
+  onQuote: (quote: ChatQuoteInput) => void;
   onEdit: (message: AgentMessage) => void;
   onRegenerate: (message: AgentMessage) => void;
   onAction: (action: OpenUiAction) => void;
@@ -59,6 +86,7 @@ const MessageRow: React.FC<{
     return (
       <div
         data-msg-role="user"
+        data-message-id={message.id}
         data-pinned={pinned ? 'true' : undefined}
         className={cn('group flex flex-col items-end gap-1', pinned && 'pb-0.5')}
       >
@@ -68,8 +96,28 @@ const MessageRow: React.FC<{
           onSwitch={onSwitchVersion}
           className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
         />
-        <div className="max-w-[85%] rounded-xl rounded-br-sm border border-[var(--border-default)] bg-[var(--surface-elevated)] px-3 py-2 text-dense leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-          {message.content}
+        <div className="max-w-[85%] space-y-2 rounded-xl rounded-br-sm border border-[var(--border-default)] bg-[var(--surface-elevated)] px-3 py-2 text-dense leading-relaxed text-[var(--text-primary)]">
+          {message.quotes && message.quotes.length > 0 ? (
+            <div className="w-full min-w-[240px] space-y-1.5">
+              {message.quotes.map((quote) => (
+                <QuoteExcerpt key={quote.id} quote={quote} />
+              ))}
+            </div>
+          ) : null}
+          {message.attachments && message.attachments.length > 0 ? (
+            <div className="mb-1.5 flex flex-wrap gap-1">
+              {message.attachments.map((file) => (
+                <span
+                  key={file.id}
+                  className="inline-flex max-w-[220px] items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-1.5 py-0.5 text-meta text-[var(--text-secondary)]"
+                >
+                  <FileText className="size-2.5 shrink-0" strokeWidth={1.8} />
+                  <span className="truncate">{file.name}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {message.content ? <div className="whitespace-pre-wrap">{message.content}</div> : null}
         </div>
         <div className="opacity-0 transition-opacity duration-[var(--dur-fast)] group-hover:opacity-100 group-focus-within:opacity-100">
           <MessageActions message={message} onQuote={onQuote} onEdit={disabled ? undefined : onEdit} />
@@ -85,7 +133,7 @@ const MessageRow: React.FC<{
   );
   const timelineParts = parts.filter((part) => part.type !== 'investigation');
   return (
-    <div data-msg-role="assistant" className="group relative">
+    <div data-msg-role="assistant" data-message-id={message.id} className="group relative">
       {investigations.map((part) => (
         <InvestigationBlock key={`inv-${part.run_id || part.step}`} part={part} />
       ))}
@@ -161,7 +209,7 @@ export const ConversationView: React.FC<{
   empty: React.ReactNode;
   onAction: (action: OpenUiAction) => void;
   busyAction: string | null;
-  onQuote: (text: string) => void;
+  onQuote: (quote: ChatQuoteInput) => void;
   onEdit: (message: AgentMessage) => void;
   onRegenerate: (message: AgentMessage) => void;
   onSwitchVersion: (messageId: string) => void;
@@ -195,7 +243,9 @@ export const ConversationView: React.FC<{
     resize: 'smooth',
   });
   const restoreRef = useRef<string | null>(null);
-  const frameRef = useRef(0);
+  const scrollTimerRef = useRef<number | null>(null);
+  const scrollKeyRef = useRef<string | null>(null);
+  const lastScrollWriteRef = useRef(0);
 
   const messages = slice?.messages ?? [];
   const running = slice?.running ?? false;
@@ -308,22 +358,34 @@ export const ConversationView: React.FC<{
     setRevealedSession(sessionId);
   }, [sessionId, slice?.loaded, scrollToBottom, scrollRef, variant]);
 
+  // 滚动位置按会话记忆。滚动事件每帧触发，直接写全局 store 会带来高频持久化与
+  // 外层重渲染；这里合并到滚动停下后再写，并限制写入频率。
   const handleScroll = () => {
     if (!sessionId) return;
     const key = makeScrollKey(variant, sessionId);
-    if (!key || frameRef.current) return;
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = 0;
-      const target = scrollRef.current;
-      if (target) setScrollTop(key, target.scrollTop);
-    });
+    const target = scrollRef.current;
+    if (!key || !target) return;
+    scrollKeyRef.current = key;
+    const now = Date.now();
+    if (now - lastScrollWriteRef.current > 200) {
+      lastScrollWriteRef.current = now;
+      setScrollTop(key, target.scrollTop);
+    }
+    if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null;
+      const el = scrollRef.current;
+      if (el && scrollKeyRef.current) setScrollTop(scrollKeyRef.current, el.scrollTop);
+    }, 160);
   };
 
   useEffect(
     () => () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+      const el = scrollRef.current;
+      if (el && scrollKeyRef.current) setScrollTop(scrollKeyRef.current, el.scrollTop);
     },
-    [],
+    [scrollRef],
   );
 
   const disabled = running;
@@ -351,19 +413,21 @@ export const ConversationView: React.FC<{
                     pinActive && index === answerIndex && reserve > 0 ? { minHeight: reserve } : undefined
                   }
                 >
-                  <MessageRow
-                    message={message}
-                    versions={slice?.versions ?? {}}
-                    onSwitchVersion={onSwitchVersion}
-                    onQuote={onQuote}
-                    onEdit={onEdit}
-                    onRegenerate={onRegenerate}
-                    onAction={onAction}
-                    busyAction={busyAction}
-                    disabled={disabled}
-                    pinned={running && message.id === lastUserId}
-                    resolveEvidence={resolveEvidence}
-                  />
+                  <MessageErrorBoundary messageId={message.id}>
+                    <MessageRow
+                      message={message}
+                      versions={slice?.versions ?? {}}
+                      onSwitchVersion={onSwitchVersion}
+                      onQuote={onQuote}
+                      onEdit={onEdit}
+                      onRegenerate={onRegenerate}
+                      onAction={onAction}
+                      busyAction={busyAction}
+                      disabled={disabled}
+                      pinned={running && message.id === lastUserId}
+                      resolveEvidence={resolveEvidence}
+                    />
+                  </MessageErrorBoundary>
                 </div>
               ))}
               {running && slice ? (

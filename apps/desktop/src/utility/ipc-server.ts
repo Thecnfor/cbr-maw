@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { uint8ArrayRpcSerializer } from '@cbr-maw/contracts';
 import type { CoreRuntime, UiBridgeAdapter } from '@cbr-maw/core';
 import { appRouter } from '@cbr-maw/core/rpc';
 import { RPCHandler } from '@orpc/server/node';
@@ -27,7 +28,9 @@ export function startUdsRpcServer(opts: {
     }
   }
 
-  const handler = new RPCHandler(appRouter);
+  const handler = new RPCHandler(appRouter, {
+    customJsonSerializers: [uint8ArrayRpcSerializer],
+  });
   const server = http.createServer(async (req, res) => {
     try {
       const { matched } = await handler.handle(req, res, {
