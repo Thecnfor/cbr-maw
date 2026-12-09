@@ -17,7 +17,7 @@
 sidecar.exe --workspace <path> --data-home <path> --resource-home <path> --log-level <lvl>
 ```
 
-- 只读资源根 `--resource-home`：安装目录（`configs/`、`contracts/`、`data/knowledge/corpus`）。
+- 只读资源根 `--resource-home`：安装目录（`configs/`、`contracts/`、`data/models/`）；业务观测、危机情景与研究语料由服务端提供，不作为安装包前置资源。
 - 可写根 `--data-home`：`workspaces/`、`inbox/`、`traces/`、`logs/`、`secrets/`、`configs/`（用户覆盖）。
 - 配置读取顺序：`--data-home/configs/*.json` **覆盖** `--resource-home/configs/*.json`。
 - **业务配置不走环境变量**；仅保留 `CBR_HOME` / `CBR_DATA_HOME` 两个路径变量供人工调试。

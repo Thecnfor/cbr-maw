@@ -302,6 +302,8 @@ export interface ResearchValidation {
     hit_rate: number | null;
     hit_rate_ci: [number, number] | null;
     note: string;
+    status?: 'not_connected' | 'ok';
+    reason?: string;
   };
   baselines: Array<{
     group: string;

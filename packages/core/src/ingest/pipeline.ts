@@ -76,25 +76,21 @@ export interface DataPipelineOptions {
   kernel: SidecarSupervisor;
   collector: SidecarSupervisor;
   dataHome: string;
-  repoRoot: string;
 }
 
 /**
- * 统一的数据装载管道：三条来源（内置种子 / 实时采集 / 用户上传）
- * 都以「规范化 NDJSON → kernel `pit.ingest`」同一路径落库，避免各自为政。
+ * 统一的数据装载管道：实时采集与用户上传都以
+ * 「规范化 NDJSON → kernel `pit.ingest`」同一路径落库，避免各自为政。
  */
 export class DataPipeline {
   private readonly kernel: SidecarSupervisor;
   private readonly collector: SidecarSupervisor;
   private readonly dataHome: string;
-  private readonly repoRoot: string;
-  private kbIndexed = false;
 
   constructor(opts: DataPipelineOptions) {
     this.kernel = opts.kernel;
     this.collector = opts.collector;
     this.dataHome = opts.dataHome;
-    this.repoRoot = opts.repoRoot;
   }
 
   private stagingDir(): string {
@@ -133,23 +129,6 @@ export class DataPipeline {
   }
 
   /**
-   * 激活历史危机档案：只装载档案自身的观测包。
-   * 档案包内含派生序列，必须先剔除（内核拒绝直接写入）。
-   */
-  async activateCampaign(campaignId: string): Promise<IngestOutcome> {
-    const obsPath = path.join(this.repoRoot, 'data/campaigns', campaignId, 'obs.jsonl');
-    if (!fs.existsSync(obsPath)) {
-      throw new Error(`未找到历史危机档案数据：${campaignId}`);
-    }
-    return this.ingestFile({
-      source: `campaign:${campaignId}`,
-      filePath: obsPath,
-      idempotencyKey: `campaign_${campaignId}`,
-      timeoutMs: 180000,
-    });
-  }
-
-  /**
    * 实时采集单个来源并落库：collector `collect.run` → 每个中间文件 `pit.ingest`。
    * `collect.run` 只写 NDJSON，不写 DuckDB。
    */
@@ -176,53 +155,6 @@ export class DataPipeline {
       );
     }
     return mergeOutcomes(outcomes);
-  }
-
-  /**
-   * 首次冷启动种子：一次性装载历史观测，让工具链立刻可用。
-   * 实时采集的公开端点只提供最近数百条，无法满足 120/252 日滚动窗口。
-   */
-  async bootstrapSeed(seedPath: string): Promise<IngestOutcome> {
-    if (!fs.existsSync(seedPath)) {
-      throw new Error(`未找到冷启动种子：${seedPath}`);
-    }
-    return this.ingestFile({
-      source: 'bootstrap-seed',
-      filePath: seedPath,
-      idempotencyKey: 'bootstrap_seed_v1',
-      timeoutMs: 600000,
-    });
-  }
-
-  /**
-   * 确保知识库索引存在。`kb.index` 幂等（按语料哈希判定），
-   * 未建索引时 `knowledge_search` / `kb.search` 会以 E_DATA_MISSING 失败。
-   */
-  async ensureKbIndex(force = false): Promise<{ documents: number; chunks: number; built: boolean }> {
-    const corpusDir = path.join(this.repoRoot, 'data/knowledge/corpus');
-    if (!fs.existsSync(corpusDir)) {
-      throw new Error(`知识库语料目录不存在：${corpusDir}`);
-    }
-    if (this.kbIndexed && !force) {
-      return { documents: 0, chunks: 0, built: false };
-    }
-    try {
-      const res = await this.kernel.request<{ documents?: number; chunks?: number }>(
-        'kb.index',
-        { corpus_dir: corpusDir, force },
-        180000,
-      );
-      this.kbIndexed = true;
-      return { documents: res?.documents ?? 0, chunks: res?.chunks ?? 0, built: true };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      // 索引已是最新时内核会报“无需重建”，视为成功。
-      if (msg.includes('无需重建') || msg.includes('up to date')) {
-        this.kbIndexed = true;
-        return { documents: 0, chunks: 0, built: false };
-      }
-      throw err;
-    }
   }
 
   /** 工作区当前覆盖的序列数，用于判断是否需要冷启动。 */

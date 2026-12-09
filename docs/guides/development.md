@@ -43,19 +43,15 @@ cp services/kernel/target/release/cbr-kernel build/bin/
 (cd services/collector && go build -o ../../build/bin/cbr-collector ./cmd/collector)
 ```
 
-Windows 上两个产物都要带 `.exe` 后缀，主控进程按 `process.platform` 拼接文件名。`pnpm package:desktop:win` 负责 TypeScript、演示数据和 Electron 安装包；执行前仍需先完成上述两个 sidecar 的 release 构建，否则打包资源会缺少内核。
+Windows 上两个产物都要带 `.exe` 后缀，主控进程按 `process.platform` 拼接文件名。`pnpm package:desktop:win` 负责 TypeScript、离线模型和 Electron 安装包；执行前仍需先完成上述两个 sidecar 的 release 构建，否则打包资源会缺少内核。
 
-`pnpm build:demo` 会先执行 `pnpm models:prefetch`，下载并校验离线语义模型。发布安装包同样需要该步骤；模型文件不入库。
+`pnpm models:prefetch` 会下载并校验离线语义模型。发布安装包通过 `build:desktop` 自动执行该步骤；模型文件不入库。
 
-## 准备数据
+## 数据来源
 
-演示库由内核离线构建，约 2 分钟：
+业务行情、历史危机、研究语料与知识库由服务端提供，本地不需要准备种子、演示 DuckDB 或危机档案。当前服务端数据接口尚未接入；实时采集、用户主动导入和已有工作区数据仍可使用，缺失数据的功能显式显示未接入，不生成样例值。
 
-```bash
-pnpm build:demo
-```
-
-`data/demo/` 是构建产物，已被 `.gitignore` 忽略。仓库自带 `data/seed/pit_primary_obs.jsonl.gz`（23 条序列、约 4.9 万条观测），全新克隆也能直接构建。
+本地 `data/` 只保存模型缓存或遗留文件，不是开发、测试或发布的前置条件。
 
 ## 启动
 
@@ -88,7 +84,7 @@ pnpm test             # Vitest 单元测试
 pnpm contracts:sync   # 从 packages/contracts 同步导出 JSON Schema
 pnpm verify:contracts # contracts/ 的 Schema 与示例一致性
 pnpm prompts:lint     # Prompt Registry 结构、片段引用与变量一致性
-pnpm prompts:test     # Prompt 渲染快照与禁用表述断言
+pnpm prompts:test     # Prompt 渲染、变量残留与禁用表述断言；--check 比对本地快照
 pnpm version:check    # 根 VERSION、各包版本、锁文件与 README 徽章一致
 pnpm pr:policy        # 按环境变量校验当前 PR 标题、分支、issue 与 agent 证据
 pnpm smoke:aci        # ACI 动词、门卫、污点传播与信封落盘冒烟
@@ -128,4 +124,4 @@ SMOKE_DRY=1 pnpm smoke:desktop
 | `services/kernel` | Rust 数值内核（DuckDB、LanceDB、PIT 查询、确定性工具与 `eval.*`） |
 | `services/collector` | Go 采集引擎（35 源台账、五态探测与 Inbox 清洗） |
 | `configs` | 角色权限、数据源台账与 Prompt Registry |
-| `tools` | 契约同步/校验、架构门禁、演示库构建与离线 GEPA 脚本 |
+| `tools` | 契约同步/校验、架构门禁、冒烟测试与离线 GEPA 脚本 |

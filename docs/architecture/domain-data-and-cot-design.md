@@ -4,8 +4,8 @@
 
 1. **核心市场与压力序列（DuckDB PIT 表）**：
    - 覆盖股/债/汇/VIX/利率/利差/跨境资金流，支撑 `risk_measure`、`systemic_risk`、`capital_flow`、`funding_cost`、`dimension_dispersion` 等确定性工具与 CFSI 六维压力指数计算。
-2. **历史危机参照底座（`data/campaigns/` + `demo.duckdb`）**：
-   - 2018 贸易摩擦、2019 汇率破 7、2020 疫情流动性冲击、2022 美联储激进加息、2024 日元套息逆转，提供经验分位基线与相似情景记忆（MI）。
+2. **历史危机参照底座（服务端研究数据源）**：
+   - 历史危机清单、时点观测与复盘材料由服务端提供，用于经验分位基线与相似情景记忆（MI）；桌面端不内置危机档案或演示工作区，接口未接入时显式显示未接入。
 3. **实时宏观与财经新闻/政策文本（`cbr-collector` → `DataPipeline` → LanceDB + KB）**：
    - 央行公告、监管文件、7x24 快讯、国际央行 RSS 与网页详情正文抽取（`extract.CompileHTML` + 噪声过滤 + 三态智能去重 + `bge-small-zh-v1.5` 512 维向量化）。
 4. **跨模态与反思记忆（MediaTone + LLR + HLR）**：

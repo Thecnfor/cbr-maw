@@ -18,7 +18,6 @@ export function resolveDataHome(explicit?: string): string {
 /** 扁平子目录：打开就懂，支持"拷走整个文件夹 = 完整迁移"。 */
 export const DATA_SUBDIRS = [
   'workspace', // DuckDB 主库
-  'demo', // 教程演示库（用完即删）
   'traces', // 每次研判的完整决策卡
   'inbox', // 用户拖拽/上传的原始文件
   'staging', // 落库前的规范化中间文件
