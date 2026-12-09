@@ -421,7 +421,7 @@ configs/
 
 - **Prompt 是数据，不是代码**：所有 system prompt 统一由 `configs/prompts/registry.yaml` 管理，禁止在业务代码中内联硬编码；组合顺序固定为 `base → domain → role → task → output schema`；变量强类型，缺变量直接失败。
 - **Skills**：遵循 Agent Skills 标准（`SKILL.md` + 可选模板），由 Harness 按任务语义渐进加载，并纳入 `harness_fingerprint`。
-- **门禁**：`pnpm prompts:lint` 校验变量、引用与 owner；`pnpm prompts:test` 跑快照、硬约束断言与离线重放评测。
+- **门禁**：`pnpm prompts:lint` 校验变量、引用与 owner；`pnpm prompts:test` 跑渲染、硬约束断言与离线重放评测，本地可用 `--check` 比对不入库的渲染快照。
 
 ### 11.2 沉淀分层与本地收件箱闸门（D6）
 

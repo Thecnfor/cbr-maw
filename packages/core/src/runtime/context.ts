@@ -140,15 +140,6 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
   const secrets = opts.secretStore ?? new FileSecretStore(dataHome);
   const workspace = path.join(dataHome, 'workspaces', 'default.duckdb');
   fs.mkdirSync(path.dirname(workspace), { recursive: true });
-  const demoDb = path.join(repoRoot, 'data', 'demo', 'demo.duckdb');
-  if (!fs.existsSync(workspace) && fs.existsSync(demoDb)) {
-    fs.copyFileSync(demoDb, workspace);
-    const demoMem = `${demoDb}.memory`;
-    const wsMem = `${workspace}.memory`;
-    if (fs.existsSync(demoMem) && !fs.existsSync(wsMem)) {
-      fs.cpSync(demoMem, wsMem, { recursive: true });
-    }
-  }
   ensureWorkspaceModelLink(repoRoot, workspace);
 
   const env = getCbrEnv();
@@ -315,7 +306,6 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
     kernel: kernelSupervisor,
     collector: collectorSupervisor,
     dataHome,
-    repoRoot,
   });
   const annotations = new AnnotationStore(kernelSupervisor);
   const inbox = new ProposalInbox({ dataHome });

@@ -16,7 +16,7 @@ configs/prompts/
 │   ├── task/              # r0_analysis / r2_verify / r4_arbitrate / suggest / summarize /
 │   │                      # consolidate / brainstorm / cross_validation
 │   └── output/            # claim JSON schema
-└── __snapshots__/         # pnpm prompts:test 生成的渲染快照（随代码入库）
+└── __snapshots__/         # 本地生成的渲染快照（Git 忽略，不随仓库分发）
 ```
 
 ## 组合顺序（固定，不允许调用方自定义）
@@ -41,9 +41,10 @@ base → domain → role → task → output
 ## 门禁
 
 ```bash
-pnpm prompts:lint            # 结构、片段存在性、变量一致性、顺序
-pnpm prompts:test            # 渲染快照 + 禁用表述断言
-pnpm prompts:test -- --update  # 预期变更后更新快照
+pnpm prompts:lint              # 结构、片段存在性、变量一致性、顺序
+pnpm prompts:test              # 渲染、变量残留与禁用表述断言
+pnpm prompts:test -- --update   # 重建本地渲染快照，用于逐字审阅
+pnpm prompts:test -- --check    # 额外比对已有本地快照；快照缺失或不一致则失败
 ```
 
 ## 约定

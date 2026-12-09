@@ -18,11 +18,11 @@ DuckDB 以 `bundled` 特性静态链接，第一次编译要编完整个 DuckDB�
 
 ## 页面能开，数据全是空
 
-三种常见原因：
+按以下顺序排查：
 
-1. 没构建演示库：跑 `pnpm build:demo`，确认 `data/demo/demo.duckdb` 存在。
-2. 种子没灌进工作区：`pnpm seed:workspace` 会读 `data/seed/pit_primary_obs.jsonl.gz`。
-3. 数据根不对：数据根由 `CBR_DATA_HOME` 指定，未设置时桌面端默认落在 Electron `userData/cbr-maw-data`，CLI 脚本默认用仓库内 `.local-workspace`。若切了数据根，需确认演示库或种子已写入对应目录。
+1. 服务端业务数据接口尚未接入：历史危机、研究语料和知识库重建会显示“未接入”，这不代表本地缺少种子文件。
+2. 当前工作区没有数据：通过实时采集或主动导入写入真实数据；首次启动的空工作区不会自动装载演示样例。
+3. 数据根不对：数据根由 `CBR_DATA_HOME` 指定，未设置时桌面端默认落在 Electron `userData/cbr-maw-data`，CLI 脚本默认用仓库内 `.local-workspace`。若切换过数据根，确认查询的是同一个工作区。
 
 ## 桌面端窗口空白
 

@@ -10,7 +10,6 @@ import {
 } from '../experiments/runner.js';
 import { parseOfflineFeaturePack } from '../multimodal/adapter.js';
 import type { CoreRuntime } from '../runtime/context.js';
-import { computeMediaToneSeries } from './mediatone.js';
 import { evaluateMoeExperts } from './moe-experts.js';
 import { computeHlrWeightUpdate } from './reflection.js';
 import { semanticize8Dimensions } from './semanticize.js';
@@ -90,20 +89,14 @@ export function evaluateStoredTraceGates(runtime: CoreRuntime, runId?: string) {
   return evaluateCards(cards);
 }
 
-export function getMediaTonePreview(runtime: CoreRuntime, agg: 'mean' | 'weighted' | 'median' = 'mean') {
-  const docsPath = path.join(runtime.repoRoot, 'data/campaigns/jpy-carry-2024/docs.jsonl');
-  const docs: Array<{ date: string; text: string }> = [];
-  if (fs.existsSync(docsPath)) {
-    for (const line of fs.readFileSync(docsPath, 'utf8').split('\n')) {
-      if (!line.trim()) continue;
-      const d = JSON.parse(line) as { publish_time?: string; title?: string; body?: string };
-      docs.push({
-        date: String(d.publish_time ?? '').slice(0, 10),
-        text: `${d.title ?? ''} ${d.body ?? ''}`,
-      });
-    }
-  }
-  return computeMediaToneSeries(docs, agg);
+export function getMediaTonePreview(_runtime: CoreRuntime, agg: 'mean' | 'weighted' | 'median' = 'mean') {
+  return {
+    status: 'not_connected' as const,
+    reason: 'E_DATA_MISSING: 媒体语料由服务端提供，当前数据源尚未接入',
+    series: [],
+    aggregation: agg,
+    lexicon_version: 'fin-lexicon-v1.2',
+  };
 }
 
 export function previewMoeAndSemantic(input: {
