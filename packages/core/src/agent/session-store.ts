@@ -213,6 +213,59 @@ export class AgentStore {
     return this.normalize(id).all;
   }
 
+  /**
+   * 会话全文检索：标题与活动分支消息正文。
+   * 会话量级是本地几十个，按需读取 JSONL；只扫描最近更新的若干会话，避免每次搜索读全量历史。
+   */
+  search(
+    query: string,
+    limit = 10,
+  ): Array<{
+    session_id: string;
+    session_title: string;
+    message_id: string;
+    role: string;
+    excerpt: string;
+    created_at: string;
+  }> {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const sessions = this.list().slice(0, 80);
+    const hits: Array<{
+      session_id: string;
+      session_title: string;
+      message_id: string;
+      role: string;
+      excerpt: string;
+      created_at: string;
+    }> = [];
+    for (const session of sessions) {
+      const titleHit = tokens.every((t) => session.title.toLowerCase().includes(t));
+      const messages = this.activeMessages(session.id);
+      for (const message of messages) {
+        const content = message.content ?? '';
+        if (!content.trim()) continue;
+        const hay = content.toLowerCase();
+        const matched = titleHit || tokens.every((t) => hay.includes(t));
+        if (!matched) continue;
+        const index = hay.indexOf(tokens[0] ?? q);
+        const start = Math.max(0, index - 60);
+        const excerpt = `${start > 0 ? '…' : ''}${content.slice(start, start + 220)}${content.length > start + 220 ? '…' : ''}`;
+        hits.push({
+          session_id: session.id,
+          session_title: session.title,
+          message_id: message.id,
+          role: message.role,
+          excerpt,
+          created_at: message.created_at,
+        });
+        if (hits.length >= limit) return hits;
+      }
+    }
+    return hits;
+  }
+
   /** 当前活动分支：从 leaf 沿 parent_id 回溯到根，再按顺序返回。 */
   activeMessages(id: string): AgentMessage[] {
     const { all } = this.normalize(id);
