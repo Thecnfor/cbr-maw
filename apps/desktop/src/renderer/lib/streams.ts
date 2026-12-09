@@ -4,6 +4,8 @@ import type {
   AgentSession,
   AgentToolTrace,
   AnalysisMode,
+  ChatAttachment,
+  ChatQuote,
   DecisionCard,
   InterruptPayload,
   PendingAction,
@@ -114,6 +116,8 @@ export async function streamAgentChat(params: {
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   editOf?: string;
   regenerateOf?: string;
+  attachments?: ChatAttachment[];
+  quotes?: ChatQuote[];
   signal?: AbortSignal;
   onSession: (event: ChatSessionEvent) => void;
   onPhase?: (phase: string, text: string) => void;
@@ -135,6 +139,7 @@ export async function streamAgentChat(params: {
   onRoleStream?: (ev: RoleStreamEvent) => void;
   onTopologyPatch?: (patch: TopologyPatchEvent) => void;
   onInvestigationDone?: (payload: { runId: string; card: DecisionCard | null; status: string }) => void;
+  onInterjection?: (message: AgentMessage) => void;
 }) {
   try {
     const iter = await orpcClient.agent.chat(
@@ -149,6 +154,8 @@ export async function streamAgentChat(params: {
         reasoningEffort: useUiStore.getState().reasoningEffort,
         editOf: params.editOf,
         regenerateOf: params.regenerateOf,
+        attachments: params.attachments,
+        quotes: params.quotes,
       },
       { signal: params.signal },
     );
@@ -192,6 +199,8 @@ export async function streamAgentChat(params: {
           card: (parsed.card as DecisionCard | null) ?? null,
           status: String(parsed.status ?? 'done'),
         });
+      } else if (pkt.event === 'user_interjection') {
+        params.onInterjection?.(parsed.message as AgentMessage);
       } else if (pkt.event === 'done') {
         params.onDone(parsed as unknown as { message: AgentMessage; session: AgentSession });
       } else if (pkt.event === 'stopped') {

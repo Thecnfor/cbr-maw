@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('cbrDesktop', {
   maximize: () => ipcRenderer.invoke('cbr:window:maximize'),
   close: () => ipcRenderer.invoke('cbr:window:close'),
   hasKey: () => ipcRenderer.invoke('cbr:secrets:hasKey'),
+  copyText: (text: string) => ipcRenderer.invoke('cbr:clipboard:writeText', text),
 });
 
 ipcRenderer.on('cbr:menu', (_event, action: string) => {

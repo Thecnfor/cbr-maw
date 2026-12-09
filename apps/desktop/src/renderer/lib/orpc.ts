@@ -1,3 +1,4 @@
+import { uint8ArrayRpcSerializer } from '@cbr-maw/contracts';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/message-port';
 import type { RouterClient } from '@orpc/server';
@@ -80,7 +81,7 @@ function connectPort(): RouterClient<AppRouter> {
   currentPort = port1;
   port1.start();
   window.postMessage({ type: 'cbr:orpc:connect' }, '*', [port2]);
-  const link = new RPCLink({ port: port1 });
+  const link = new RPCLink({ port: port1, customJsonSerializers: [uint8ArrayRpcSerializer] });
   currentClient = guardRpcNode(createORPCClient<RouterClient<AppRouter>>(link)) as RouterClient<AppRouter>;
   return currentClient;
 }

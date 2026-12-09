@@ -422,7 +422,6 @@ func (s *Service) handleInboxIngest(_ *string, raw json.RawMessage) (any, *rpc.E
 	}
 	s.mu.Lock()
 	dataHome := s.dataHome
-	workspace := s.workspace
 	s.mu.Unlock()
 
 	declared := ""
@@ -432,7 +431,7 @@ func (s *Service) handleInboxIngest(_ *string, raw json.RawMessage) (any, *rpc.E
 	opts := inbox.Options{
 		DeclaredSource:  declared,
 		IntermediateDir: intermediateDir(dataHome),
-		RejectedDir:     filepath.Join(inboxDir(workspace, dataHome), "rejected"),
+		RejectedDir:     filepath.Join(inboxDir(dataHome), "rejected"),
 		Overrides:       p.Overrides,
 		Now:             time.Now(),
 	}

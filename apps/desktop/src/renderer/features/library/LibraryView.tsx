@@ -107,6 +107,7 @@ export const LibraryView: React.FC = () => {
     id: string;
     name: string;
     mode: string;
+    stateKey: string;
     state: { label: string; tone: Tone };
     checkedAt: string;
     latency: string;
@@ -127,6 +128,7 @@ export const LibraryView: React.FC = () => {
           id,
           name: String(s.source_name ?? s.name ?? id),
           mode: `${String(s.modality ?? 'numeric')} · ${String(s.access_mode ?? s.tier ?? 'public')}`,
+          stateKey,
           state: SOURCE_STATE[stateKey] ?? SOURCE_STATE.need_auth,
           checkedAt: detail.checked_at
             ? new Date(String(detail.checked_at)).toLocaleTimeString('zh-CN', {
@@ -187,12 +189,26 @@ export const LibraryView: React.FC = () => {
 
   const coverage = situation?.coverage;
   const availableDims = new Set(Object.keys(situation?.cfsi?.dims ?? {}));
-  const reachable = healthEntries.filter((e) => String(e.state) === 'reachable').length;
+  const registered = healthEntries.length || sources.length;
+  const collected = sourceRows.filter((row) => row.stateKey === 'reachable').length;
+  const missingSources = sourceRows.filter((row) => row.stateKey !== 'reachable');
+  const missingReason = (row: SourceRow) => {
+    if (row.stateKey === 'need_auth' || row.stateKey === 'need_login') return '需授权';
+    if (row.stateKey === 'restricted') return '访问受限';
+    if (row.stateKey === 'unreachable') return '不可达';
+    return '未探测';
+  };
+  const missingSummary = missingSources
+    .slice(0, 6)
+    .map((row) => `${row.id}(${missingReason(row)})`)
+    .join('、');
 
   useRegisterPageContext('library', '资料库', [
-    { label: '来源', value: `${reachable}/${healthEntries.length || sources.length}` },
-    { label: '覆盖', value: coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal} 维` : '—' },
-    { label: '缺口', value: String(coverage?.gaps.length ?? 0) },
+    { label: '来源覆盖', value: `${collected}/${registered}` },
+    { label: '缺失来源', value: String(missingSources.length) },
+    { label: '维度覆盖', value: coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal}` : '—' },
+    { label: '维度缺口', value: String(coverage?.gaps.length ?? 0) },
+    ...(missingSummary ? [{ label: '待补来源', value: missingSummary }] : []),
     { label: '记忆命中', value: hits.length > 0 ? String(hits.length) : '—' },
   ]);
 
@@ -256,16 +272,41 @@ export const LibraryView: React.FC = () => {
             />
             <Metric label="可用维度" value={availableDims.size} subtext="来自当前时点 CFSI" />
             <Metric
-              label="数据源健康"
-              value={`${reachable}/${healthEntries.length || sources.length}`}
-              subtext="已获取 / 已登记"
+              label="来源覆盖"
+              value={`${collected}/${registered}`}
+              subtext={missingSources.length ? `${missingSources.length} 个来源待补齐` : '全部已获取'}
             />
             <Metric
-              label="缺口动作"
+              label="维度缺口"
               value={coverage?.gaps.length ?? 0}
-              subtext={coverage?.gaps.length ? '可在下方补齐' : '当前无缺口'}
+              subtext={coverage?.gaps.length ? '可在下方补齐' : '六维均可用'}
             />
           </div>
+
+          {missingSources.length > 0 ? (
+            <div className="mt-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-meta font-medium text-[var(--text-secondary)]">
+                  待补齐来源 {missingSources.length} 个
+                </span>
+                <span className="text-meta text-[var(--text-tertiary)]">
+                  需授权 / 不可达的来源不能由 agent 伪造为已采集
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {missingSources.slice(0, 12).map((row) => (
+                  <Badge key={row.id} tone={row.state.tone} pill={false}>
+                    {row.id} · {missingReason(row)}
+                  </Badge>
+                ))}
+                {missingSources.length > 12 ? (
+                  <Badge tone="neutral" pill={false}>
+                    +{missingSources.length - 12}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {DIMENSIONS.map(([key, label]) => {

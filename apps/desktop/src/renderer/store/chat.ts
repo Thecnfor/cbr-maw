@@ -1,23 +1,45 @@
-import type { AgentMessage } from '@cbr-maw/contracts';
+import type { ChatAttachment, ChatQuote } from '@cbr-maw/contracts';
 import { create } from 'zustand';
-import { appendDelta, setStepDuration, upsertToolPart } from '../features/ai/messageParts';
+import {
+  appendDelta,
+  dedupeMessages,
+  mergeFinalMessage,
+  messagePromptContent,
+  optimisticUserMessage,
+  preserveReasoningAcrossHistory,
+  setStepDuration,
+  upsertToolPart,
+} from '../features/ai/messageParts';
 import { orpcClient } from '../lib/orpc';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
 import { useCaseStore } from './case';
+import {
+  beginRunEpoch,
+  clearSessionHistory,
+  currentHistoryVersion,
+  currentRunEpoch,
+  isStaleHistoryVersion,
+  isStaleRunEpoch,
+  sharedSessionHistory,
+} from './chat-history';
+import { reconcileChatRun } from './chat-reconcile';
 import {
   blankChatSlice,
   type ChatPhase,
   type ChatRequestContext,
   type ChatSlice,
   type ChatState,
+  composerAfterSend,
+  type DraftAttachment,
   emptyInvestigationBlock,
   type InvestigationPart,
   mergeSnapshot,
+  readyAttachmentMeta,
 } from './chat-types';
 import { useRunStore } from './run';
 
-export type { ChatRequestContext, ChatSlice };
+export type { ChatRequestContext, ChatSlice, DraftAttachment };
 
 const controllers = new Map<string, AbortController>();
 
@@ -27,17 +49,6 @@ function blank(sessionId: string): ChatSlice {
 
 function localId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function dedupe(list: AgentMessage[]): AgentMessage[] {
-  const seen = new Set<string>();
-  const out: AgentMessage[] = [];
-  for (const message of list) {
-    if (seen.has(message.id)) continue;
-    seen.add(message.id);
-    out.push(message);
-  }
-  return out;
 }
 
 export const useChatStore = create<ChatState>((set, get) => {
@@ -58,42 +69,6 @@ export const useChatStore = create<ChatState>((set, get) => {
   /** 收到任意真实流事件即证明连接仍有效，同时刷新静默看门狗计时。 */
   const touch = () => ({ attached: true as const, lastEventAt: Date.now() });
 
-  const reconcile = async (id: string, checkRun = false) => {
-    // 流可能只是静默失效，而服务端 run 仍在跑：此时切回快照继续，而不是判定为停止。
-    if (checkRun) {
-      try {
-        const { runs: list } = await orpcClient.agent.runsList({ sessionId: id });
-        const run = list.find((item) => item.session_id === id);
-        if (run) {
-          adoptRun(id, run);
-          return;
-        }
-      } catch {
-        /* 查询失败时继续走终态收敛 */
-      }
-    }
-    try {
-      const detail = await orpcClient.agent.sessionsGet({ id });
-      update(id, () => ({ messages: detail.messages, versions: detail.versions, loaded: true }));
-    } catch {
-      /* 拉取失败时保留本地流式内容，下一次进入会话会再同步 */
-    }
-    update(id, () => ({
-      running: false,
-      attached: false,
-      parts: [],
-      content: '',
-      phase: 'idle',
-      statusText: '',
-      retry: null,
-      optimisticUserId: null,
-      assistantId: null,
-      runId: null,
-      stopReason: 'done',
-      pendingAction: null,
-    }));
-  };
-
   /** 用服务端快照接管活动 run；只有确认无本地流时才由调用方使用。 */
   const adoptRun = (id: string, run: AgentRunSnapshot) =>
     update(id, (current) => ({
@@ -109,9 +84,12 @@ export const useChatStore = create<ChatState>((set, get) => {
       error: run.error ?? null,
       lastEventAt: Date.now(),
       pendingAction: run.pending_action ?? null,
-      messages: dedupe([...current.messages, run.user_message]),
+      messages: dedupeMessages([...current.messages, run.user_message]),
       optimisticUserId: null,
     }));
+
+  const reconcile = (id: string, checkRun = false, epoch = currentRunEpoch(id)) =>
+    reconcileChatRun(id, checkRun, epoch, update, adoptRun);
 
   const run = async (
     id: string,
@@ -119,23 +97,19 @@ export const useChatStore = create<ChatState>((set, get) => {
     ctx: ChatRequestContext,
     mode: 'send' | 'edit' | 'regen',
     ids?: { userId?: string; assistantId?: string },
+    attachments: ChatAttachment[] = [],
+    quotes: ChatQuote[] = [],
   ) => {
     const slice = ensure(id);
     if (slice.running) return;
 
-    const optimisticUser: AgentMessage = {
+    const optimisticUser = optimisticUserMessage({
       id: localId('u'),
-      session_id: id,
-      role: 'user',
+      sessionId: id,
       content: text,
-      created_at: new Date().toISOString(),
-      citations: [],
-      tools: [],
-      surface_ids: [],
-      parts: [],
-      parent_id: null,
-      stop_reason: 'done',
-    };
+      attachments,
+      quotes,
+    });
 
     update(id, (current) => {
       if (mode === 'regen' && ids?.assistantId) {
@@ -175,10 +149,12 @@ export const useChatStore = create<ChatState>((set, get) => {
 
     const controller = new AbortController();
     controllers.set(id, controller);
+    const epoch = beginRunEpoch(id);
 
     const history = get()
-      .slices[id].messages.filter((m) => m.content.trim())
-      .map((m) => ({ role: m.role, content: m.content }));
+      .slices[id].messages.filter((m) => m.id !== optimisticUser.id && messagePromptContent(m))
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: messagePromptContent(m) }));
 
     try {
       await streamAgentChat({
@@ -189,6 +165,20 @@ export const useChatStore = create<ChatState>((set, get) => {
         pageContext: ctx.pageContext,
         viewContext: ctx.viewContext,
         history,
+        attachments: attachments.map((file) => ({
+          id: file.id,
+          name: file.name,
+          kind: file.kind,
+          size: file.size,
+          hint: file.hint,
+        })),
+        quotes: quotes.map((quote) => ({
+          id: quote.id,
+          message_id: quote.message_id,
+          role: quote.role,
+          text: quote.text,
+          source_title: quote.source_title,
+        })),
         editOf: mode === 'edit' ? ids?.userId : undefined,
         regenerateOf: mode === 'regen' ? ids?.assistantId : undefined,
         signal: controller.signal,
@@ -197,10 +187,10 @@ export const useChatStore = create<ChatState>((set, get) => {
             const temp = current.optimisticUserId;
             const messages = temp
               ? current.messages.map((m) => (m.id === temp ? event.user_message : m))
-              : dedupe([...current.messages, event.user_message]);
+              : dedupeMessages([...current.messages, event.user_message]);
             return {
               ...touch(),
-              messages: dedupe(messages),
+              messages: dedupeMessages(messages),
               optimisticUserId: null,
               runId: event.run_id,
               assistantId: event.assistant_id,
@@ -268,18 +258,26 @@ export const useChatStore = create<ChatState>((set, get) => {
           useRunStore.getState().setIsRunning(false);
           if (card) useCaseStore.getState().setCurrentCard(card);
         },
-        onDone: () => {
+        onInterjection: (message) =>
+          update(id, (current) => ({
+            ...touch(),
+            messages: dedupeMessages([...current.messages, message]),
+          })),
+        onDone: ({ message }) => {
           useRunStore.getState().setIsRunning(false);
-          void reconcile(id);
+          update(id, (current) => ({
+            messages: mergeFinalMessage(current.messages, message, current.parts),
+          }));
+          void reconcile(id, false, epoch);
         },
         onStopped: () => {
           useRunStore.getState().setIsRunning(false);
-          void reconcile(id);
+          void reconcile(id, false, epoch);
         },
         onError: (message) => {
           useRunStore.getState().setIsRunning(false);
           update(id, () => ({ error: message }));
-          void reconcile(id);
+          void reconcile(id, false, epoch);
         },
       });
 
@@ -290,13 +288,13 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
     } catch {
       if (controller.signal.aborted) {
-        await reconcile(id);
+        await reconcile(id, false, epoch);
       } else {
         // 网络中断不等同于运行失败：先看服务端是否仍在跑，能接续就继续接续。
-        await reconcile(id, true);
+        await reconcile(id, true, epoch);
       }
     } finally {
-      controllers.delete(id);
+      if (controllers.get(id) === controller) controllers.delete(id);
     }
   };
 
@@ -304,18 +302,56 @@ export const useChatStore = create<ChatState>((set, get) => {
     slices: {},
     ensure,
     setDraft: (id, text) => update(id, () => ({ draft: text })),
+    addAttachments: (id, files) =>
+      update(id, (current) => ({
+        attachments: [
+          ...current.attachments.filter((existing) => !files.some((f) => f.localId === existing.localId)),
+          ...files,
+        ],
+      })),
+    updateAttachment: (id, localId, patch) =>
+      update(id, (current) => ({
+        attachments: current.attachments.map((file) =>
+          file.localId === localId ? { ...file, ...patch } : file,
+        ),
+      })),
+    removeAttachment: (id, localId) =>
+      update(id, (current) => ({
+        attachments: current.attachments.filter((file) => file.localId !== localId),
+      })),
+    addQuotes: (id, quotes) =>
+      update(id, (current) => {
+        const existing = new Set(current.quotes.map((quote) => `${quote.message_id}:${quote.text}`));
+        const next = quotes
+          .filter((quote) => !existing.has(`${quote.message_id}:${quote.text}`))
+          .map((quote) => ({ ...quote, id: localId('quote') }));
+        return { quotes: [...current.quotes, ...next] };
+      }),
+    setQuotes: (id, quotes) => update(id, () => ({ quotes })),
+    removeQuote: (id, quoteId) =>
+      update(id, (current) => ({ quotes: current.quotes.filter((quote) => quote.id !== quoteId) })),
     clearError: (id) => update(id, () => ({ error: null })),
     load: async (id) => {
-      const current = get().slices[id] ?? ensure(id);
+      ensure(id);
+      const epoch = currentRunEpoch(id);
+      const historyVersion = currentHistoryVersion(id);
+      const request = sharedSessionHistory(id);
       try {
-        const detail = await orpcClient.agent.sessionsGet({ id });
-        update(id, () =>
+        const detail = await request;
+        if (isStaleRunEpoch(id, epoch) || isStaleHistoryVersion(id, historyVersion)) return;
+        update(id, (current) =>
           current.attached
             ? { versions: detail.versions, loaded: true }
-            : { messages: detail.messages, versions: detail.versions, loaded: true },
+            : {
+                messages: preserveReasoningAcrossHistory(detail.messages, current.messages),
+                versions: detail.versions,
+                loaded: true,
+              },
         );
       } catch {
-        update(id, () => ({ loaded: true }));
+        if (!isStaleRunEpoch(id, epoch)) update(id, () => ({ loaded: true }));
+      } finally {
+        clearSessionHistory(id, request);
       }
       // 刷新后/切回后接管仍在服务端运行的 run。
       await get().syncRun(id);
@@ -338,7 +374,24 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
       adoptRun(id, run);
     },
-    send: (id, text, ctx) => run(id, text.trim(), ctx, 'send'),
+    send: (id, text, ctx) => {
+      const draft = get().slices[id];
+      const attachments = readyAttachmentMeta(draft?.attachments ?? []);
+      const quotes = draft?.quotes ?? [];
+      update(id, (current) => composerAfterSend(current));
+      return run(id, text.trim(), ctx, 'send', undefined, attachments, quotes);
+    },
+    interject: async (id, text) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      const slice = get().slices[id];
+      if (!slice?.running) return;
+      try {
+        await orpcClient.agent.interject({ sessionId: id, text: trimmed });
+      } catch {
+        /* 插话失败保留用户草稿以外的输入，不打断本轮 */
+      }
+    },
     startInvestigation: async (id, params) => {
       const slice = get().slices[id] ?? ensure(id);
       if (slice.running) return;
@@ -392,7 +445,7 @@ export const useChatStore = create<ChatState>((set, get) => {
               // 隐藏指令只用于回溯，不进入可见消息流。
               messages: event.user_message.hidden_user
                 ? current.messages
-                : dedupe([...current.messages, event.user_message]),
+                : dedupeMessages([...current.messages, event.user_message]),
             })),
           onStart: () => withBlock((block) => ({ ...block, status: 'running' })),
           onEvent: (ev) => useRunStore.getState().pushRunEvent(ev),
@@ -432,7 +485,9 @@ export const useChatStore = create<ChatState>((set, get) => {
           onFinished: (payload) => {
             update(id, (current) => ({
               ...touch(),
-              messages: payload.message ? dedupe([...current.messages, payload.message]) : current.messages,
+              messages: payload.message
+                ? dedupeMessages([...current.messages, payload.message])
+                : current.messages,
             }));
           },
           onStopped: () => update(id, () => ({ ...touch(), phase: 'stopped' })),
@@ -460,7 +515,11 @@ export const useChatStore = create<ChatState>((set, get) => {
         }
       }
     },
-    editUser: (id, userId, text, ctx) => run(id, text.trim(), ctx, 'edit', { userId }),
+    editUser: (id, userId, text, ctx, quotes = []) => {
+      const attachments = readyAttachmentMeta(get().slices[id]?.attachments ?? []);
+      update(id, (current) => composerAfterSend(current));
+      return run(id, text.trim(), ctx, 'edit', { userId }, attachments, quotes);
+    },
     regenerate: (id, assistantId, ctx) => run(id, '', ctx, 'regen', { assistantId }),
     stop: async (id) => {
       // 让服务端主动停止并落盘部分内容；SSE 收到 stopped 后自行收敛。

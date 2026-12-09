@@ -1,6 +1,7 @@
 import type { MarketColorConvention } from '@cbr-maw/contracts';
 import { formatSignedChange, Select } from '@cbr-maw/design-system';
 import { Check, TrendingDown, TrendingUp } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import type React from 'react';
 import type { ThemePreference } from '../../store/ui';
 
@@ -80,48 +81,60 @@ const ThemePreviewCard: React.FC<{
   label: string;
   selected: boolean;
   onSelect: () => void;
-}> = ({ id, label, selected, onSelect }) => (
-  <button
-    type="button"
-    aria-pressed={selected}
-    onClick={onSelect}
-    className={`group flex flex-col overflow-hidden rounded-lg border text-left transition-[border-color,background-color] duration-[var(--dur-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
-      selected
-        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]'
-        : 'border-[var(--border-default)] bg-[var(--surface-elevated)] hover:border-[var(--border-strong)]'
-    }`}
-  >
-    <div className="aspect-[16/10] w-full p-2 pb-1.5">
-      {id === 'system' ? (
-        <div className="relative h-full w-full overflow-hidden rounded-md border border-[var(--border-subtle)]">
-          <div className="absolute inset-0 [clip-path:inset(0_50%_0_0)]">
-            <MiniWorkspaceWindow previewTheme="dark" />
-          </div>
-          <div className="absolute inset-0 [clip-path:inset(0_0_0_50%)]">
-            <MiniWorkspaceWindow previewTheme="light" />
-          </div>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-[var(--border-strong)]"
-          />
-        </div>
-      ) : (
-        <MiniWorkspaceWindow previewTheme={id} />
-      )}
-    </div>
-
-    <div
-      className={`flex items-center justify-between px-3 py-2 text-dense font-medium transition-colors duration-[var(--dur-fast)] ${
+}> = ({ id, label, selected, onSelect }) => {
+  const reduce = useReducedMotion();
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={`group relative flex flex-col overflow-hidden rounded-lg border text-left transition-[border-color,background-color] duration-[var(--dur-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
         selected
-          ? 'text-[var(--accent-ink)]'
-          : 'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+          ? 'border-[var(--accent-primary)] bg-[var(--surface-elevated)]'
+          : 'border-[var(--border-default)] bg-[var(--surface-elevated)] hover:border-[var(--border-strong)]'
       }`}
     >
-      <span>{label}</span>
-      {selected ? <Check className="size-3.5 shrink-0" strokeWidth={2.2} aria-hidden /> : null}
-    </div>
-  </button>
-);
+      {selected && !reduce ? (
+        <motion.span
+          layoutId="welcome-theme-ring"
+          aria-hidden
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-[var(--accent-primary)]"
+        />
+      ) : null}
+
+      <div className="aspect-[16/10] w-full p-2 pb-1.5">
+        {id === 'system' ? (
+          <div className="relative h-full w-full overflow-hidden rounded-md border border-[var(--border-subtle)]">
+            <div className="absolute inset-0 [clip-path:inset(0_50%_0_0)]">
+              <MiniWorkspaceWindow previewTheme="dark" />
+            </div>
+            <div className="absolute inset-0 [clip-path:inset(0_0_0_50%)]">
+              <MiniWorkspaceWindow previewTheme="light" />
+            </div>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-[var(--border-strong)]"
+            />
+          </div>
+        ) : (
+          <MiniWorkspaceWindow previewTheme={id} />
+        )}
+      </div>
+
+      <div
+        className={`flex items-center justify-between px-3 py-2 text-dense font-medium transition-colors duration-[var(--dur-fast)] ${
+          selected
+            ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)]'
+            : 'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+        }`}
+      >
+        <span>{label}</span>
+        {selected ? <Check className="size-3.5 shrink-0" strokeWidth={2.2} aria-hidden /> : null}
+      </div>
+    </button>
+  );
+};
 
 /** 涨跌样例：趋势图标 + 数字，红绿随约定切换，与下拉选项共用。 */
 const ConventionSample: React.FC<{ convention: MarketColorConvention }> = ({ convention }) => {
