@@ -6,7 +6,7 @@ packages:
 # 精确覆盖到已修复版本；升级父依赖前需验证各平台打包行为。
 overrides:
   glob: 14.0.6
-  minimatch: 11.0.8
+  minimatch: 11.0.10
   tar: 8.0.2
 
 # pnpm 12：allowBuilds 显式声明每个依赖是否允许执行构建脚本。
