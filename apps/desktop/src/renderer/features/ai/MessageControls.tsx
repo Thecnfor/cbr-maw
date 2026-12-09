@@ -1,8 +1,9 @@
-import type { AgentMessage } from '@cbr-maw/contracts';
+import type { AgentMessage, ChatQuoteInput } from '@cbr-maw/contracts';
 import { IconButton, Tooltip } from '@cbr-maw/design-system';
 import { Check, ChevronLeft, ChevronRight, Copy, PencilLine, Quote, RotateCcw } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { copyText } from '../../lib/clipboard';
 
 /** 版本切换：同一父节点下的多个回答/追问就地用 `‹ 2/3 ›` 切换。 */
 export const VersionSwitcher: React.FC<{
@@ -42,7 +43,7 @@ export const VersionSwitcher: React.FC<{
 /** 消息级动作：复制、引用、编辑（用户）/ 重新生成（助手）。 */
 export const MessageActions: React.FC<{
   message: AgentMessage;
-  onQuote: (text: string) => void;
+  onQuote: (quote: ChatQuoteInput) => void;
   onEdit?: (message: AgentMessage) => void;
   onRegenerate?: (message: AgentMessage) => void;
   className?: string;
@@ -56,7 +57,7 @@ export const MessageActions: React.FC<{
   }, [copied]);
 
   const copy = () => {
-    void navigator.clipboard?.writeText(message.content);
+    void copyText(message.content);
     setCopied(true);
   };
 
@@ -73,7 +74,26 @@ export const MessageActions: React.FC<{
       </Tooltip>
       {message.role === 'assistant' ? (
         <Tooltip content="引用" side="bottom">
-          <IconButton label="引用" className="size-6" onClick={() => onQuote(message.content)}>
+          <IconButton
+            label="引用"
+            className="size-6"
+            onClick={() => {
+              const row = document.querySelector(`[data-message-id="${message.id}"]`);
+              const text = Array.from(
+                row?.querySelectorAll<HTMLElement>('[data-assistant-answer-text]') ?? [],
+              )
+                // innerText 保留段落、列表与表格的可读换行；textContent 会把它们连成一行。
+                // biome-ignore lint/performance/useDomNodeTextContent: 引用需要保留可见排版。
+                .map((node) => node.innerText.trim())
+                .filter(Boolean)
+                .join('\n\n');
+              onQuote({
+                message_id: message.id,
+                role: message.role,
+                text: text || message.content,
+              });
+            }}
+          >
             <Quote className="size-3" strokeWidth={1.8} />
           </IconButton>
         </Tooltip>

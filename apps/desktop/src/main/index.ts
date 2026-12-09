@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { extractUiFlags, getCbrEnv, loadDotEnv, resolveDataHome } from '@cbr-maw/core';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
-import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
 import { BRIDGE_CONNECT_CHANNEL, type DesktopBridge, startDesktopBridge } from './bridge.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
+import { acquireSingleInstance } from './single-instance.js';
 import {
   loadWindowState,
   MIN_WINDOW_HEIGHT,
@@ -58,6 +59,11 @@ const MIME_TYPES: Record<string, string> = {
 
 let mainWin: BrowserWindow | null = null;
 let bridge: DesktopBridge | null = null;
+let allowQuit = false;
+
+if (!acquireSingleInstance(app, () => mainWin)) {
+  app.exit(0);
+}
 
 function resolveResourceRoot(): string {
   // Electron 45 在开发态也可能把 app.isPackaged 报成 true（bundled main 场景），
@@ -191,6 +197,7 @@ function createWindow(dataHome: string, resourceHome: string) {
 }
 
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return;
   const resourceHome = resolveResourceRoot();
   if (!app.isPackaged) {
     loadDotEnv(resourceHome);
@@ -282,6 +289,12 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('cbr:window:close', () => mainWin?.close());
   ipcMain.handle('cbr:secrets:hasKey', async () => Boolean(await secrets.get('DEEPSEEK_API_KEY')));
+  // 渲染层默认拒绝全部 Web 权限，`navigator.clipboard` 会被拦下；复制统一走主进程。
+  ipcMain.handle('cbr:clipboard:writeText', (_event, text: unknown) => {
+    if (typeof text !== 'string') return false;
+    clipboard.writeText(text);
+    return true;
+  });
 
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
   setupOsintSandbox();
@@ -423,6 +436,14 @@ function installContextMenu(contents: WebContents) {
   });
 }
 
-app.on('before-quit', async () => {
-  await bridge?.shutdown();
+app.on('before-quit', (event) => {
+  if (allowQuit) return;
+  event.preventDefault();
+  allowQuit = true;
+  const shutdown = bridge ? bridge.shutdown() : Promise.resolve();
+  void shutdown
+    .catch((error: unknown) => {
+      console.error('[cbr] 关闭后台服务失败：', error instanceof Error ? error.message : String(error));
+    })
+    .finally(() => app.exit(0));
 });

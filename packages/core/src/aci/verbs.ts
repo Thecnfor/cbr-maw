@@ -75,6 +75,8 @@ export interface VerbDeps {
     note?: string;
   }) => Promise<InvestigationRunResult>;
   stageRunner?: StageRunner;
+  /** 会话存储；find(targets=['session']) 检索历史对话全文。 */
+  sessions?: import('../agent/session-store.js').AgentStore;
 }
 
 /** 8 个常驻动词的名称（不含 `tool_search`，它由 harness 单独注册）。 */
@@ -143,7 +145,7 @@ export async function verbFind(
   try {
     const { recall } = await import('../knowledge/recall.js');
     const hits = await recall(
-      { kernel: deps.kernel, allowedDomains: deps.gate.allowedDomains(ctx) },
+      { kernel: deps.kernel, allowedDomains: deps.gate.allowedDomains(ctx), sessions: deps.sessions },
       {
         query: input.query,
         scope: 'session',
@@ -151,7 +153,7 @@ export async function verbFind(
         pit_strict: ctx.pitStrict,
         sources:
           (input.targets ?? []).length > 0
-            ? (input.targets as Array<'memory' | 'kb' | 'series' | 'wiki' | 'blackboard'>)
+            ? (input.targets as Array<'memory' | 'kb' | 'series' | 'wiki' | 'blackboard' | 'session'>)
             : ['memory', 'kb', 'series'],
         mode: 'hybrid',
         limit,

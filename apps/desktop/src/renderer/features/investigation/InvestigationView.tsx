@@ -14,12 +14,14 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { MessageSquare, PanelLeft, Play, ShieldAlert, Square } from 'lucide-react';
 import React, { useState } from 'react';
 import { orpcClient } from '../../lib/orpc';
+import { useSpaceActive } from '../../lib/spaceActivity';
 import type { Annotation, InvestigationSummary, ReviewRecord } from '../../lib/types';
 import type { Search } from '../../router';
 import { useCaseStore } from '../../store/case';
 import { useRegisterPageActions } from '../../store/pageActions';
 import { useRegisterPageContext, useRegisterViewContext } from '../../store/pageContext';
 import { useRunStore } from '../../store/run';
+import { useUiStore } from '../../store/ui';
 import { AblationPopover } from './AblationPopover';
 import { AnnotationRail } from './AnnotationRail';
 import { DecisionBrief } from './DecisionBrief';
@@ -33,6 +35,7 @@ export const InvestigationView: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = useSearch({ strict: false }) as Partial<Search>;
+  const spaceActive = useSpaceActive();
 
   const {
     asOf,
@@ -66,8 +69,10 @@ export const InvestigationView: React.FC = () => {
   } = useRunStore();
 
   const [tab, setTab] = useState<'brief' | 'process'>('brief');
-  const [queueOpen, setQueueOpen] = useState(true);
-  const [annMode, setAnnMode] = useState(true);
+  const queueOpen = useUiStore((s) => s.investigationQueueOpen);
+  const setQueueOpen = useUiStore((s) => s.setInvestigationQueueOpen);
+  const annMode = useUiStore((s) => s.annotationRailOpen);
+  const setAnnMode = useUiStore((s) => s.setAnnotationRailOpen);
   const [annBusy, setAnnBusy] = useState(false);
   const [hitlBusy, setHitlBusy] = useState(false);
   const [hitlMsg, setHitlMsg] = useState<string | null>(null);
@@ -137,8 +142,8 @@ export const InvestigationView: React.FC = () => {
   });
   React.useEffect(() => {
     // 只接受当前 URL 指向的那张案卷，避免切换过程中把旧缓存写回当前案卷。
-    if (linkedCard && linkedCard.run_id === search.run) setCurrentCard(linkedCard);
-  }, [linkedCard, search.run, setCurrentCard]);
+    if (spaceActive && linkedCard && linkedCard.run_id === search.run) setCurrentCard(linkedCard);
+  }, [spaceActive, linkedCard, search.run, setCurrentCard]);
 
   const { data: historicalEvents } = useQuery({
     queryKey: ['run-events', search.run],
@@ -150,8 +155,8 @@ export const InvestigationView: React.FC = () => {
     staleTime: 60_000,
   });
   React.useEffect(() => {
-    if (historicalEvents && !isRunning) setRunEvents(historicalEvents);
-  }, [historicalEvents, isRunning, setRunEvents]);
+    if (spaceActive && historicalEvents && !isRunning) setRunEvents(historicalEvents);
+  }, [spaceActive, historicalEvents, isRunning, setRunEvents]);
 
   const { data: historicalSnapshots } = useQuery({
     queryKey: ['run-snapshots', search.run],
@@ -163,8 +168,8 @@ export const InvestigationView: React.FC = () => {
     staleTime: 60_000,
   });
   React.useEffect(() => {
-    if (historicalSnapshots && !isRunning) setSnapshots(historicalSnapshots);
-  }, [historicalSnapshots, isRunning, setSnapshots]);
+    if (spaceActive && historicalSnapshots && !isRunning) setSnapshots(historicalSnapshots);
+  }, [spaceActive, historicalSnapshots, isRunning, setSnapshots]);
 
   const { data: historicalTopology } = useQuery({
     queryKey: ['run-topology', search.run],
@@ -173,10 +178,10 @@ export const InvestigationView: React.FC = () => {
     staleTime: 60_000,
   });
   React.useEffect(() => {
-    if (historicalTopology && !isRunning && (historicalTopology.nodes?.length ?? 0) > 0) {
+    if (spaceActive && historicalTopology && !isRunning && (historicalTopology.nodes?.length ?? 0) > 0) {
       setTopology(historicalTopology.nodes ?? [], historicalTopology.edges ?? []);
     }
-  }, [historicalTopology, isRunning, setTopology]);
+  }, [spaceActive, historicalTopology, isRunning, setTopology]);
 
   const { data: suspendedRuns = [] } = useQuery({
     queryKey: ['suspended-runs'],
@@ -187,14 +192,14 @@ export const InvestigationView: React.FC = () => {
   React.useEffect(() => {
     // URL 显式带了 run 就以 URL 为准；只补写缺失的 run 参数。
     // 反向用 currentCard 覆盖 URL 会在两个已缓存案卷之间形成导航死循环。
-    if (search.run || !currentCard?.run_id) return;
+    if (!spaceActive || search.run || !currentCard?.run_id) return;
     void navigate({
       to: '/$space',
       params: { space: 'investigation' },
       search: (prev: Partial<Search>) => ({ ...prev, run: currentCard.run_id }),
       replace: true,
     });
-  }, [currentCard?.run_id, search.run, navigate]);
+  }, [spaceActive, currentCard?.run_id, search.run, navigate]);
 
   const handleAddAnnotation = async (input: {
     text: string;
@@ -332,7 +337,7 @@ export const InvestigationView: React.FC = () => {
               variant="ghost"
               size="sm"
               className="hidden h-7 px-2 @4xl:inline-flex"
-              onClick={() => setQueueOpen((v) => !v)}
+              onClick={() => setQueueOpen(!queueOpen)}
               aria-label="收起或展开研判队列"
             >
               <PanelLeft className="size-3.5" strokeWidth={1.7} />
@@ -375,7 +380,7 @@ export const InvestigationView: React.FC = () => {
               <Button
                 variant={annMode ? 'secondary' : 'ghost'}
                 size="sm"
-                onClick={() => setAnnMode((v) => !v)}
+                onClick={() => setAnnMode(!annMode)}
               >
                 <MessageSquare className="size-3" strokeWidth={1.7} />
                 批注 {openAnnotationsCount > 0 ? `· ${openAnnotationsCount}` : ''}

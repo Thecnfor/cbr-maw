@@ -5,6 +5,7 @@ import {
   createRouter,
   redirect,
 } from '@tanstack/react-router';
+import { Activity, useRef } from 'react';
 import { z } from 'zod';
 import { AppShell } from './components/AppShell';
 import { AgentStage } from './features/ai/AgentStage';
@@ -16,6 +17,7 @@ import { LibraryView } from './features/library/LibraryView';
 import { SettingsView } from './features/settings/SettingsView';
 import { SituationView } from './features/situation/SituationView';
 import { uiRuntimeFlags } from './lib/desktop';
+import { SpaceActiveContext, SpaceIdContext } from './lib/spaceActivity';
 import { isSpace } from './lib/spaces';
 
 /**
@@ -49,10 +51,33 @@ const SPACE_VIEWS = {
   settings: SettingsView,
 } as const;
 
+const PRESERVED_SPACES = new Set(['investigation', 'experiments']);
+
 function SpaceView() {
   const { space } = spaceRoute.useParams();
-  const Component = isSpace(space) ? SPACE_VIEWS[space] : SPACE_VIEWS.situation;
-  return <Component />;
+  const current = isSpace(space) ? space : 'situation';
+  const visited = useRef(new Set<string>());
+  visited.current.add(current);
+
+  return (
+    <>
+      {(Object.keys(SPACE_VIEWS) as Array<keyof typeof SPACE_VIEWS>).map((id) => {
+        const Component = SPACE_VIEWS[id];
+        const active = id === current;
+        const preserved = PRESERVED_SPACES.has(id);
+        if (id !== current && !(preserved && visited.current.has(id))) return null;
+        return (
+          <Activity key={id} mode={active ? 'visible' : 'hidden'} name={`space-${id}`}>
+            <SpaceActiveContext.Provider value={active}>
+              <SpaceIdContext.Provider value={id}>
+                <Component />
+              </SpaceIdContext.Provider>
+            </SpaceActiveContext.Provider>
+          </Activity>
+        );
+      })}
+    </>
+  );
 }
 
 const rootRoute = createRootRoute({

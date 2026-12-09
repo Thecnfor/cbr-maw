@@ -305,6 +305,41 @@
   }
 }
 
+/* ── 首次启动配置 ────────────────────────────────────────────────────
+ * 步骤切换时新步骤按方向从侧向滑入显影。用 CSS 关键帧而非 motion 的
+ * initial/animate，是因为 AnimatePresence 等待退出完成后再挂载新节点，
+ * motion 的入场补间在重挂载场景下会被跳过，导致只有退场没有入场。
+ */
+.welcome-step-in {
+  animation: welcome-step-in var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes welcome-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--enter-x, 0));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-step-in {
+    animation: welcome-fade-in var(--dur-slow) var(--ease-out) both;
+  }
+}
+
+@keyframes welcome-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* ── 新手引导 ────────────────────────────────────────────────────────
  * 每一步切换时提示卡轻微上浮显影，和遮罩挖洞一起把注意力带到目标控件。
  */

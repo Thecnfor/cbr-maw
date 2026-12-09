@@ -60,5 +60,6 @@ export * from './research/validation.js';
 export * from './rpc/ui-bridge.js';
 export * from './runtime/context.js';
 export * from './secrets/secret-store.js';
+export * from './sidecar/process-tree.js';
 export * from './sidecar/typed-client.js';
 export * from './situation/overview.js';

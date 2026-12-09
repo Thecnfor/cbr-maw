@@ -1,3 +1,4 @@
+import { uint8ArrayRpcSerializer } from '@cbr-maw/contracts';
 import {
   createCoreRuntime,
   createInMemoryUiBridge,
@@ -82,7 +83,9 @@ const runtime = createCoreRuntime({
 });
 
 const uiBridge = createInMemoryUiBridge((cmd) => mainClient.ui.dispatch(cmd));
-const rpcHandler = new RPCHandler(appRouter);
+const rpcHandler = new RPCHandler(appRouter, {
+  customJsonSerializers: [uint8ArrayRpcSerializer],
+});
 
 let udsServer: UdsRpcServerHandle | null = null;
 if (env.CBR_IPC_SOCKET !== '0') {
@@ -117,12 +120,17 @@ process.parentPort.postMessage({ kind: 'ready' });
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  if (udsServer) {
-    await udsServer.close();
-    udsServer = null;
+  try {
+    if (udsServer) {
+      await udsServer.close();
+      udsServer = null;
+    }
+    await runtime.shutdown();
+    process.exit(0);
+  } catch (error) {
+    console.error('[utility] 关闭后台服务失败：', error);
+    process.exit(1);
   }
-  await runtime.shutdown();
-  process.exit(0);
 }
 
 process.on('uncaughtException', (err) => {

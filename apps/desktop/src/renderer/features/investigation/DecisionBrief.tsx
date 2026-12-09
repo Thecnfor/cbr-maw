@@ -3,7 +3,7 @@ import { Badge, Button, Collapse, RiskBadge } from '@cbr-maw/design-system';
 import { Building2, ChevronDown, ChevronRight, ShieldCheck, TrendingUp } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
-import { askAssistant } from '../../lib/askAssistant';
+import { askAssistantQuote } from '../../lib/askAssistant';
 import type { Annotation } from '../../lib/types';
 import { EvidenceChip } from './EvidenceDrawer';
 
@@ -78,7 +78,6 @@ export const DecisionBrief: React.FC<DecisionBriefProps> = ({ card, onInspectEvi
   };
 
   return (
-    /* biome-ignore lint/a11y/noStaticElementInteractions: 文档划词批注交互 */
     <article className="space-y-6" onMouseUp={handleMouseUp}>
       {selectionMenu ? (
         <div
@@ -102,7 +101,7 @@ export const DecisionBrief: React.FC<DecisionBriefProps> = ({ card, onInspectEvi
             onClick={() => {
               const quote = selectionMenu.text;
               setSelectionMenu(null);
-              void askAssistant(`请核查这段结论的证据依据：「${quote}」`);
+              void askAssistantQuote({ text: quote, message_id: null, role: 'page' });
             }}
           >
             问助手

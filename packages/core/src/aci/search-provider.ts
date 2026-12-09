@@ -8,6 +8,95 @@ export interface SearchResult {
   snippet: string;
   publishedAt?: string | null;
   provider: string;
+  /** DeepSeek 等后端返回的长摘要，适合直接给模型阅读。 */
+  summary?: string;
+  authority?: number;
+  rerankScore?: number;
+}
+
+export interface WebFetchResult {
+  url: string;
+  title: string;
+  content: string;
+  provider: string;
+}
+
+interface DeepSeekSearchItem {
+  title?: string;
+  url?: string;
+  snippet?: string;
+  summary?: string;
+  content?: string;
+  date?: string | null;
+  authority?: number;
+  rerank_score?: number;
+}
+
+function deepSeekBaseUrl(env: Partial<CbrEnv>): string {
+  return (env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
+}
+
+/**
+ * DeepSeek 官方 Search API：按成功请求计费，返回 rerank 分与权威度。
+ * 文档：https://api-docs.deepseek.com/zh-cn/guides/search/
+ */
+export async function deepSeekSearch(
+  query: string,
+  opts: { count?: number; env?: Partial<CbrEnv>; fetchImpl?: typeof fetch; oriQuestion?: string } = {},
+): Promise<SearchResult[]> {
+  const env = opts.env ?? {};
+  if (!env.DEEPSEEK_API_KEY) return [];
+  const count = Math.min(Math.max(opts.count ?? 5, 1), 50);
+  const fetchFn = opts.fetchImpl ?? fetch;
+  const data = await fetchJson(fetchFn, `${deepSeekBaseUrl(env)}/v1/tools/search`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      query: query.slice(0, 128),
+      count,
+      need_content: false,
+      ...(opts.oriQuestion ? { ori_question: opts.oriQuestion.slice(0, 128) } : {}),
+    }),
+  });
+  const list = (Array.isArray(data.results) ? data.results : []) as DeepSeekSearchItem[];
+  return list
+    .filter((item) => typeof item.url === 'string' && item.url.startsWith('http'))
+    .map((item) => ({
+      url: String(item.url),
+      title: String(item.title ?? ''),
+      snippet: String(item.snippet ?? item.summary ?? '').slice(0, 500),
+      summary: String(item.summary ?? item.content ?? item.snippet ?? '').slice(0, 4_000),
+      publishedAt: item.date ?? null,
+      authority: typeof item.authority === 'number' ? item.authority : undefined,
+      rerankScore: typeof item.rerank_score === 'number' ? item.rerank_score : undefined,
+      provider: 'deepseek',
+    }));
+}
+
+/** DeepSeek Fetch API：把网页转成 Markdown，作为受控抓取通道之一。 */
+export async function deepSeekFetch(
+  url: string,
+  opts: { env?: Partial<CbrEnv>; fetchImpl?: typeof fetch } = {},
+): Promise<WebFetchResult | null> {
+  const env = opts.env ?? {};
+  if (!env.DEEPSEEK_API_KEY) return null;
+  const fetchFn = opts.fetchImpl ?? fetch;
+  const res = await fetchFn(`${deepSeekBaseUrl(env)}/v1/tools/fetch`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ url }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`DeepSeek Fetch HTTP ${res.status}`);
+  const data = (await res.json()) as { title?: string; content?: string };
+  if (!data.content?.trim()) return null;
+  return { url, title: data.title ?? '', content: data.content, provider: 'deepseek' };
 }
 
 export interface DiscoverUrlsOptions {
@@ -17,9 +106,12 @@ export interface DiscoverUrlsOptions {
   fetchImpl?: typeof fetch;
 }
 
-function resolveProvider(env: Partial<CbrEnv>): 'tavily' | 'brave' | 'exa' | 'searxng' | 'ledger_only' {
+function resolveProvider(
+  env: Partial<CbrEnv>,
+): 'deepseek' | 'tavily' | 'brave' | 'exa' | 'searxng' | 'ledger_only' {
   const pref = env.CBR_SEARCH_PROVIDER ?? 'auto';
   if (pref !== 'auto') return pref;
+  if (env.DEEPSEEK_API_KEY) return 'deepseek';
   if (env.TAVILY_API_KEY) return 'tavily';
   if (env.BRAVE_API_KEY) return 'brave';
   if (env.EXA_API_KEY) return 'exa';
@@ -53,6 +145,16 @@ export async function discoverUrls(query: string, opts: DiscoverUrlsOptions = {}
   const maxResults = Math.min(Math.max(opts.maxResults ?? 5, 1), 10);
   const fetchFn = opts.fetchImpl ?? fetch;
   const provider = resolveProvider(env);
+
+  if (provider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+    const results = await deepSeekSearch(query, {
+      count: maxResults,
+      env,
+      fetchImpl: fetchFn,
+      oriQuestion: query,
+    });
+    if (results.length > 0) return results;
+  }
 
   if (provider === 'tavily' && env.TAVILY_API_KEY) {
     const data = await fetchJson(fetchFn, 'https://api.tavily.com/search', {

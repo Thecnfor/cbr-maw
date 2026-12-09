@@ -105,8 +105,11 @@ const OpenUiPart: React.FC<{
         openDetail({ title: humanizeUri(uri), uri });
       }}
       // 流式阶段的半截语法很常见，不把它当成最终失败，免得整块闪烁。
+      // Renderer 可能在渲染期同步回调，setState 必须推迟到渲染之后，
+      // 否则会形成「渲染 → 父组件 setState → 再渲染」的嵌套更新。
       onValidate={(bad: boolean) => {
-        if (!streaming) setInvalid(bad);
+        if (streaming || !bad || invalid) return;
+        queueMicrotask(() => setInvalid(true));
       }}
     />
   );
@@ -192,7 +195,7 @@ export const AssistantContent: React.FC<{
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" data-assistant-answer-text>
       {segments.map((segment, index) =>
         segment.kind === 'prose' ? (
           <LongProse

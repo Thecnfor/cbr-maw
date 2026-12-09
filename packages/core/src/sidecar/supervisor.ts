@@ -2,6 +2,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import readline from 'node:readline';
 import { CONTRACT_VERSION } from '@cbr-maw/contracts';
 import { JSONRPCClient } from 'json-rpc-2.0';
+import { terminateProcessTree } from './process-tree.js';
 
 export interface SidecarOptions {
   name: 'kernel' | 'collector';
@@ -14,6 +15,8 @@ export interface SidecarOptions {
   extraInitParams?:
     | Record<string, unknown>
     | (() => Promise<Record<string, unknown>> | Record<string, unknown>);
+  initializeTimeoutMs?: number;
+  shutdownTimeoutMs?: number;
 }
 
 export class SidecarError extends Error {
@@ -25,6 +28,24 @@ export class SidecarError extends Error {
     super(message);
     this.name = 'SidecarError';
   }
+}
+
+export function sidecarRequestError(err: unknown): SidecarError {
+  const e = err as {
+    message?: string;
+    data?: {
+      kind?: string;
+      retryable?: boolean;
+      reason?: string;
+      detail?: { reason?: string };
+    };
+  };
+  const reason = e?.data?.detail?.reason || e?.data?.reason;
+  return new SidecarError(
+    e?.data?.kind ?? 'E_INTERNAL',
+    `${e?.message ?? String(err)}${reason ? `：${reason}` : ''}`,
+    e?.data?.retryable ?? false,
+  );
 }
 
 /**
@@ -52,9 +73,14 @@ export class SidecarSupervisor {
   async ensureStarted(): Promise<void> {
     if (this.isReady) return;
     if (this.startPromise) return this.startPromise;
-    this.startPromise = this._start().finally(() => {
-      this.startPromise = null;
-    });
+    this.startPromise = this._start()
+      .catch((error: unknown) => {
+        this.restartCount++;
+        throw error;
+      })
+      .finally(() => {
+        this.startPromise = null;
+      });
     return this.startPromise;
   }
 
@@ -62,6 +88,11 @@ export class SidecarSupervisor {
     if (this.restartCount > 3) {
       throw new SidecarError('E_PLATFORM_UNSUPPORTED', `${this.opts.name} 内核多次重启失败，已标记不可用`);
     }
+
+    const extra =
+      typeof this.opts.extraInitParams === 'function'
+        ? await this.opts.extraInitParams()
+        : (this.opts.extraInitParams ?? {});
 
     const child = spawn(this.opts.binaryPath, this.opts.args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -104,34 +135,45 @@ export class SidecarSupervisor {
     });
 
     child.on('exit', (code) => {
-      this.proc = null;
-      this.initialized = false;
-      this.stopHeartbeat();
+      if (this.proc === child) {
+        this.proc = null;
+        this.initialized = false;
+        this.rustUdsPath = null;
+        this.stopHeartbeat();
+      }
       rpcClient.rejectAllPendingRequests(`sidecar ${this.opts.name} exited with code ${code}`);
     });
 
-    const extra =
-      typeof this.opts.extraInitParams === 'function'
-        ? await this.opts.extraInitParams()
-        : (this.opts.extraInitParams ?? {});
-
-    const initRes = (await Promise.race([
-      rpcClient.request('initialize', {
-        contract_version: CONTRACT_VERSION,
-        client_version: this.opts.clientVersion ?? '1.0.0',
-        workspace: this.opts.workspace,
-        data_home: this.opts.dataHome,
-        resource_home: this.opts.resourceHome,
-        capabilities: [],
-        ...extra,
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new SidecarError('E_TIMEOUT', `${this.opts.name} initialize 超时`, true)),
-          10000,
-        ),
-      ),
-    ])) as { contract_version?: string; rust_uds_path?: string | null };
+    let initTimer: NodeJS.Timeout | null = null;
+    let initRes: { contract_version?: string; rust_uds_path?: string | null };
+    try {
+      initRes = (await Promise.race([
+        rpcClient.request('initialize', {
+          contract_version: CONTRACT_VERSION,
+          client_version: this.opts.clientVersion ?? '1.0.0',
+          workspace: this.opts.workspace,
+          data_home: this.opts.dataHome,
+          resource_home: this.opts.resourceHome,
+          capabilities: [],
+          ...extra,
+        }),
+        new Promise<never>((_, reject) => {
+          initTimer = setTimeout(() => {
+            reject(new SidecarError('E_TIMEOUT', `${this.opts.name} initialize 超时`, true));
+          }, this.opts.initializeTimeoutMs ?? 10000);
+        }),
+      ])) as { contract_version?: string; rust_uds_path?: string | null };
+    } catch (error) {
+      await terminateProcessTree(child);
+      if (this.proc === child) {
+        this.proc = null;
+        this.initialized = false;
+      }
+      rpcClient.rejectAllPendingRequests(`${this.opts.name} initialize failed`);
+      throw error;
+    } finally {
+      if (initTimer) clearTimeout(initTimer);
+    }
 
     if (typeof initRes?.rust_uds_path === 'string' && initRes.rust_uds_path.length > 0) {
       this.rustUdsPath = initRes.rust_uds_path;
@@ -193,12 +235,7 @@ export class SidecarSupervisor {
       return result as T;
     } catch (err: unknown) {
       if (err instanceof SidecarError) throw err;
-      const e = err as { code?: number; message?: string; data?: { kind?: string; retryable?: boolean } };
-      throw new SidecarError(
-        e?.data?.kind ?? 'E_INTERNAL',
-        e?.message ?? String(err),
-        e?.data?.retryable ?? false,
-      );
+      throw sidecarRequestError(err);
     } finally {
       this.inFlightCount--;
     }
@@ -209,36 +246,41 @@ export class SidecarSupervisor {
    * 再等进程真正退出。超时不能太短——大批量 `pit.ingest` 期间 WAL 可能达数十 MB，
    * checkpoint 需要时间；强行 SIGTERM 会留下不可重放的 WAL（数据丢失）。
    */
-  async shutdown(timeoutMs = 60000): Promise<void> {
+  async shutdown(timeoutMs = this.opts.shutdownTimeoutMs ?? 60000): Promise<void> {
     this.stopHeartbeat();
     const proc = this.proc;
     if (!proc) return;
     this.proc = null;
     this.initialized = false;
 
-    const { promise: exited, resolve: onExit } = Promise.withResolvers<void>();
-    if (proc.exitCode !== null || proc.signalCode !== null) onExit();
-    else proc.once('exit', () => onExit());
+    let exitListener: (() => void) | null = null;
+    const exited = new Promise<void>((resolve) => {
+      if (proc.exitCode !== null || proc.signalCode !== null) {
+        resolve();
+        return;
+      }
+      exitListener = () => resolve();
+      proc.once('exit', exitListener);
+    });
+    let timer: NodeJS.Timeout | null = null;
+    const deadline = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+    });
 
     try {
-      await Promise.race([
-        this.client?.request('shutdown', {}),
-        new Promise((r) => setTimeout(r, timeoutMs)),
-      ]);
-    } catch {
-      // shutdown RPC 失败也要继续等退出
+      const shutdownRequest = Promise.resolve(this.client?.request('shutdown', {})).catch(() => undefined);
+      const finished = await Promise.race([exited.then(() => true), deadline]);
+      if (!finished) {
+        await terminateProcessTree(proc);
+        await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
+        return;
+      }
+      await shutdownRequest;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (exitListener) proc.removeListener('exit', exitListener);
+      this.client = null;
     }
-
-    const finished = await Promise.race([
-      exited.then(() => true),
-      new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs)),
-    ]);
-
-    if (!finished) {
-      proc.kill('SIGTERM');
-      await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
-    }
-    this.client = null;
   }
 
   /**
