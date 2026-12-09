@@ -18,9 +18,12 @@ import {
   verbRead,
 } from '../aci/verbs.js';
 import { createWorkbenchTools, type WorkbenchRunner } from '../aci/workbench-tools.js';
+import { getCbrEnv } from '../config/env.js';
 import type { ReasoningEffort } from '../config/harness-config.js';
+import { findAttachment, processAttachment } from '../ingest/attachments.js';
 import { scoreRelevance } from '../llm/control-points.js';
 import type { DecisionPort } from '../llm/decision-port.js';
+import { deepSeekDocumentQa } from '../llm/deepseek-ocr.js';
 import type { PromptRegistry } from '../prompts/registry.js';
 import type { SidecarSupervisor } from '../sidecar/supervisor.js';
 import type { ResearchUnit } from './session.js';
@@ -47,6 +50,17 @@ export interface ExploreAgentDeps {
   workbenchRunner?: WorkbenchRunner;
   /** 探索步数硬上限（确定性，不消耗决策层）；默认 8。 */
   maxSteps?: number;
+  /** 本轮及本会话近期附件；receipt 是已持久化的真实入库回执。 */
+  attachments?: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    hint?: string;
+    scope?: 'turn' | 'session';
+    receipt?: import('../ingest/attachment-receipts.js').AttachmentReceipt | null;
+  }>;
+  /** 解析运行期环境（含密钥库中的 DeepSeek Key）；缺省读进程环境。 */
+  resolveEnv?: () => Promise<Partial<import('@cbr-maw/contracts').CbrEnv>>;
   /** OSINT 抓取相关性保留阈值（0–1）；低于该值的内容不进入主上下文。 */
   relevanceThreshold?: number;
   /** 思考强度：调节探索步数预算。 */
@@ -220,10 +234,76 @@ export function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Record<st
   const stageTools = createStageTools(deps.stageRunner, ctx);
   const workbenchTools = createWorkbenchTools(deps.workbenchRunner, ctx);
 
+  const attachmentTools = {
+    attachment_list: tool({
+      description: '列出本轮上传及本会话近期附件；scope=session 的文件可能已经处理过。',
+      inputSchema: z.object({}),
+      execute: async () => ({
+        ok: true,
+        attachments: deps.attachments ?? [],
+        hint: 'receipt 是真实入库回执，不代表已读正文；有 handle 时直接 read 或 find，不要重复 attachment_process，不要编造 kb://<doc_id>。',
+      }),
+    }),
+    attachment_process: tool({
+      description:
+        '处理本轮上传的附件：表格/压缩包走本地清洗与 pit.ingest；文本写入记忆库；' +
+        'PDF/DOCX/PPT/图片用 DeepSeek OCR 抽取后写入记忆库。返回真实入库行数或抽取字数。',
+      inputSchema: z.object({
+        attachment_id: z.string(),
+        instruction: z.string().optional(),
+      }),
+      execute: async ({ attachment_id, instruction }) => {
+        if (!deps.dataHome) return { ok: false, error: '当前运行环境没有 dataHome，无法读取附件。' };
+        if (!deps.collector) return { ok: false, error: '采集器未就绪，无法处理表格/压缩包附件。' };
+        return processAttachment(
+          {
+            dataHome: deps.dataHome,
+            kernel: deps.kernel,
+            collector: deps.collector,
+            resolveEnv: deps.resolveEnv,
+          },
+          { id: attachment_id, asOf: ctx.asOf, instruction },
+        );
+      },
+    }),
+    document_qa: tool({
+      description:
+        '针对本轮上传的 PDF/Word/PPT/图片/电子书做带版式理解的问答（DeepSeek Files 解析）。' +
+        '适合需要结合图表回答的问题；只返回模型答案，涉及数值时必须再用内核工具核验。',
+      inputSchema: z.object({
+        attachment_id: z.string(),
+        question: z.string(),
+        rich_layout: z.boolean().optional(),
+      }),
+      execute: async ({ attachment_id, question, rich_layout }) => {
+        if (!deps.dataHome) return { ok: false, error: '当前运行环境没有 dataHome。' };
+        const filePath = findAttachment(deps.dataHome, attachment_id);
+        if (!filePath) return { ok: false, error: `未找到附件 ${attachment_id}` };
+        const env = deps.resolveEnv ? await deps.resolveEnv() : getCbrEnv();
+        try {
+          const res = await deepSeekDocumentQa({
+            filePath,
+            question,
+            env,
+            richLayout: rich_layout ?? false,
+          });
+          return { ok: true, answer: res.answer, file_id: res.fileId };
+        } catch (err) {
+          return {
+            ok: false,
+            error: `文档问答失败：${err instanceof Error ? err.message : String(err)}`,
+            hint: '可先调用 attachment_process 抽取文字，再用 find/read 检索。',
+          };
+        }
+      },
+    }),
+  };
+
   return {
     ...coreVerbs,
     ...stageTools,
     ...workbenchTools,
+    ...attachmentTools,
     tool_search: searchTool,
     ...domainTools,
   } as Record<string, Tool>;

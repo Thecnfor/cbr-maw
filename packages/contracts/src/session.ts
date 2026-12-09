@@ -63,6 +63,28 @@ export const AgentMessagePartSchema = z.discriminatedUnion('type', [
 ]);
 export type AgentMessagePart = z.infer<typeof AgentMessagePartSchema>;
 
+/** 用户随消息发送的附件；文件本体保存在工作区 inbox/attachments。 */
+export const ChatAttachmentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(['tabular', 'text', 'document', 'image', 'archive', 'ebook', 'unknown']),
+  size: z.number().default(0),
+  /** 本地预检结论，例如「CSV，可入库」「扫描 PDF，需 OCR」。 */
+  hint: z.string().optional(),
+});
+export type ChatAttachment = z.infer<typeof ChatAttachmentSchema>;
+
+/** 输入框中的原文引用；message_id 为空表示来自当前页面的划词。 */
+export const ChatQuoteSchema = z.object({
+  id: z.string(),
+  message_id: z.string().nullable().default(null),
+  role: z.enum(['user', 'assistant', 'page']),
+  text: z.string(),
+  source_title: z.string().optional(),
+});
+export type ChatQuote = z.infer<typeof ChatQuoteSchema>;
+export type ChatQuoteInput = Omit<ChatQuote, 'id'>;
+
 export const AgentMessageSchema = z.object({
   id: z.string(),
   session_id: z.string(),
@@ -86,6 +108,10 @@ export const AgentMessageSchema = z.object({
   stop_reason: z.enum(['done', 'stopped', 'failed']).default('done'),
   /** 页面按钮触发的隐藏指令：只落盘用于回溯，前端不渲染该用户消息。 */
   hidden_user: z.boolean().default(false).optional(),
+  /** 随本条消息发送的附件。 */
+  attachments: z.array(ChatAttachmentSchema).default([]).optional(),
+  /** 随本条消息发送的原文引用；正文不再复制引用文本。 */
+  quotes: z.array(ChatQuoteSchema).default([]).optional(),
 });
 export type AgentMessage = z.infer<typeof AgentMessageSchema>;
 

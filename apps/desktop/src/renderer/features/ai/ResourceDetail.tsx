@@ -1,6 +1,7 @@
 import { Badge, Button, Divider, Sheet } from '@cbr-maw/design-system';
 import type React from 'react';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { copyText } from '../../lib/clipboard';
 import { parseUri } from './uri';
 
 export interface ResourceDetail {
@@ -55,7 +56,7 @@ export const ResourceDetailProvider: React.FC<{ children: React.ReactNode }> = (
               variant="secondary"
               size="sm"
               className="w-full justify-center"
-              onClick={() => void navigator.clipboard?.writeText(detail.uri ?? '')}
+              onClick={() => void copyText(detail.uri ?? '')}
             >
               复制链接
             </Button>
