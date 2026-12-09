@@ -554,9 +554,27 @@ pub fn index(ws: &Workspace, corpus_dir: &str, force: bool) -> Result<Value> {
     let documents = load_documents(corpus_dir)?;
     let chunks = build_chunks(&documents);
 
-    ws.conn
-        .execute("DELETE FROM kb_chunks", [])
-        .map_err(|e| KernelError::internal(e.to_string()))?;
+    // 只重建语料目录拥有的 doc_id；doc.ingest 写入的文档/网页分片必须保留，
+    // 否则每次「重建知识库索引」都会把已入库文档从检索表中清掉。
+    // 上一轮语料 doc_id 记录在 kb_meta，语料文件删除后其旧分片也能被清掉。
+    let mut owned_ids: BTreeSet<String> = documents.iter().map(|d| d.doc_id.clone()).collect();
+    if let Some(prev) = ws.get_meta("kb_corpus_doc_ids")? {
+        if let Ok(ids) = serde_json::from_str::<Vec<String>>(&prev) {
+            owned_ids.extend(ids);
+        }
+    }
+    if !owned_ids.is_empty() {
+        let ids: Vec<&str> = owned_ids.iter().map(String::as_str).collect();
+        let placeholders = ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
+        let mut stmt = ws
+            .conn
+            .prepare(&format!(
+                "DELETE FROM kb_chunks WHERE doc_id IN ({placeholders})"
+            ))
+            .map_err(|e| KernelError::internal(e.to_string()))?;
+        stmt.execute(duckdb::params_from_iter(ids))
+            .map_err(|e| KernelError::internal(e.to_string()))?;
+    }
     let mut stmt = ws
         .conn
         .prepare(
@@ -582,6 +600,11 @@ pub fn index(ws: &Workspace, corpus_dir: &str, force: bool) -> Result<Value> {
     }
     drop(stmt);
     ws.set_meta("kb_corpus_hash", &corpus_hash)?;
+    ws.set_meta(
+        "kb_corpus_doc_ids",
+        &serde_json::to_string(&owned_ids.iter().collect::<Vec<_>>())
+            .unwrap_or_else(|_| "[]".into()),
+    )?;
     ws.set_meta("kb_index_version", INDEX_VERSION)?;
 
     Ok(json!({
