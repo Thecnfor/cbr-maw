@@ -16,11 +16,12 @@ export const ChatComposer: React.FC<{
   sessionId: string | null;
   running: boolean;
   onSend: (text: string) => void;
+  onInterject?: (text: string) => void;
   onStop: () => void;
   placeholder?: string;
   above?: React.ReactNode;
   className?: string;
-}> = ({ sessionId, running, onSend, onStop, placeholder, above, className }) => {
+}> = ({ sessionId, running, onSend, onInterject, onStop, placeholder, above, className }) => {
   const slice = useChatSlice(sessionId);
   const setDraft = useChatStore((s) => s.setDraft);
   const reasoningEffort = useUiStore((s) => s.reasoningEffort);
@@ -39,6 +40,7 @@ export const ChatComposer: React.FC<{
     quotes.length === 0 &&
     readyAttachments.length === 0 &&
     attachments.some((file) => file.status === 'error');
+  const waiting = Boolean(running && slice?.phase === 'waiting' && !slice?.pendingAction);
 
   const appendToDraft = (snippet: string) => {
     if (!sessionId) return;
@@ -56,7 +58,12 @@ export const ChatComposer: React.FC<{
 
   const submit = () => {
     if (!sessionId || saving || !hasInput || blockedByFailure) return;
-    if (running) return;
+    if (running) {
+      if (!waiting || !onInterject || !draft.trim()) return;
+      setDraft(sessionId, '');
+      onInterject(draft.trim());
+      return;
+    }
     const text = draft.trim();
     onSend(text);
   };
@@ -170,11 +177,23 @@ export const ChatComposer: React.FC<{
           </div>
 
           {running ? (
-            <Tooltip content="停止生成" side="top">
-              <IconButton label="停止生成" tone="danger" onClick={onStop}>
-                <Square className="size-3" strokeWidth={2} />
-              </IconButton>
-            </Tooltip>
+            <div className="flex items-center gap-1">
+              {waiting ? (
+                <IconButton
+                  label="发送插话"
+                  onClick={submit}
+                  disabled={!draft.trim() || !sessionId}
+                  className="bg-[var(--accent-primary)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] hover:text-[var(--accent-ink)] disabled:opacity-40"
+                >
+                  <Send className="size-3.5" strokeWidth={1.8} />
+                </IconButton>
+              ) : null}
+              <Tooltip content="停止生成" side="top">
+                <IconButton label="停止生成" tone="danger" onClick={onStop}>
+                  <Square className="size-3" strokeWidth={2} />
+                </IconButton>
+              </Tooltip>
+            </div>
           ) : (
             <Tooltip content={sendLabel} side="top">
               <span className="inline-flex">

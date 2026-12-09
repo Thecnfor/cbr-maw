@@ -238,6 +238,7 @@ export function createEmptyRun(
     userMessage: AgentMessage;
     phase: ActiveAgentRun['phase'];
     statusText: string;
+    assistantParentId: string | null;
   },
 ): ActiveAgentRun {
   const runId = `run_${newAgentMessageId()}`;
@@ -258,6 +259,9 @@ export function createEmptyRun(
     listeners: new Set(),
     done: Promise.resolve(),
     resolveDone: () => undefined,
+    assistantParentId: opts.assistantParentId,
+    interjections: [],
+    interjectWaiters: [],
   };
   run.done = new Promise<void>((resolve) => {
     run.resolveDone = resolve;

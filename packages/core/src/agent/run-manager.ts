@@ -20,6 +20,12 @@ export interface ActiveAgentRun {
   listeners: Set<(event: string, data: unknown) => void>;
   done: Promise<void>;
   resolveDone: () => void;
+  /** 最终 assistant 消息落盘的父消息 id；等待期插话会把它推进到插话消息之后。 */
+  assistantParentId: string | null;
+  /** 尚未被等待逻辑消费的插话文本。 */
+  interjections: string[];
+  /** 正在等待插话的唤醒函数；单 run 同时最多一个。 */
+  interjectWaiters: Array<(text: string) => void>;
 }
 
 export interface PendingActionWaiter {
@@ -74,6 +80,36 @@ export class AgentRunManager {
     return [...this.runs.values()]
       .filter((run) => !sessionId || run.sessionId === sessionId)
       .map((run) => this.snapshotOf(run));
+  }
+
+  /** 投递一条用户插话：有等待者立即唤醒，否则排队等下一次等待消费。 */
+  pushInterjection(run: ActiveAgentRun, text: string): void {
+    const waiter = run.interjectWaiters.shift();
+    if (waiter) {
+      waiter(text);
+      return;
+    }
+    run.interjections.push(text);
+  }
+
+  /** 等待下一条插话；收到插话返回文本，信号中止返回 null。 */
+  waitForInterjection(run: ActiveAgentRun, signal?: AbortSignal): Promise<string | null> {
+    if (signal?.aborted) return Promise.resolve(null);
+    const queued = run.interjections.shift();
+    if (queued !== undefined) return Promise.resolve(queued);
+    return new Promise((resolve) => {
+      const onAbort = () => {
+        const index = run.interjectWaiters.indexOf(waiter);
+        if (index >= 0) run.interjectWaiters.splice(index, 1);
+        resolve(null);
+      };
+      const waiter = (text: string) => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve(text);
+      };
+      run.interjectWaiters.push(waiter);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
   }
 
   stopRun(runId: string): boolean {

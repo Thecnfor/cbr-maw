@@ -1,6 +1,8 @@
+import type { AgentMessage } from '@cbr-maw/contracts';
 import { ChatQuoteSchema } from '@cbr-maw/contracts';
 import { os } from '@orpc/server';
 import { z } from 'zod';
+import { newAgentMessageId } from '../../agent/run-manager.js';
 import {
   generateAgentSuggestions,
   resolveResearchUnit,
@@ -64,6 +66,36 @@ export const agentRouter = base.router({
   sessionStop: base
     .input(z.object({ sessionId: z.string() }))
     .handler(({ input, context }) => ({ ok: context.runtime.runManager.stopSessionRun(input.sessionId) })),
+  interject: base
+    .input(z.object({ sessionId: z.string(), text: z.string() }))
+    .handler(({ input, context }) => {
+      const { runtime } = context;
+      const text = input.text.trim();
+      if (!text) return { ok: false as const, error: '插话内容为空' };
+      const runId = runtime.runManager.sessionRun.get(input.sessionId);
+      const run = runId ? runtime.runManager.runs.get(runId) : undefined;
+      if (!run) return { ok: false as const, error: '当前没有进行中的对话' };
+      const session = runtime.sessions.get(input.sessionId);
+      const message: AgentMessage = {
+        id: newAgentMessageId(),
+        session_id: input.sessionId,
+        role: 'user',
+        content: text,
+        created_at: new Date().toISOString(),
+        citations: [],
+        tools: [],
+        surface_ids: [],
+        parts: [],
+        parent_id: session?.leaf_message_id ?? run.assistantParentId,
+        stop_reason: 'done',
+      };
+      runtime.sessions.append(message);
+      // 后续 assistant 消息挂到插话之后，保证活动分支线性连续。
+      run.assistantParentId = message.id;
+      runtime.runManager.emit(run, 'user_interjection', { message });
+      runtime.runManager.pushInterjection(run, text);
+      return { ok: true as const, message };
+    }),
   runtime: base.handler(({ context }) => ({
     harness: 'builtin' as const,
     ready: true,
