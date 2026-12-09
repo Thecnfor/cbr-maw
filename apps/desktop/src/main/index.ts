@@ -6,8 +6,8 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, protocol, screen, session
 import { BRIDGE_CONNECT_CHANNEL, type DesktopBridge, startDesktopBridge } from './bridge.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
-import { parseWindowChrome, WINDOW_CHROME_CHANNEL } from './window-chrome.js';
 import { acquireSingleInstance } from './single-instance.js';
+import { parseWindowChrome, WINDOW_CHROME_CHANNEL } from './window-chrome.js';
 import {
   loadWindowState,
   MIN_WINDOW_HEIGHT,
