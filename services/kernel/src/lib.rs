@@ -20,13 +20,13 @@ pub mod numeric;
 pub mod ocr;
 pub mod pit;
 pub mod reflection;
+mod rpc_core;
+mod rpc_eval;
 pub mod signal;
 pub mod tools;
 pub mod uds;
 pub mod wiki;
 pub mod workspace;
-mod rpc_core;
-mod rpc_eval;
 
 use error::{ErrorKind, KernelError, Result};
 use serde_json::{json, Value};
@@ -39,7 +39,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const CONTRACT_VERSION: &str = "2.0.0";
 
 /// 本内核实现的方法（`initialize.result.capabilities`）。
-pub const CAPABILITIES: [&str; 32] = [
+pub const CAPABILITIES: &[&str] = &[
     "initialize",
     "shutdown",
     "ping",
@@ -49,6 +49,8 @@ pub const CAPABILITIES: [&str; 32] = [
     "crawl.watermarks",
     "doc.ingest",
     "doc.read",
+    "doc.ocr_apply",
+    "ocr.status",
     "mediatone.compute",
     "archive.compact",
     "kb.index",
@@ -239,7 +241,6 @@ impl Kernel {
             Err(err) => error_response(id, &err),
         })
     }
-
 }
 
 fn error_response(id: Value, err: &KernelError) -> Value {
@@ -280,7 +281,8 @@ pub(crate) fn similarity(a: &str, b: &str) -> f64 {
     (1.0 - dist / max_len).max(0.0)
 }
 
-pub(crate) fn require_str<'a>(params: &'a Value, key: &str) -> Result<&'a str> {    params.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
+pub(crate) fn require_str<'a>(params: &'a Value, key: &str) -> Result<&'a str> {
+    params.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
         KernelError::invalid_params(format!("缺少必填参数 {key}")).with_detail(json!({
             "reason": format!("缺少必填参数 {key}"),
             "field": key,
@@ -387,7 +389,10 @@ mod tests {
         let response = run(&mut kernel, &init_request("1"));
         assert_eq!(response["result"]["sidecar"], "kernel");
         assert_eq!(response["result"]["contract_version"], "2.0.0");
-        assert_eq!(response["result"]["schema_version"], workspace::SCHEMA_VERSION);
+        assert_eq!(
+            response["result"]["schema_version"],
+            workspace::SCHEMA_VERSION
+        );
         let caps = response["result"]["capabilities"].as_array().unwrap();
         assert!(caps.iter().any(|c| c == "tools.invoke"));
         assert!(caps.iter().any(|c| c == "cfsi.compute"));

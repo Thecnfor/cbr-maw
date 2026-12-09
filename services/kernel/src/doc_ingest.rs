@@ -171,14 +171,15 @@ pub fn doc_ingest(ctx: &DocContext, params: &Value) -> Result<Value> {
     })?;
     let actual_sha = sha256_bytes(&bundle_bytes);
     if actual_sha != expected_sha {
-        return Err(KernelError::invalid_params(
-            "bundle_sha256 与 Spool 文件实际校验值不匹配",
-        )
-        .with_detail(json!({
-            "field": "bundle_sha256",
-            "expected": expected_sha,
-            "actual": actual_sha,
-        })));
+        return Err(
+            KernelError::invalid_params("bundle_sha256 与 Spool 文件实际校验值不匹配").with_detail(
+                json!({
+                    "field": "bundle_sha256",
+                    "expected": expected_sha,
+                    "actual": actual_sha,
+                }),
+            ),
+        );
     }
 
     // 幂等短路
@@ -201,13 +202,16 @@ pub fn doc_ingest(ctx: &DocContext, params: &Value) -> Result<Value> {
         let rec: Value = match serde_json::from_str(trimmed) {
             Ok(v) => v,
             Err(e) => {
-                rejected_docs.push(json!({"line": idx + 1, "reason": format!("JSON 解析失败: {e}")}));
+                rejected_docs
+                    .push(json!({"line": idx + 1, "reason": format!("JSON 解析失败: {e}")}));
                 continue;
             }
         };
         if rec.get("record_kind").and_then(|v| v.as_str()) == Some("structured_doc") {
             if let Some(mut doc) = rec.get("doc").cloned() {
-                if let Err(e) = maybe_run_ocr(&ctx.ocr, blobs_dir, &mut doc, &mut raw_blobs_to_clean) {
+                if let Err(e) =
+                    maybe_run_ocr(&ctx.ocr, blobs_dir, &mut doc, &mut raw_blobs_to_clean)
+                {
                     // OCR 模型未就绪时不伪造数字；如实追加提示并保留文档原样入库
                     if let Some(obj) = doc.as_object_mut() {
                         let body = obj
@@ -540,6 +544,102 @@ pub fn doc_ingest(ctx: &DocContext, params: &Value) -> Result<Value> {
     Ok(result)
 }
 
+/// `doc.ocr_apply`：本地 OCR 不可用时，把云端 OCR 文本追加到指定文档并重建正文分片。
+///
+/// 只接受调用方已完成 OCR 的纯文本；不写 series_obs，不改变原始 CAS 归档。
+/// 旧正文分片按 `doc_id + chunk_kind='text'` 删除后重切，表格分片保留。
+pub fn doc_ocr_apply(ctx: &DocContext, params: &Value) -> Result<Value> {
+    let doc_id = params
+        .get("doc_id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| KernelError::invalid_params("doc.ocr_apply 缺少 doc_id"))?;
+    let text = params
+        .get("text")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| KernelError::invalid_params("doc.ocr_apply 缺少非空 text"))?;
+    let confidence = params.get("confidence").and_then(|v| v.as_f64());
+    let parser = params
+        .get("parser")
+        .and_then(|v| v.as_str())
+        .unwrap_or("cloud-ocr");
+
+    ctx.with_write(|conn| {
+        let row = conn
+            .query_row(
+                "SELECT title, source, domain, COALESCE(CAST(available_at AS VARCHAR), ''), \
+                        COALESCE(CAST(publish_time AS VARCHAR), ''), COALESCE(canonical_url, ''), \
+                        COALESCE(pit_grade, 'unverified_publish_time'), COALESCE(modality_origin, 'digital_native'), \
+                        COALESCE(markdown_body, '') \
+                 FROM documents WHERE doc_id = ? LIMIT 1",
+                duckdb::params![doc_id],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, String>(4)?,
+                        r.get::<_, String>(5)?,
+                        r.get::<_, String>(6)?,
+                        r.get::<_, String>(7)?,
+                        r.get::<_, String>(8)?,
+                    ))
+                },
+            )
+            .map_err(|_| KernelError::data_missing(format!("文档 {doc_id} 不存在")))?;
+        let (title, source, domain, available_at, publish_time, canonical_url, pit_grade, _modality, old_body) = row;
+
+        let header = format!("\n\n[云端 OCR 补齐 · {parser}]\n");
+        let merged = if old_body.contains("待本地离线 OCR") || old_body.contains("待离线 OCR") {
+            text.to_string()
+        } else {
+            format!("{old_body}{header}{text}")
+        };
+        conn.execute(
+            "UPDATE documents SET markdown_body = ?, body = ?, char_count = ?, \
+                    modality_origin = 'ocr_derived', ocr_confidence = COALESCE(?, ocr_confidence) \
+             WHERE doc_id = ?",
+            duckdb::params![merged, merged, merged.chars().count() as i64, confidence, doc_id],
+        )
+        .map_err(|e| KernelError::internal(e.to_string()))?;
+        conn.execute(
+            "DELETE FROM kb_chunks WHERE doc_id = ? AND chunk_kind = 'text'",
+            duckdb::params![doc_id],
+        )
+        .map_err(|e| KernelError::internal(e.to_string()))?;
+
+        let linked = scan_linked_series(&ctx.catalog, &format!("{title}\n{merged}"));
+        let linked_json = serde_json::to_string(&linked).unwrap_or_else(|_| "[]".to_string());
+        let chunks = write_doc_chunks(
+            conn,
+            doc_id,
+            &title,
+            &source,
+            &domain,
+            &available_at,
+            Some(publish_time.as_str()),
+            &canonical_url,
+            &pit_grade,
+            "ocr_derived",
+            confidence,
+            &linked_json,
+            &merged,
+            &[],
+        )?;
+        conn.execute_batch("CHECKPOINT").ok();
+        Ok(json!({
+            "ok": true,
+            "doc_id": doc_id,
+            "chars": merged.chars().count(),
+            "chunks_written": chunks,
+            "parser": parser,
+        }))
+    })
+}
+
 /// `doc.read`：只读池执行严格 PIT 分片读取（支持 `web://snap/<id>(/sec/|/tbl/)` 与 `kb://...`）。
 pub fn doc_read(ctx: &DocContext, params: &Value) -> Result<Value> {
     let uri = params
@@ -558,7 +658,11 @@ pub fn doc_read(ctx: &DocContext, params: &Value) -> Result<Value> {
         .get("pit_strict")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    let mut offset = params.get("offset").and_then(|v| v.as_i64()).unwrap_or(0).max(0) as usize;
+    let mut offset = params
+        .get("offset")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0)
+        .max(0) as usize;
     if let Some(cursor) = params.get("cursor").and_then(|v| v.as_str()) {
         if let Some(rest) = cursor.strip_prefix("off:") {
             if let Ok(parsed) = rest.parse::<usize>() {
@@ -812,9 +916,17 @@ pub fn archive_compact(ctx: &DocContext, params: &Value) -> Result<Value> {
     if let Some(prev) = ctx.with_read(|conn| query_idempotent(conn, idem_key))? {
         return Ok(prev);
     }
-    let prune_before = params.get("prune_ephemeral_before").and_then(|v| v.as_str());
-    let do_checkpoint = params.get("checkpoint_duckdb").and_then(|v| v.as_bool()).unwrap_or(true);
-    let do_verify = params.get("verify_cas").and_then(|v| v.as_bool()).unwrap_or(true);
+    let prune_before = params
+        .get("prune_ephemeral_before")
+        .and_then(|v| v.as_str());
+    let do_checkpoint = params
+        .get("checkpoint_duckdb")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let do_verify = params
+        .get("verify_cas")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
 
     ctx.with_write(|conn| {
         let mut pruned_snaps = 0usize;
@@ -898,7 +1010,9 @@ fn parse_doc_uri(uri: &str) -> Result<DocUriTarget> {
                     sub_id: Some((*sub).to_string()),
                 })
             }
-            _ => Err(KernelError::invalid_params(format!("非法 web:// URI: {uri}"))),
+            _ => Err(KernelError::invalid_params(format!(
+                "非法 web:// URI: {uri}"
+            ))),
         };
     }
     if let Some(rest) = uri.strip_prefix("kb://doc/") {
@@ -916,7 +1030,9 @@ fn parse_doc_uri(uri: &str) -> Result<DocUriTarget> {
                     sub_id: Some((*sub).to_string()),
                 })
             }
-            _ => Err(KernelError::invalid_params(format!("非法 kb://doc URI: {uri}"))),
+            _ => Err(KernelError::invalid_params(format!(
+                "非法 kb://doc URI: {uri}"
+            ))),
         };
     }
     if let Some(chunk) = uri.strip_prefix("kb://") {
@@ -924,10 +1040,17 @@ fn parse_doc_uri(uri: &str) -> Result<DocUriTarget> {
             return Ok(DocUriTarget::KbChunk(chunk.to_string()));
         }
     }
-    Err(KernelError::invalid_params(format!("doc.read 不支持的 URI 协议: {uri}")))
+    Err(KernelError::invalid_params(format!(
+        "doc.read 不支持的 URI 协议: {uri}"
+    )))
 }
 
-fn enforce_pit(available_at: &str, pit_grade: &str, as_of_ts: &str, pit_strict: bool) -> Result<()> {
+fn enforce_pit(
+    available_at: &str,
+    pit_grade: &str,
+    as_of_ts: &str,
+    pit_strict: bool,
+) -> Result<()> {
     if pit_strict && pit_grade == "unverified_publish_time" {
         return Err(KernelError::new(
             ErrorKind::InvalidParams,
@@ -979,7 +1102,11 @@ fn maybe_run_ocr(
     let pages: Vec<usize> = pending
         .get("pages")
         .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter_map(|n| n.as_u64().map(|x| x as usize)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| n.as_u64().map(|x| x as usize))
+                .collect()
+        })
         .filter(|v: &Vec<usize>| !v.is_empty())
         .unwrap_or_else(|| vec![1]);
 
@@ -1027,7 +1154,8 @@ fn maybe_run_ocr(
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        let next_md = if prev_md.contains("[扫描版 PDF") || prev_md.contains("[图片内容待") {
+        let next_md = if prev_md.contains("[扫描版 PDF") || prev_md.contains("[图片内容待")
+        {
             appended_md.join("\n\n")
         } else {
             format!("{prev_md}\n\n{}", appended_md.join("\n\n"))
@@ -1154,7 +1282,11 @@ fn write_doc_chunks(
         let unit = tbl["unit_hint"].as_str().unwrap_or("");
         let headers: Vec<String> = tbl["headers"]
             .as_array()
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default();
         let rows = tbl["rows"].as_array().cloned().unwrap_or_default();
         let header_line = format!("表：{caption}（单位：{unit}）\n| {} |", headers.join(" | "));
@@ -1163,7 +1295,11 @@ fn write_doc_chunks(
             for r in win {
                 let cells: Vec<String> = r
                     .as_array()
-                    .map(|a| a.iter().map(|c| c["raw"].as_str().unwrap_or("").to_string()).collect())
+                    .map(|a| {
+                        a.iter()
+                            .map(|c| c["raw"].as_str().unwrap_or("").to_string())
+                            .collect()
+                    })
                     .unwrap_or_default();
                 body_lines.push(format!("| {} |", cells.join(" | ")));
             }
@@ -1234,7 +1370,11 @@ fn remember_idempotent(conn: &Connection, key: &str, method: &str, result: &Valu
     conn.execute(
         "INSERT INTO idempotency(idem_key, method, result_json, created_at) \
          VALUES (?, ?, ?, now()) ON CONFLICT(idem_key) DO NOTHING",
-        duckdb::params![key, method, serde_json::to_string(result).unwrap_or_default()],
+        duckdb::params![
+            key,
+            method,
+            serde_json::to_string(result).unwrap_or_default()
+        ],
     )
     .map_err(|e| KernelError::internal(e.to_string()))?;
     Ok(())

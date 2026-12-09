@@ -49,6 +49,17 @@ impl Kernel {
             "crawl.watermarks" => doc_ingest::crawl_watermarks(&self.doc_context()?, params),
             "doc.ingest" => doc_ingest::doc_ingest(&self.doc_context()?, params),
             "doc.read" => doc_ingest::doc_read(&self.doc_context()?, params),
+            "doc.ocr_apply" => doc_ingest::doc_ocr_apply(&self.doc_context()?, params),
+            "ocr.status" => Ok(self
+                .ocr_engine
+                .as_ref()
+                .map(|engine| {
+                    json!({
+                        "ready": engine.is_ready(),
+                        "reason": engine.reason(),
+                    })
+                })
+                .unwrap_or_else(|| json!({"ready": false, "reason": "OCR 引擎未初始化"}))),
             "mediatone.compute" => mediatone::compute(self.workspace()?, params),
             "archive.compact" => doc_ingest::archive_compact(&self.doc_context()?, params),
             "kb.index" => self.kb_index(params),
@@ -170,14 +181,21 @@ impl Kernel {
                 };
             self.memory = Some(memory::Memory::open(&root, embedder)?);
             self.wiki = Some(wiki::WikiGraph::open(&root)?);
-            if !std::env::var("CBR_EMBEDDING").map(|v| v == "off").unwrap_or(false) {
+            if !std::env::var("CBR_EMBEDDING")
+                .map(|v| v == "off")
+                .unwrap_or(false)
+            {
                 let model_dir = self
                     .model_dir
                     .clone()
                     .or_else(|| std::env::var("CBR_MODEL_DIR").ok())
                     .map(std::path::PathBuf::from)
                     .unwrap_or_else(|| root.join("models"));
-                if model_dir.join("bge-reranker-v2-m3").join("manifest.json").exists() {
+                if model_dir
+                    .join("bge-reranker-v2-m3")
+                    .join("manifest.json")
+                    .exists()
+                {
                     self.reranker = embedder::LocalReranker::new(&model_dir).ok();
                 }
             }
@@ -392,7 +410,9 @@ impl Kernel {
         let needle = crate::normalize_for_match(q);
         let mut scored: Vec<(f64, String, String)> = Vec::new();
         for row in data {
-            let Some(cells) = row.as_array() else { continue };
+            let Some(cells) = row.as_array() else {
+                continue;
+            };
             let id = idx("series_id")
                 .and_then(|i| cells.get(i))
                 .and_then(|v| v.as_str())
@@ -420,5 +440,4 @@ impl Kernel {
             })).collect::<Vec<_>>()
         }))
     }
-
 }
