@@ -44,24 +44,28 @@ describe('initialize timeout cleanup', () => {
       workspace: ':memory:',
       dataHome: dir,
       resourceHome: dir,
-      initializeTimeoutMs: 100,
+      initializeTimeoutMs: 2000,
     });
 
-    await expect(kernel.ensureStarted()).rejects.toMatchObject({ kind: 'E_TIMEOUT' });
-    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
-    const deadline = Date.now() + 5000;
-    let running = true;
-    while (Date.now() < deadline) {
-      try {
-        process.kill(pid, 0);
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      } catch {
-        running = false;
-        break;
+    try {
+      await expect(kernel.ensureStarted()).rejects.toMatchObject({ kind: 'E_TIMEOUT' });
+      const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+      const deadline = Date.now() + 5000;
+      let running = true;
+      while (Date.now() < deadline) {
+        try {
+          process.kill(pid, 0);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        } catch {
+          running = false;
+          break;
+        }
       }
+      expect(running).toBe(false);
+    } finally {
+      await kernel.shutdown();
+      fs.rmSync(dir, { recursive: true, force: true });
     }
-    expect(running).toBe(false);
-    fs.rmSync(dir, { recursive: true, force: true });
   }, 15000);
 
   it('uses taskkill with tree and force flags on Windows', () => {
