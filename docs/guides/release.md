@@ -71,6 +71,8 @@ push `v*` tag 触发 [`.github/workflows/release.yml`](../../.github/workflows/r
 
 Release tag 去掉 `v` 后必须等于 `VERSION`，否则工作流失败。
 
+tag 工作流因构建或发布脚本问题未创建 Release 时，可在 Actions 的 Release 工作流中手动运行，输入同一个已存在 tag 重放。手动运行从该 tag 取得产品源码与 CHANGELOG，发布前校验 tag 目标和 `VERSION`；它只用于尚未成功创建 Release 的恢复，不覆盖已有 Release 附件。
+
 Windows 和 macOS 安装包未签名。Windows 可能显示 SmartScreen 来源提示，macOS 可能要求用户在 Gatekeeper 提示中确认；Linux 包也未签名。校验下载后提供的 `SHA256SUMS`。
 
 每个版本号和 tag 只发布一次。修复发布产物时递增预发布序号或版本号，不覆盖已发布附件。

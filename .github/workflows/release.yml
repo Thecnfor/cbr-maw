@@ -4,12 +4,18 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 已存在且 VERSION 一致的发布 tag
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -40,6 +46,8 @@ jobs:
               build/desktop/*.dmg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
@@ -103,7 +111,7 @@ jobs:
               if ($machine -ne 0x8664) {
                 throw "$name 架构不是 x64：machine=0x$($machine.ToString('x4'))"
               }
-              Write-Host "$name: PE x64, $((Get-Item $path).Length) bytes"
+              Write-Host "${name}: PE x64, $((Get-Item $path).Length) bytes"
             } finally {
               $stream.Dispose()
             }
@@ -134,6 +142,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -143,9 +153,14 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
+          git fetch --force --tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)" || {
+            echo "Release tag $TAG does not point to the checked-out commit" >&2
+            exit 1
+          }
           ver="${TAG#v}"
           test "$ver" = "$(cat VERSION)" || {
             echo "Release tag $TAG does not match VERSION $(cat VERSION)" >&2
