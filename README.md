@@ -14,7 +14,7 @@
 </p>
 
 <p>
-  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0--alpha.1-09090B?style=flat-square" alt="Version 1.1.0-alpha.1"></a>
+  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0-09090B?style=flat-square" alt="Version 1.1.0"></a>
   <img src="https://img.shields.io/badge/stage-alpha-7C3AED?style=flat-square" alt="Alpha release">
   <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"></a>
   <a href="./services/kernel/Cargo.toml"><img src="https://img.shields.io/badge/Kernel-Rust%20%2B%20DuckDB-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust Kernel"></a>
@@ -216,12 +216,11 @@ cp services/kernel/target/release/cbr-kernel build/bin/
 
 Windows 下产物需要 `.exe` 后缀。
 
-### 4. 构建演示数据并启动桌面端
+### 4. 启动桌面端
+
+业务行情、历史危机与研究语料由服务端提供；本地不需要准备种子、演示库或危机档案。首次启动后可通过实时采集或主动导入向当前工作区写入真实数据。
 
 ```bash
-# 生成演示 DuckDB 工作区（data/demo/ 不入库）
-pnpm build:demo
-
 # 单命令启动 Electron 桌面端开发（electron-vite 热更新 main / preload / utility / renderer）
 pnpm dev
 
@@ -257,10 +256,10 @@ CBR-MAW/
 │   └── collector/           # Go 采集器（数据源探测、采集与清洗）
 ├── configs/                 # 角色权限（roles.json）、数据源台账与 Prompt Registry
 ├── contracts/               # 导出的 JSON-RPC 2.0 Schema 与示例真源
-├── data/                    # 历史档案、知识库与演示种子
-├── tools/                   # 契约同步/校验、架构门禁、演示库构建与离线 GEPA 优化脚本
+├── data/                    # 本地模型缓存与遗留文件（不入库；业务数据由服务端提供）
+├── tools/                   # 契约同步/校验、架构门禁、冒烟测试与离线 GEPA 优化脚本
 ├── CONTEXT.md               # 全仓领域词典与模块边界总览
-└── docs/                    # ADR、架构设计、指南、配图与只读归档
+└── docs/                    # ADR、架构设计、指南、配图；内部归档仅保留本地
 ```
 
 ---
@@ -272,11 +271,15 @@ CBR-MAW/
 | `pnpm dev` | 单命令启动 Electron 桌面端开发环境（`electron-vite dev`） |
 | `pnpm dev:desktop` | `pnpm dev` 的等价别名 |
 | `pnpm build` | 按拓扑顺序构建 `packages/*` 与 `apps/desktop`（`main / preload / utility / renderer`） |
-| `pnpm build:desktop` | 构建桌面端产物并打包演示数据库 |
+| `pnpm build:desktop` | 构建桌面端产物并预取随包离线模型 |
 | `pnpm package:desktop:linux` | 打包 Linux 安装包（AppImage / deb / pacman） |
-| `pnpm --filter @cbr-maw/desktop package:win` | 打包 Windows NSIS 安装器与 portable 程序 |
+| `pnpm package:desktop:win` | 构建桌面端与离线模型，并打包 Windows 一键安装器、可选目录安装器和 portable 程序 |
+| `pnpm models:prefetch` | 下载并校验随包离线语义模型；已有文件通过 SHA256 校验时跳过 |
 | `pnpm --filter @cbr-maw/desktop package:mac` | 打包 macOS dmg |
-| `pnpm test` | 运行全仓 Vitest 单元测试 |
+| `pnpm test` | 运行全仓 Vitest 与治理脚本测试 |
+| `pnpm version:sync` | 从根 `VERSION` 同步各包、锁文件与 README 版本徽章 |
+| `pnpm version:check` | 校验产品版本是否一致 |
+| `pnpm pr:policy` | 校验 PR 标题、目标分支、issue 关联、回归证据与 agent 认领状态 |
 | `pnpm typecheck` | 运行全仓 TypeScript 类型检查 |
 | `pnpm check` | 运行 Biome 代码规范与格式化检查 |
 | `pnpm knip` | 检查未使用的依赖、文件与导出 |
@@ -284,14 +287,12 @@ CBR-MAW/
 | `pnpm contracts:sync` | 从 `packages/contracts` 同步导出 JSON Schema 到 `contracts/generated/` |
 | `pnpm verify:contracts` | 校验 `contracts/` Schema、导出物与示例一致性 |
 | `pnpm prompts:lint` | 校验 Prompt Registry 结构、片段引用与变量一致性 |
-| `pnpm prompts:test` | Prompt 渲染快照与禁用表述断言 |
+| `pnpm prompts:test` | Prompt 渲染、变量残留与禁用表述断言；`--check` 可比对本地快照 |
 | `pnpm smoke:desktop` | 真 Electron 桌面端 oRPC `MessagePort` 端到端烟测（`SMOKE_DRY=1` 只验链路） |
 | `pnpm smoke:gateway` | 内网网关 Function Calling 四用例闭环冒烟 |
 | `pnpm smoke:aci` | ACI 动词、tool_search、门卫、污点传播与信封落盘冒烟 |
 | `pnpm eval:gates` | 扫描决策卡 traces，执行 PIT/数值/证据绑定/越权四项硬门槛 |
 | `pnpm eval:gepa` | 离线运行 `@ax-llm/ax` GEPA Prompt/Skill 优化（产出待审提案） |
-| `pnpm build:demo` | 构建演示用 DuckDB 数据工作区 |
-| `pnpm seed:workspace` | 初始化本地工作区种子数据 |
 
 ---
 
@@ -299,6 +300,7 @@ CBR-MAW/
 
 - **完整文档导航**：[`docs/INDEX.md`](docs/INDEX.md)
 - **代理硬约束与技术栈台账**：[`AGENTS.md`](AGENTS.md)
+- **Issue、分支、PR 与代理协作规范**：[`CONTRIBUTING.md`](CONTRIBUTING.md)
 - **全仓领域词典**：[`CONTEXT.md`](CONTEXT.md)
 - **架构决策记录（ADR）**：[`docs/adr/`](docs/adr)
 - **架构与产品终稿设计**：[`docs/architecture/final-design.md`](docs/architecture/final-design.md)
@@ -309,7 +311,7 @@ CBR-MAW/
 - **界面文案规范**：[`docs/architecture/copy-style.md`](docs/architecture/copy-style.md)
 - **开发指南**：[`docs/guides/development.md`](docs/guides/development.md)
 - **发布指南**：[`docs/guides/release.md`](docs/guides/release.md)
-- **发布验收记录与规范**：[`docs/guides/release-acceptance-report.md`](docs/guides/release-acceptance-report.md) · [`docs/guides/release-acceptance-spec.md`](docs/guides/release-acceptance-spec.md)
+- **发布验收规范**：[`docs/guides/release-acceptance-spec.md`](docs/guides/release-acceptance-spec.md)
 - **排障**：[`docs/guides/troubleshooting.md`](docs/guides/troubleshooting.md)
 - **Rust 内核文档**：[`services/kernel/README.md`](services/kernel/README.md)
 - **Go 采集器文档**：[`services/collector/README.md`](services/collector/README.md)

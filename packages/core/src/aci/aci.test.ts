@@ -308,6 +308,47 @@ describe('aci structured doc.read and progressive fetch', () => {
     expect((out.payload as { ok: boolean; handle?: string }).handle).toBe('web://snap/snap_spa');
   });
 
+  it('uses spool_only when the kernel is ready without a UDS channel', async () => {
+    const sinks: string[] = [];
+    const fakeCollector = {
+      request: async (_method: string, params: { sink: string }) => {
+        sinks.push(params.sink);
+        return {
+          status: 'ok',
+          doc_id: 'doc_spool',
+          snap_id: 'snap_spool',
+          title: '本地快照',
+          pit_grade: 'strict',
+          modality_origin: 'digital_native',
+          outline: [],
+          tables_meta: [],
+        };
+      },
+    };
+    const makeKernel = (rustUdsPath: string | null) => ({
+      ensureStarted: async () => undefined,
+      isReady: true,
+      rustUdsPath,
+    });
+    const deps = {
+      collector: fakeCollector as never,
+      gate,
+      workspaceDir: '/tmp/ws',
+    };
+    const input = { url: 'https://example.com/feed.xml', mode: 'static' as const };
+    await verbFetch(
+      { ...deps, kernel: makeKernel(null) as never },
+      { ...ctx, pitStrict: false },
+      input,
+    );
+    await verbFetch(
+      { ...deps, kernel: makeKernel('\\\\.\\pipe\\cbr-kernel-test') as never },
+      { ...ctx, pitStrict: false },
+      input,
+    );
+    expect(sinks).toEqual(['spool_only', 'rust_uds']);
+  });
+
   it('rejects non-http(s) protocols in verbFetch', async () => {
     const out = await verbFetch(
       { kernel: {} as never, gate, workspaceDir: '/tmp/ws' },

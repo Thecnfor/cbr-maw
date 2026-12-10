@@ -1,6 +1,6 @@
 {
   "name": "cbr-maw",
-  "version": "1.1.0-alpha.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -10,10 +10,15 @@
     "cbr": "node packages/cli/dist/bin.js",
     "mcp": "node packages/cli/dist/bin.js mcp",
     "build": "pnpm --filter @cbr-maw/contracts build && pnpm --filter @cbr-maw/core build && pnpm --filter @cbr-maw/design-system build && pnpm --filter @cbr-maw/cli build && pnpm --filter @cbr-maw/desktop build",
-    "build:desktop": "pnpm run build && pnpm run build:demo",
+    "build:desktop": "pnpm run build && pnpm run models:prefetch",
     "package:desktop:linux": "pnpm run build:desktop && pnpm --filter @cbr-maw/desktop package:linux",
+    "package:desktop:win": "pnpm run build:desktop && pnpm --filter @cbr-maw/desktop package:win",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && pnpm test:tools",
+    "test:tools": "node --test tools/pr_policy.test.mjs tools/version_sync.test.mjs",
+    "pr:policy": "node tools/pr_policy.mjs",
+    "version:sync": "node tools/version_sync.mjs",
+    "version:check": "node tools/version_sync.mjs --check",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
@@ -29,9 +34,7 @@
     "smoke:desktop": "node tools/smoke_desktop_bridge.mjs",
     "prompts:lint": "node tools/prompts_lint.mjs",
     "prompts:test": "node tools/prompts_test.mjs",
-    "build:campaigns": "node tools/build_campaigns.mjs",
-    "seed:workspace": "node tools/seed_workspace.mjs",
-    "build:demo": "node tools/build_demo_db.mjs"
+    "models:prefetch": "node tools/prefetch_embedding_model.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

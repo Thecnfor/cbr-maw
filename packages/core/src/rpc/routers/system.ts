@@ -15,6 +15,14 @@ import type { CoreRpcContext } from '../router-context.js';
 
 const base = os.$context<CoreRpcContext>();
 
+export function embeddingModeFromStats(
+  stats: Record<string, unknown> | null,
+): 'fastembed' | 'fts_fallback' | 'unknown' {
+  if (stats?.embedding_ready === true) return 'fastembed';
+  if (stats?.embedding_ready === false) return 'fts_fallback';
+  return 'unknown';
+}
+
 const protocolSchema = z.enum(['openai-compatible', 'anthropic', 'google']);
 const slotAssignmentSchema = z.object({ providerId: z.string(), modelId: z.string() });
 
@@ -48,9 +56,11 @@ export const systemRouter = base.router({
     const cfg = context.runtime.slotRouter.getConfig();
     let wsInfo: Record<string, unknown> = {};
     let kernelReady = false;
+    let memoryStats: Record<string, unknown> | null = null;
     try {
       wsInfo = (await context.runtime.kernel.workspaceInfo()) as Record<string, unknown>;
       kernelReady = true;
+      memoryStats = await context.runtime.kernel.memoryStats().catch(() => null);
     } catch {
       kernelReady = false;
     }
@@ -69,10 +79,11 @@ export const systemRouter = base.router({
       llm_provider: cfg.provider,
       llm_model: cfg.model,
       jev_available: Boolean(await context.runtime.secrets.get('TYPESAFE_API_KEY')),
-      embedding_mode: 'fts_fallback' as 'fastembed' | 'fts_fallback',
+      embedding_mode: embeddingModeFromStats(memoryStats),
       workspace_obs_count: Number(wsInfo.obs_count ?? 0),
       workspace_series_count: Number(wsInfo.series_count ?? 0),
-      campaigns_ready: true,
+      // 服务端危机目录接入后，由数据源健康状态替换此常量。
+      campaigns_ready: false,
     };
   }),
   verifyKey: base

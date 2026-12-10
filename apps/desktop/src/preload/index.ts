@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const BRIDGE_CONNECT_CHANNEL = 'cbr:bridge:connect';
 const BRIDGE_STATUS_CHANNEL = 'cbr:bridge:status';
+const WINDOW_CHROME_CHANNEL = 'cbr:window:chrome';
 
 const uiFlags = ipcRenderer.sendSync('cbr:desktop:uiFlags') ?? null;
 
@@ -12,6 +13,9 @@ contextBridge.exposeInMainWorld('cbrDesktop', {
   maximize: () => ipcRenderer.invoke('cbr:window:maximize'),
   close: () => ipcRenderer.invoke('cbr:window:close'),
   hasKey: () => ipcRenderer.invoke('cbr:secrets:hasKey'),
+  setWindowChrome: (chrome: { overlayColor: string; overlaySymbolColor: string; backgroundColor: string }) =>
+    ipcRenderer.send(WINDOW_CHROME_CHANNEL, chrome),
+  copyText: (text: string) => ipcRenderer.invoke('cbr:clipboard:writeText', text),
 });
 
 ipcRenderer.on('cbr:menu', (_event, action: string) => {

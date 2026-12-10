@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { SecretStore } from '@cbr-maw/core';
+import { type SecretStore, terminateProcessTree } from '@cbr-maw/core';
 import { RPCHandler } from '@orpc/server/message-port';
 import type { MessagePortMain, UtilityProcess, WebContents } from 'electron';
 import { MessageChannelMain, Notification, utilityProcess } from 'electron';
@@ -20,7 +20,7 @@ export interface DesktopBridgeOptions {
   onActivate?: () => void;
 }
 
-const SHUTDOWN_GRACE_MS = 5_000;
+const SHUTDOWN_GRACE_MS = 70_000;
 const RESTART_BASE_MS = 250;
 const RESTART_MAX_MS = 5_000;
 
@@ -150,16 +150,18 @@ export function startDesktopBridge(opts: DesktopBridgeOptions): DesktopBridge {
     const child = utility;
     if (child) {
       child.postMessage({ kind: 'shutdown' });
+      let exited = false;
       await new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
-          child.kill();
-          resolve();
+          void terminateProcessTree(child).finally(resolve);
         }, SHUTDOWN_GRACE_MS);
         child.once('exit', () => {
+          exited = true;
           clearTimeout(timer);
           resolve();
         });
       });
+      if (!exited) await new Promise((resolve) => setTimeout(resolve, 5000));
     }
     hostPort?.close();
     hostPort = null;

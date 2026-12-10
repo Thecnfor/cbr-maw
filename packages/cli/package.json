@@ -1,6 +1,6 @@
 {
   "name": "@cbr-maw/cli",
-  "version": "1.1.0-alpha.1",
+  "version": "1.1.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -19,6 +19,7 @@
     "test": "vitest run --exclude '**/dist/**'"
   },
   "dependencies": {
+    "@cbr-maw/contracts": "workspace:*",
     "@cbr-maw/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@orpc/client": "^1.16.7",

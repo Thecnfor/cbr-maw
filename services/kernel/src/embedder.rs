@@ -63,7 +63,7 @@ impl LocalEmbedder {
         .map_err(|e| {
             format!(
                 "本地向量模型初始化失败：{e}
-                 离线安装：python3 packaging/prefetch_embedding_model.py --out {}
+                 离线安装：pnpm models:prefetch；模型缓存目录：{}
                  或关闭向量化：CBR_EMBEDDING=off",
                 cache_dir.display()
             )

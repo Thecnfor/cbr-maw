@@ -64,6 +64,7 @@ export const RecallSourceSchema = z.enum([
   'blackboard',
   'situation',
   'series',
+  'session',
 ]);
 export type RecallSource = z.infer<typeof RecallSourceSchema>;
 

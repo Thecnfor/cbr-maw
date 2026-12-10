@@ -25,10 +25,10 @@ import type {
   CrisisRow,
   CrisisSeriesResponse,
   InvestigationSummary,
-  ResearchValidation,
   ValidationGroup,
   ValidationMetric,
 } from '../../lib/types';
+import { researchValidationOptions } from '../../lib/workspaceData';
 import { useAgentSessionStore } from '../../store/agentSession';
 import { useCaseStore } from '../../store/case';
 
@@ -166,12 +166,7 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
   const [selectedCrisisId, setSelectedCrisisId] = useState<string | null>(null);
   const [replayBusy, setReplayBusy] = useState(false);
 
-  const { data, isLoading, isFetching, refetch, error } = useQuery({
-    queryKey: ['research-validation', asOf],
-    queryFn: () => orpcClient.research.validation({ asOf }) as unknown as Promise<ResearchValidation>,
-    staleTime: 60_000,
-    retry: 1,
-  });
+  const { data, isLoading, isFetching, refetch, error } = useQuery(researchValidationOptions(asOf));
 
   const { data: recentRuns = [] } = useQuery({
     queryKey: ['investigations'],
@@ -317,7 +312,11 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-[var(--text-secondary)]">P3 历史危机命中</dt>
                   <dd className="font-mono-code text-[var(--text-primary)]">
-                    {crisis.predicted_high > 0 ? `${crisis.hits} / ${crisis.predicted_high}` : '—'}
+                    {crisis.status === 'not_connected'
+                      ? '未接入'
+                      : crisis.predicted_high > 0
+                        ? `${crisis.hits} / ${crisis.predicted_high}`
+                        : '—'}
                   </dd>
                 </div>
               </dl>
@@ -333,13 +332,15 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
             <span>
               样本期{' '}
               <strong className="font-mono-code text-[var(--text-primary)]">
-                {data.configuration.sample_start ?? '—'} ~ {data.configuration.sample_end ?? '—'}
+                {data.configuration.sample_start && data.configuration.sample_end
+                  ? `${data.configuration.sample_start} ~ ${data.configuration.sample_end}`
+                  : '历史情景未接入'}
               </strong>
             </span>
             <span>
               情景日{' '}
               <strong className="font-mono-code text-[var(--text-primary)]">
-                {data.configuration.eval_date_count} 个
+                {data.configuration.eval_date_count > 0 ? `${data.configuration.eval_date_count} 个` : '—'}
               </strong>
             </span>
             <span>
@@ -392,6 +393,13 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
       {subView === 'crises' ? (
         <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.9fr)]">
           <div className="space-y-2">
+            {crisis.status === 'not_connected' ? (
+              <EmptyState
+                icon={<History className="size-6" />}
+                title="历史危机数据未接入"
+                description="危机清单与回放将由服务端研究数据源提供。"
+              />
+            ) : null}
             {data.crises.map((row) => {
               const active = activeCrisis?.campaign_id === row.campaign_id;
               return (
@@ -430,8 +438,12 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
             {!activeCrisis ? (
               <EmptyState
                 icon={<History className="size-6" />}
-                title="暂无危机回放"
-                description="请选择左侧历史危机情景。"
+                title={crisis.status === 'not_connected' ? '历史危机数据未接入' : '暂无危机回放'}
+                description={
+                  crisis.status === 'not_connected'
+                    ? (crisis.reason ?? '等待服务端研究数据源接入。')
+                    : '请选择左侧历史危机情景。'
+                }
               />
             ) : (
               <div className="space-y-3">

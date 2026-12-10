@@ -18,11 +18,11 @@ DuckDB 以 `bundled` 特性静态链接，第一次编译要编完整个 DuckDB�
 
 ## 页面能开，数据全是空
 
-三种常见原因：
+按以下顺序排查：
 
-1. 没构建演示库：跑 `pnpm build:demo`，确认 `data/demo/demo.duckdb` 存在。
-2. 种子没灌进工作区：`pnpm seed:workspace` 会读 `data/seed/pit_primary_obs.jsonl.gz`。
-3. 数据根不对：数据根由 `CBR_DATA_HOME` 指定，未设置时桌面端默认落在 Electron `userData/cbr-maw-data`，CLI 脚本默认用仓库内 `.local-workspace`。若切了数据根，需确认演示库或种子已写入对应目录。
+1. 服务端业务数据接口尚未接入：历史危机、研究语料和知识库重建会显示“未接入”，这不代表本地缺少种子文件。
+2. 当前工作区没有数据：通过实时采集或主动导入写入真实数据；首次启动的空工作区不会自动装载演示样例。
+3. 数据根不对：数据根由 `CBR_DATA_HOME` 指定，未设置时桌面端默认落在 Electron `userData/cbr-maw-data`，CLI 脚本默认用仓库内 `.local-workspace`。若切换过数据根，确认查询的是同一个工作区。
 
 ## 桌面端窗口空白
 
@@ -39,6 +39,12 @@ Electron 45 在 Wayland + Vulkan 组合下 GPU 进程不可用。`pnpm dev:deskt
 ## 上传或采集显示成功但没有数据
 
 先看服务端日志里 `pit.ingest` 的返回行数。上传、采集、历史档案三条路径都经过 `DataPipeline`，任何一条返回 0 行都说明落库被拒绝。常见原因是把内核派生序列（`term_spread`、`cgb_index` 等）当原始序列提交，内核会以 `E_INVALID_PARAMS` 拒绝。
+
+## 工作区数据库损坏（`Corrupted DICT_FSST` / `database has been invalidated`）
+
+现象：采集落库返回 `E_INTERNAL`，底层信息是 `Corrupted DICT_FSST segment` 或 `database has been invalidated because of a previous fatal error`，之后的态势计算与协同研判都会失败。
+
+处理：内核启动时会对工作区做一次强制 checkpoint，完整读取并重写数据段。命中损坏特征时，内核把 `<workspace>` 与同名 `.wal` 改名为 `<workspace>.corrupt-<时间戳>`，再重建空库，采集与研判随即恢复；旧文件留在数据目录，需要时可由它恢复数据。为避免 DuckDB 1.2 的 FSST 段损坏，新写入统一走未压缩存储：查询语义不变，磁盘占用会上升。
 
 ## 安装依赖时 Electron 下载失败
 

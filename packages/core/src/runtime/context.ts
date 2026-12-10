@@ -25,6 +25,7 @@ import { StewardService } from '../monitor/steward.js';
 import { FileSecretStore, type SecretStore } from '../secrets/secret-store.js';
 import { SidecarSupervisor } from '../sidecar/supervisor.js';
 import { CollectorClient, KernelClient } from '../sidecar/typed-client.js';
+import { ensureWorkspaceModelLink } from './model-link.js';
 
 export interface OsintBundleResult {
   status: 'ok' | 'need_login' | 'restricted' | 'blocked_navigation' | 'timeout' | 'error';
@@ -139,25 +140,7 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
   const secrets = opts.secretStore ?? new FileSecretStore(dataHome);
   const workspace = path.join(dataHome, 'workspaces', 'default.duckdb');
   fs.mkdirSync(path.dirname(workspace), { recursive: true });
-  const demoDb = path.join(repoRoot, 'data', 'demo', 'demo.duckdb');
-  if (!fs.existsSync(workspace) && fs.existsSync(demoDb)) {
-    fs.copyFileSync(demoDb, workspace);
-    const demoMem = `${demoDb}.memory`;
-    const wsMem = `${workspace}.memory`;
-    if (fs.existsSync(demoMem) && !fs.existsSync(wsMem)) {
-      fs.cpSync(demoMem, wsMem, { recursive: true });
-    }
-  }
-  const localModelDir = path.join(repoRoot, 'data', 'models', 'bge-small-zh-v1.5');
-  const wsModelLink = path.join(`${workspace}.memory`, 'models', 'bge-small-zh-v1.5');
-  if (fs.existsSync(localModelDir) && !fs.existsSync(wsModelLink)) {
-    fs.mkdirSync(path.dirname(wsModelLink), { recursive: true });
-    try {
-      fs.symlinkSync(localModelDir, wsModelLink, 'dir');
-    } catch {
-      /* ignore if already exists */
-    }
-  }
+  ensureWorkspaceModelLink(repoRoot, workspace);
 
   const env = getCbrEnv();
   const ipcAuthToken = crypto.randomBytes(32).toString('hex');
@@ -323,7 +306,6 @@ export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
     kernel: kernelSupervisor,
     collector: collectorSupervisor,
     dataHome,
-    repoRoot,
   });
   const annotations = new AnnotationStore(kernelSupervisor);
   const inbox = new ProposalInbox({ dataHome });

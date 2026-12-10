@@ -16,7 +16,7 @@ export interface AutoStrategyReport {
   moe: ReturnType<typeof evaluateMoeExperts>;
   semantic_8d: ReturnType<typeof semanticize8Dimensions>;
   hlr_weights: ReturnType<typeof computeHlrWeightUpdate>;
-  media_tone_points: number;
+  media_tone_points: number | null;
   evidence_refs: string[];
   created_at: string;
 }
@@ -68,7 +68,7 @@ export function runAutoStrategyFromCard(runtime: CoreRuntime, card: DecisionCard
     moe,
     semantic_8d,
     hlr_weights,
-    media_tone_points: mediaTone.series.length,
+    media_tone_points: mediaTone.series.length > 0 ? mediaTone.series.length : null,
     evidence_refs: [...new Set(evidenceRefs)],
     created_at: new Date().toISOString(),
   };

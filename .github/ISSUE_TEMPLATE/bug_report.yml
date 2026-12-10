@@ -1,28 +1,31 @@
 name: Bug 报告
 description: 报告一个可复现的问题
-labels: [bug]
+title: 'fix(scope): 简述问题'
+labels: [bug, needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        报之前先确认在 `main` 上能复现。缺 sidecar 二进制、没构建演示库、端口占用都已在 [排障](https://github.com/Thecnfor/cbr-maw/blob/main/docs/guides/troubleshooting.md) 里列出。
+        先搜索已有 issue，并在最新 `develop` 上确认能否复现。缺少 sidecar、空工作区、窗口启动问题先看[排障指南](https://github.com/Thecnfor/cbr-maw/blob/develop/docs/guides/troubleshooting.md)。
+        不要提交密钥、会话原文、个人信息或未脱敏的金融数据。
 
   - type: textarea
     id: what-happened
     attributes:
-      label: 现象
-      description: 实际发生了什么，和预期差在哪。
+      label: 现象与预期
+      description: 实际发生了什么，预期行为是什么；如有错误码请一并给出。
     validations:
       required: true
 
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤
+      label: 最小复现步骤
       placeholder: |
-        1. pnpm build:demo
-        2. pnpm dev
-        3. 进入「研判」，点击…
+        1. 使用全新本地配置启动
+        2. 执行 pnpm install && pnpm dev
+        3. 进入「研判」并点击…
+        4. 观察到…
     validations:
       required: true
 
@@ -31,18 +34,28 @@ body:
     attributes:
       label: 运行方式
       options:
-        - Web（pnpm dev）
-        - 桌面端开发（pnpm dev:desktop）
+        - 桌面端开发（pnpm dev）
         - 桌面端安装包
+        - CLI / MCP
+        - Rust kernel 或 Go collector 独立运行
     validations:
       required: true
 
   - type: input
-    id: versions
+    id: version
     attributes:
-      label: 版本
-      description: 操作系统，以及 Node / pnpm / Rust / Go 版本
-      placeholder: Ubuntu 24.04 · Node 22.11 · pnpm 12.23.0 · Rust 1.8x · Go 1.27
+      label: 版本与提交
+      description: 安装包版本，或 `git rev-parse --short HEAD` 的结果。
+      placeholder: 1.1.0-alpha.1 · 7880889
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 操作系统，以及涉及的 Node / pnpm / Rust / Go 版本。
+      placeholder: Ubuntu 24.04 · Node 22 · pnpm 12.23.0 · Rust stable · Go 1.27
     validations:
       required: true
 
@@ -50,5 +63,18 @@ body:
     id: logs
     attributes:
       label: 报错与日志
-      description: 终端输出、浏览器控制台、Electron 主进程日志。请去掉密钥。
+      description: 脱敏后的完整错误、终端输出、主进程日志或相关 trace。
       render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 修复验收标准
+      description: 维护者分流时填写；报告者可先给出可观察的正确结果。
+      placeholder: |
+        - 输入缺失维度时返回 E_DATA_MISSING，而不是 0。
+        - 新增回归测试覆盖该输入。
+    validations:
+      required: false

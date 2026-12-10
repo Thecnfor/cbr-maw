@@ -1,6 +1,6 @@
 {
   "name": "@cbr-maw/desktop",
-  "version": "1.1.0-alpha.1",
+  "version": "1.1.0",
   "description": "CBR-MAW 跨境金融风险预警工作站",
   "author": {
     "name": "Thecnfor",
@@ -18,7 +18,7 @@
     "dev": "node scripts/dev.mjs",
     "package:dir": "electron-builder --linux dir --config electron-builder.yml",
     "package:linux": "electron-builder --linux AppImage deb pacman --config electron-builder.yml",
-    "package:win": "electron-builder --win nsis portable --config electron-builder.yml",
+    "package:win": "electron-builder --win nsis portable --x64 --config electron-builder.yml && electron-builder --win nsis --x64 --config electron-builder.assisted.yml",
     "package:mac": "electron-builder --mac dmg --config electron-builder.yml"
   },
   "dependencies": {

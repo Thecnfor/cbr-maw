@@ -76,19 +76,13 @@ export const knowledgeRouter = base.router({
       }
       return { ok: true, results };
     }),
-  bootstrapSeed: base
-    .input(z.object({ path: z.string().optional() }).optional())
-    .handler(async ({ input, context }) => {
-      const seedPath = input?.path ?? `${context.runtime.dataHome}/seed_primary_obs.jsonl`;
-      const outcome = await context.runtime.pipeline.bootstrapSeed(seedPath);
-      return { ok: true, ...outcome };
-    }),
-  kbIndex: base
-    .input(z.object({ force: z.boolean().optional() }).optional())
-    .handler(async ({ input, context }) => {
-      const res = await context.runtime.pipeline.ensureKbIndex(Boolean(input?.force));
-      return { ok: true, ...res };
-    }),
+  kbIndex: base.input(z.object({ force: z.boolean().optional() }).optional()).handler(() => ({
+    ok: false,
+    error: 'E_DATA_MISSING: 内置知识库语料由服务端提供，当前数据源尚未接入',
+    documents: 0,
+    chunks: 0,
+    built: false,
+  })),
   memory: base
     .input(z.object({ q: z.string().optional(), as_of: z.string().optional() }).optional())
     .handler(async ({ input, context }) => {
@@ -297,7 +291,7 @@ export const knowledgeRouter = base.router({
       const query = input.query.trim();
       if (!query) throw new Error('缺少 query');
       const hits = await recall(
-        { kernel: context.runtime.kernel.raw },
+        { kernel: context.runtime.kernel.raw, sessions: context.runtime.sessions },
         {
           query,
           scope: input.scope ?? 'session',
@@ -306,6 +300,36 @@ export const knowledgeRouter = base.router({
           sources: input.sources ?? ['memory', 'kb', 'series'],
           mode: input.mode ?? 'hybrid',
           limit: Math.min(Math.max(input.limit ?? 10, 1), 50),
+        },
+      );
+      return { hits };
+    }),
+  /**
+   * 全局搜索：Cmd+K 专用。一次并发召回会话正文、记忆、知识库与序列目录，
+   * 统一 PIT 过滤后按来源分组返回；命令与页面由前端命令表另行匹配。
+   */
+  globalSearch: base
+    .input(
+      z.object({
+        query: z.string(),
+        as_of: z.string().optional(),
+        limit: z.number().min(1).max(50).optional(),
+      }),
+    )
+    .handler(async ({ input, context }) => {
+      const query = input.query.trim();
+      if (query.length < 2) return { hits: [] };
+      const limit = Math.min(Math.max(input.limit ?? 8, 1), 20);
+      const hits = await recall(
+        { kernel: context.runtime.kernel.raw, sessions: context.runtime.sessions },
+        {
+          query,
+          scope: 'global',
+          as_of: input.as_of ?? new Date().toISOString(),
+          pit_strict: false,
+          sources: ['session', 'memory', 'kb', 'series'],
+          mode: 'hybrid',
+          limit,
         },
       );
       return { hits };
@@ -359,6 +383,13 @@ export const knowledgeRouter = base.router({
   uploadDrop: base
     .input(z.object({ name: z.string(), bytes: z.instanceof(Uint8Array), asOf: z.string().optional() }))
     .handler(({ input, context }) => dropUploadToKernel(context.runtime, input)),
+  /** 对话附件：落盘并返回 id/类型；真正的解析与入库由 agent 在发送后自主调用。 */
+  attachmentSave: base
+    .input(z.object({ name: z.string(), bytes: z.instanceof(Uint8Array) }))
+    .handler(async ({ input, context }) => {
+      const { saveAttachment } = await import('../../ingest/attachments.js');
+      return { attachment: await saveAttachment(context.runtime.dataHome, input) };
+    }),
   uploadPreview: base
     .input(z.object({ name: z.string(), bytes: z.instanceof(Uint8Array), asOf: z.string().optional() }))
     .handler(({ input, context }) => previewUploadToKernel(context.runtime, input)),

@@ -2,7 +2,7 @@ import { Button, cn, Field } from '@cbr-maw/design-system';
 import { Check, MessageSquare, RotateCcw } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
-import { askAssistant } from '../../lib/askAssistant';
+import { sendAssistant } from '../../lib/askAssistant';
 import type { Annotation } from '../../lib/types';
 
 interface AnnotationRailProps {
@@ -42,7 +42,7 @@ export const AnnotationRail: React.FC<AnnotationRailProps> = ({
     if (ok) {
       setNewText('');
       if (trimmed.includes('@')) {
-        void askAssistant(`针对当前研判案卷批注：${trimmed}`);
+        void sendAssistant(`针对当前研判案卷批注：${trimmed}`);
       }
     }
   };
@@ -54,7 +54,7 @@ export const AnnotationRail: React.FC<AnnotationRailProps> = ({
     if (ok) {
       setReplyDrafts((prev) => ({ ...prev, [parent.id]: '' }));
       if (draft.includes('@')) {
-        void askAssistant(`针对批注「${parent.quote ?? parent.text}」的回复：${draft}`);
+        void sendAssistant(`针对批注「${parent.quote ?? parent.text}」的回复：${draft}`);
       }
     }
   };

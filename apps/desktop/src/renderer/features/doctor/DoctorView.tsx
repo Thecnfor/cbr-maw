@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
+import { copyText } from '../../lib/clipboard';
 import { useSetSpace } from '../../lib/nav';
 import { orpcClient } from '../../lib/orpc';
 import type { SituationOverview } from '../../lib/types';
@@ -367,12 +368,10 @@ export const DoctorView: React.FC = () => {
         return `[${STATE_META[c.state].label}] ${c.title}: ${c.summary}\n${kv}`;
       }),
     ];
-    try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+    const copiedOk = await copyText(lines.join('\n'));
+    if (copiedOk) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
     }
   };
 

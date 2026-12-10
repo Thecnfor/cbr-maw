@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { extractUiFlags, getCbrEnv, loadDotEnv, resolveDataHome } from '@cbr-maw/core';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
-import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
 import { BRIDGE_CONNECT_CHANNEL, type DesktopBridge, startDesktopBridge } from './bridge.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
+import { acquireSingleInstance } from './single-instance.js';
+import { parseWindowChrome, WINDOW_CHROME_CHANNEL } from './window-chrome.js';
 import {
   loadWindowState,
   MIN_WINDOW_HEIGHT,
@@ -58,6 +60,11 @@ const MIME_TYPES: Record<string, string> = {
 
 let mainWin: BrowserWindow | null = null;
 let bridge: DesktopBridge | null = null;
+let allowQuit = false;
+
+if (!acquireSingleInstance(app, () => mainWin)) {
+  app.exit(0);
+}
 
 function resolveResourceRoot(): string {
   // Electron 45 在开发态也可能把 app.isPackaged 报成 true（bundled main 场景），
@@ -94,6 +101,8 @@ function createWindow(dataHome: string, resourceHome: string) {
     minHeight: MIN_WINDOW_HEIGHT,
     // macOS 保留原生红绿灯（trafficLightPosition 与 44px 顶栏对齐）；
     // Windows/Linux 用 hidden + 自绘按钮，overlay 颜色与 --surface-base 一致。
+    // 这里的颜色只是首帧默认值（深色令牌）；渲染进程拿到真实主题后会经
+    // `cbr:window:chrome` 回传，避免浅色主题下留一块深色标题栏。
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,
     titleBarOverlay:
@@ -191,6 +200,7 @@ function createWindow(dataHome: string, resourceHome: string) {
 }
 
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return;
   const resourceHome = resolveResourceRoot();
   if (!app.isPackaged) {
     loadDotEnv(resourceHome);
@@ -281,7 +291,28 @@ app.whenReady().then(() => {
     else mainWin?.maximize();
   });
   ipcMain.handle('cbr:window:close', () => mainWin?.close());
+
+  // 主题切换后由主窗口渲染进程回传 OS 绘制的底色与 WCO 配色（见 window-chrome.ts）。
+  ipcMain.on(WINDOW_CHROME_CHANNEL, (event, payload: unknown) => {
+    if (!mainWin || mainWin.isDestroyed() || event.sender !== mainWin.webContents) return;
+    const chrome = parseWindowChrome(payload);
+    if (!chrome) return;
+    mainWin.setBackgroundColor(chrome.backgroundColor);
+    if (process.platform === 'win32') {
+      mainWin.setTitleBarOverlay({
+        color: chrome.overlayColor,
+        symbolColor: chrome.overlaySymbolColor,
+        height: 48,
+      });
+    }
+  });
   ipcMain.handle('cbr:secrets:hasKey', async () => Boolean(await secrets.get('DEEPSEEK_API_KEY')));
+  // 渲染层默认拒绝全部 Web 权限，`navigator.clipboard` 会被拦下；复制统一走主进程。
+  ipcMain.handle('cbr:clipboard:writeText', (_event, text: unknown) => {
+    if (typeof text !== 'string') return false;
+    clipboard.writeText(text);
+    return true;
+  });
 
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
   setupOsintSandbox();
@@ -423,6 +454,14 @@ function installContextMenu(contents: WebContents) {
   });
 }
 
-app.on('before-quit', async () => {
-  await bridge?.shutdown();
+app.on('before-quit', (event) => {
+  if (allowQuit) return;
+  event.preventDefault();
+  allowQuit = true;
+  const shutdown = bridge ? bridge.shutdown() : Promise.resolve();
+  void shutdown
+    .catch((error: unknown) => {
+      console.error('[cbr] 关闭后台服务失败：', error instanceof Error ? error.message : String(error));
+    })
+    .finally(() => app.exit(0));
 });
