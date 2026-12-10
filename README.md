@@ -14,7 +14,7 @@
 </p>
 
 <p>
-  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0--alpha.1-09090B?style=flat-square" alt="Version 1.1.0-alpha.1"></a>
+  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0-09090B?style=flat-square" alt="Version 1.1.0"></a>
   <img src="https://img.shields.io/badge/stage-alpha-7C3AED?style=flat-square" alt="Alpha release">
   <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"></a>
   <a href="./services/kernel/Cargo.toml"><img src="https://img.shields.io/badge/Kernel-Rust%20%2B%20DuckDB-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust Kernel"></a>

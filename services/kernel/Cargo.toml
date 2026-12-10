@@ -1,6 +1,6 @@
 [package]
 name = "cbr-kernel"
-version = "1.1.0-alpha.1"
+version = "1.1.0"
 edition = "2021"
 description = "CBR-MAW 内核 sidecar（DuckDB + 确定性数值工具 + 知识库检索）"
 license = "MIT"
