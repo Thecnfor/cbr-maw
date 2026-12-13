@@ -18,6 +18,7 @@ import { useSetSpace } from '../../lib/nav';
 import { orpcClient } from '../../lib/orpc';
 import { useUiStore } from '../../store/ui';
 import { ModelRegistryWorkbench } from '../models/ModelRegistryWorkbench';
+import { AuthSettings } from './AuthSettings';
 import { MonitorSettings } from './MonitorSettings';
 
 type Section = 'preferences' | 'model' | 'data' | 'arena' | 'advanced';
@@ -355,6 +356,7 @@ export const SettingsView: React.FC = () => {
                   }
                 />
                 <div className="space-y-6">
+                  <AuthSettings />
                   <section className="space-y-2">
                     <h3 className="px-1 text-meta font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       运行时摘要

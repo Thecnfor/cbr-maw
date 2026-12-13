@@ -1,4 +1,4 @@
-import type { UiRuntimeFlags } from '@cbr-maw/contracts';
+import type { AuthSessionState, UiRuntimeFlags } from '@cbr-maw/contracts';
 
 /**
  * 桌面壳能力的唯一判空入口。
@@ -22,6 +22,13 @@ export interface DesktopBridge {
   setWindowChrome?: (chrome: WindowChrome) => void;
   /** 复制文本；由主进程 Electron clipboard 执行（渲染层无 Web 剪贴板权限）。 */
   copyText?: (text: string) => Promise<boolean>;
+  auth?: {
+    getState: () => Promise<AuthSessionState | null>;
+    login: () => Promise<AuthSessionState | null>;
+    logout: () => Promise<AuthSessionState | null>;
+    selectWorkspace: (workspaceId: string) => Promise<AuthSessionState | null>;
+    subscribe: (listener: (state: AuthSessionState) => void) => () => void;
+  };
 }
 
 export function desktopBridge(): DesktopBridge | null {

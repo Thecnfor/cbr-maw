@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 const BRIDGE_CONNECT_CHANNEL = 'cbr:bridge:connect';
 const BRIDGE_STATUS_CHANNEL = 'cbr:bridge:status';
 const WINDOW_CHROME_CHANNEL = 'cbr:window:chrome';
+const AUTH_STATE_CHANNEL = 'cbr:auth:state';
 
 const uiFlags = ipcRenderer.sendSync('cbr:desktop:uiFlags') ?? null;
 
@@ -16,6 +17,17 @@ contextBridge.exposeInMainWorld('cbrDesktop', {
   setWindowChrome: (chrome: { overlayColor: string; overlaySymbolColor: string; backgroundColor: string }) =>
     ipcRenderer.send(WINDOW_CHROME_CHANNEL, chrome),
   copyText: (text: string) => ipcRenderer.invoke('cbr:clipboard:writeText', text),
+  auth: {
+    getState: () => ipcRenderer.invoke('cbr:auth:getState'),
+    login: () => ipcRenderer.invoke('cbr:auth:login'),
+    logout: () => ipcRenderer.invoke('cbr:auth:logout'),
+    selectWorkspace: (workspaceId: string) => ipcRenderer.invoke('cbr:auth:selectWorkspace', workspaceId),
+    subscribe: (listener: (state: unknown) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, state: unknown) => listener(state);
+      ipcRenderer.on(AUTH_STATE_CHANNEL, handler);
+      return () => ipcRenderer.removeListener(AUTH_STATE_CHANNEL, handler);
+    },
+  },
 });
 
 ipcRenderer.on('cbr:menu', (_event, action: string) => {

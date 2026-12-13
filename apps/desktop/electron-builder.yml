@@ -11,6 +11,10 @@ directories:
   buildResources: ../../assets
 asar: true
 npmRebuild: false
+protocols:
+  - name: CBR-MAW 统一登录回调
+    schemes:
+      - cbr-maw
 files:
   - out/**
   - package.json
