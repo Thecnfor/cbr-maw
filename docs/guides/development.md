@@ -20,6 +20,8 @@ cp .env.example .env
 
 `.env` 与系统环境变量统一由 [packages/contracts/src/env.ts](../../packages/contracts/src/env.ts) 声明，并在 `@cbr-maw/core` 中经 `getCbrEnv()` 解析；密钥字段经 Main 的 `safeStorage` 代理注入，业务代码禁止裸读 `process.env`。至少填一个模型密钥（`DEEPSEEK_API_KEY` 或 `TYPESAFE_API_KEY`）才能跑通研判；可用 `pnpm cbr env` 检查所有已生效环境变量与脱敏状态。
 
+统一登录使用 Hydra 授权码 + PKCE，桌面只保存 Hydra 刷新令牌与短时 CBR 业务凭证，不保存账号密码。`CBR_AUTH_ISSUER_URL` 为 Hydra issuer，`CBR_AUTH_BASE_URL` 为 rak-auth 根地址，`CBR_AUTH_CLIENT_ID` 默认 `cbr-desktop`，`CBR_AUTH_REDIRECT_URI` 默认 `cbr-maw://auth/callback`。授权请求携带 `audience=cbr-api`；兑换接口按当前空间成员角色签发 `cbr:read cbr:write cbr:execute`，空间所有者与管理员额外获得 `cbr:admin`。本地联调需要 Hydra 与 rak-auth 可达，并在 rak-auth 登记同名 public client 和回调地址。
+
 常用开发期覆写（全部只在内存临时生效，不写坏持久化 store）：
 
 - `CBR_WELCOME=force CBR_WELCOME_STEP=model pnpm dev`：直接强制打开欢迎页并跳到模型接入步；
