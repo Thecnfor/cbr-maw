@@ -93,6 +93,7 @@ interface UiState {
   drawerLayout: Record<string, number> | null;
   setDrawerLayout: (layout: Record<string, number>) => void;
   welcomeOpen: boolean;
+  welcomeReplay: boolean;
   welcomeOverride: boolean | null;
   setWelcomeOpen: (v: boolean) => void;
   openWelcome: () => void;
@@ -120,6 +121,10 @@ interface UiState {
 
 export function isWelcomeVisible(s: Pick<UiState, 'welcomeOpen' | 'welcomeOverride'>): boolean {
   return s.welcomeOverride ?? s.welcomeOpen;
+}
+
+export function shouldReplayTutorial(s: Pick<UiState, 'welcomeReplay' | 'checklistOverride'>): boolean {
+  return s.welcomeReplay && s.checklistOverride !== false;
 }
 
 export function isChecklistVisible(s: Pick<UiState, 'checklistOpen' | 'checklistOverride'>): boolean {
@@ -173,18 +178,29 @@ export const useUiStore = create<UiState>()(
         set({ drawerLayout });
       },
       welcomeOpen: true,
+      welcomeReplay: false,
       welcomeOverride:
         RUNTIME_FLAGS?.welcome === 'force' ? true : RUNTIME_FLAGS?.welcome === 'skip' ? false : null,
-      setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen, welcomeOverride: null }),
+      setWelcomeOpen: (welcomeOpen) =>
+        set({ welcomeOpen, welcomeReplay: welcomeOpen, welcomeOverride: null }),
       openWelcome: () =>
-        set({ welcomeOpen: true, welcomeOverride: null, spotlightTaskId: null, spotlightStepIndex: 0 }),
-      completeOnboarding: ({ mode }) =>
         set({
+          welcomeOpen: true,
+          welcomeReplay: true,
+          welcomeOverride: null,
+          spotlightTaskId: null,
+          spotlightStepIndex: 0,
+        }),
+      completeOnboarding: ({ mode }) =>
+        set((state) => ({
           welcomeOpen: false,
+          welcomeReplay: false,
           welcomeOverride: null,
           checklistOpen: mode !== 'skip',
           checklistDismissed: mode === 'skip',
-        }),
+          spotlightTaskId: mode === 'tutorial' && state.checklistOverride !== false ? 'situation' : null,
+          spotlightStepIndex: 0,
+        })),
       checklistOpen: false,
       checklistOverride:
         RUNTIME_FLAGS?.tutorial === 'force' ? true : RUNTIME_FLAGS?.tutorial === 'skip' ? false : null,
