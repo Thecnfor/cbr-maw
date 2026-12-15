@@ -43,7 +43,7 @@
     "motion": "^14.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "7.92.0",
+    "react-hook-form": "7.93.0",
     "react-joyride": "^3.2.0",
     "react-resizable-panels": "^4.24.3",
     "react-textarea-autosize": "^8.5.9",
