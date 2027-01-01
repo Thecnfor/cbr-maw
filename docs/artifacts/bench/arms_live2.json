@@ -1,0 +1,1012 @@
+{
+  "generated_at": "2026-11-27T01:09:39.376716Z",
+  "model": "deepseek-v4.1-flash",
+  "kernel": "/mnt/shared/recently/CBR/services/kernel/target/release/cbr-kernel",
+  "pit_db": "/mnt/shared/recently/commorcial/data/pit_real.duckdb",
+  "n_days": 12,
+  "records": [
+    {
+      "as_of": "2017-03-31",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.4,
+          "reason": "当前面板显示VIX与人民币汇率未达极端，但中美利差-336bp和北向净流出使跨境压力偏中等，20个交易日内进入高压力区概率约四成。",
+          "ms": 17289,
+          "tokens": 2389,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 94627,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 80163,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 127571,
+          "tokens": 20387,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "medium",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2018-12-07",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.25,
+          "reason": "2018年12月初受中美贸易摩擦和美股回调影响，跨境压力偏高，但20个交易日后（2019年1月上旬）美联储转鸽、贸易谈判缓和、北向资金回流，压力未进入高压力区。",
+          "ms": 3853,
+          "tokens": 634,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 65691,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 70295,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 95898,
+          "tokens": 17221,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2019-04-25",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.5,
+          "reason": "面板仅提供最新读数而非2019-04-25历史快照，无法据此确认该后20个交易日是否进入高压力区。",
+          "ms": 25130,
+          "tokens": 3523,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 84940,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 76428,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 122799,
+          "tokens": 18433,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2020-08-24",
+      "arms": {
+        "A": {
+          "risk": "low",
+          "probability": 0.08,
+          "reason": "2020年8月下旬处于疫情后风险偏好修复期，人民币汇率与北向资金未见持续恶化，20个交易日内进入高压力区的概率较低。",
+          "ms": 5733,
+          "tokens": 762,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 92127,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 96698,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 101053,
+          "tokens": 17699,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2021-02-03",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.3,
+          "reason": "北向资金净流出67.7亿元、AH溢价132.65偏高、中美利差倒挂-336bp及美债10Y 4.99%显示外部利率与资金流出压力，但VIX仅17.52、人民币7.121稳定、A股未出现大幅下跌，且缺乏2021-02-03当时的时点数据，综合判断20个交易日内进入高压力区概率中等。",
+          "ms": 4994,
+          "tokens": 745,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 78064,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 83479,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 90324,
+          "tokens": 17689,
+          "claims": 19,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2022-01-19",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.32,
+          "reason": "当时VIX温和、人民币汇率稳定且无流动性骤紧信号，但北向持续净流出与中美利差深度倒挂构成压力，20个交易日内更可能呈现权益回撤而非系统性高压力。",
+          "ms": 8524,
+          "tokens": 1173,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 71893,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 81036,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 89744,
+          "tokens": 16414,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2022-09-19",
+      "arms": {
+        "A": {
+          "risk": "high",
+          "probability": 0.72,
+          "reason": "中美利差深度倒挂、北向资金净流出且AH溢价偏高，显示跨境压力在20个交易日内进入高压区概率较高。",
+          "ms": 11148,
+          "tokens": 1694,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 71306,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 74799,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 81294,
+          "tokens": 17438,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2023-09-04",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.3,
+          "reason": "中美利差深度倒挂与北向净流出构成压力，但VIX、汇率和权益跌幅未达极端阈值，20个交易日内进入高压力区概率偏低。",
+          "ms": 16829,
+          "tokens": 2483,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 91526,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 73427,
+          "tokens": 12000,
+          "claims": 15,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 100280,
+          "tokens": 18232,
+          "claims": 15,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2023-12-19",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.35,
+          "reason": "北向资金净流出且中美利差深度倒挂显示跨境压力偏高，但VIX、汇率与AH溢价尚未达到高压力区阈值。",
+          "ms": 6739,
+          "tokens": 1068,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.northbound_net": "2024-08-16",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 1.0
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 108659,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 58038,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 128650,
+          "tokens": 19057,
+          "claims": 17,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2025-05-30",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.25,
+          "reason": "VIX处于中性水平且人民币汇率与北向资金流出未显示极端压力，但中美利差深度倒挂和AH溢价偏高使跨境压力维持中等。",
+          "ms": 5066,
+          "tokens": 801,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "market.fx.usdcny": "2025-09-30",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 0.9090909090909091
+        },
+        "single": {
+          "risk": "medium",
+          "failure": null,
+          "ms": 61332,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "medium",
+            "financing": "low"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "medium",
+          "failure": null,
+          "ms": 89113,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "medium",
+            "financing": "low"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "medium",
+          "failure": null,
+          "ms": 92002,
+          "tokens": 17387,
+          "claims": 17,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "medium",
+            "financing": "low"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2026-07-28",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.25,
+          "reason": "VIX处于低位且人民币汇率与A股未显崩跌，但中美利差深度倒挂和北向资金净流出使跨境压力偏中等，20日内进入高压力区概率有限。",
+          "ms": 4031,
+          "tokens": 620,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 0.8181818181818182
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 74575,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "critical",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 74817,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "critical",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 74047,
+          "tokens": 17602,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "critical",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2026-09-30",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.35,
+          "reason": "北向净流出和中美利差深度倒挂带来跨境压力，但VIX温和、人民币汇率与A股未现恐慌，20个交易日内进入高压力区的概率有限。",
+          "ms": 7540,
+          "tokens": 1029,
+          "panel_series": 11,
+          "future_data_series": {
+            "market.cn_equity.csi300": "2026-10-28",
+            "market.cn_equity.csi500": "2026-10-28",
+            "market.global.sp500": "2026-10-27",
+            "market.global.vix": "2026-10-27",
+            "market.global.us10y": "2026-10-27",
+            "market.cn_bond.cgb_10y": "2026-10-27",
+            "market.cn_bond.term_spread": "2026-10-27",
+            "market.global.cn_us_spread": "2026-10-27",
+            "crossborder.flows.ah_premium": "2026-10-28"
+          },
+          "leak_ratio": 0.8181818181818182
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 76498,
+          "tokens": 12000,
+          "claims": 14,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 75371,
+          "tokens": 12000,
+          "claims": 14,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 101394,
+          "tokens": 18165,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    }
+  ]
+}

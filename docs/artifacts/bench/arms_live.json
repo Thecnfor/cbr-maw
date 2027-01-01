@@ -1,0 +1,861 @@
+{
+  "generated_at": "2026-11-27T00:11:13.155831Z",
+  "model": "deepseek-v4.1-flash",
+  "kernel": "/mnt/shared/recently/CBR/services/kernel/target/release/cbr-kernel",
+  "pit_db": "/mnt/shared/recently/commorcial/data/pit_real.duckdb",
+  "n_days": 12,
+  "records": [
+    {
+      "as_of": "2017-03-31",
+      "arms": {
+        "A": {
+          "risk": "low",
+          "probability": 0.1,
+          "reason": "数据面板为空，因此无法计算任何指标；不过，2017年第二季度初，全球跨境金融状况总体平稳，美元融资和新兴市场资金流均未出现压力信号，因此高压力情景发生的可能性较低。",
+          "ms": 2639,
+          "tokens": 355,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 70649,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 62245,
+          "tokens": 12000,
+          "claims": 14,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 85155,
+          "tokens": 17786,
+          "claims": 16,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2018-12-07",
+      "arms": {
+        "A": {
+          "risk": "low",
+          "probability": 0.15,
+          "reason": "数据面板为空，无任何跨境金融指标读数可供判断，仅按 20 个交易日进入高压力区的历史基准概率给出低压力评估。",
+          "ms": 2607,
+          "tokens": 276,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 55263,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 51062,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 70020,
+          "tokens": 17506,
+          "claims": 15,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2019-04-25",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.35,
+          "reason": "数据面板为空，无法获取2019-04-25后20个交易日的跨境金融压力指标，仅能基于中性先验给出中等偏低的高压力概率估计。",
+          "ms": 3463,
+          "tokens": 426,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 97577,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 112695,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 115878,
+          "tokens": 17651,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2020-08-24",
+      "arms": {
+        "A": {
+          "risk": "low",
+          "probability": 0.05,
+          "reason": "2020年8月下旬至9月中旬全球美元流动性与跨境融资条件总体平稳，未见系统性压力指标触发高压力区。",
+          "ms": 3144,
+          "tokens": 373,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 55340,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 71074,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 101866,
+          "tokens": 18744,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2021-02-03",
+      "arms": {
+        "A": {
+          "risk": "low",
+          "probability": 0.05,
+          "reason": "数据面板为空，无法识别跨境金融压力信号，暂按无异常处理。",
+          "ms": 2453,
+          "tokens": 338,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 74967,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 64288,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 108879,
+          "tokens": 18249,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2022-01-19",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.15,
+          "reason": "截至2022-01-19后20个交易日（约2月中旬），俄乌冲突尚未全面升级，跨境金融压力未进入高压力区。",
+          "ms": 5276,
+          "tokens": 805,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 69064,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 86417,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "medium",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 98151,
+          "tokens": 17634,
+          "claims": 16,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2022-09-19",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.35,
+          "reason": "数据面板为空，因此无法直接核验；但从历史情形看，2022-09-19 后 20 个交易日（至 10 月中下旬）恰逢美元指数冲高至 114 后回落、离岸人民币跌破 7.0、英国养老金 LDI 冲击外溢，跨境融资与汇率压力明显抬升，却未出现广泛的美元融资挤兑，因此整体处于偏高但未达 high_stress 的状态。",
+          "ms": 5402,
+          "tokens": 523,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 56685,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 84595,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 130058,
+          "tokens": 19683,
+          "claims": 18,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2023-09-04",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.3,
+          "reason": "数据面板为空，无法验证高压力阈值；结合该窗口美元与美债收益率上行但未出现系统性跨境压力，判断进入高压力区概率中等偏低。",
+          "ms": 7140,
+          "tokens": 959,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 73260,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 66471,
+          "tokens": 12000,
+          "claims": 15,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 99272,
+          "tokens": 17572,
+          "claims": 17,
+          "conflicts": 2,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2023-12-19",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.35,
+          "reason": "数据面板为空（未提供任何序列读数），无法观测跨境金融压力指标，故按基准情景给出中性偏低的高压概率，置信度有限。",
+          "ms": 2495,
+          "tokens": 337,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 59224,
+          "tokens": 12000,
+          "claims": 18,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 98920,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 122920,
+          "tokens": 17943,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "medium",
+            "investor": "high",
+            "financing": "medium"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2025-05-30",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.2,
+          "reason": "数据面板为空，缺乏跨境金融压力指标，无法确认将进入高压力区。",
+          "ms": 3965,
+          "tokens": 434,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "high",
+          "failure": null,
+          "ms": 60311,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "medium",
+            "financing": "low"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "high",
+          "failure": null,
+          "ms": 64448,
+          "tokens": 12000,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "medium",
+            "financing": "low"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "high",
+          "failure": null,
+          "ms": 102678,
+          "tokens": 17456,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "low",
+            "investor": "medium",
+            "financing": "low"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2026-07-28",
+      "arms": {
+        "A": {
+          "risk": "medium",
+          "probability": 0.25,
+          "reason": "数据面板为空（无任何序列读数），无法确认压力指标走向，按中性先验给出中等偏低的高压力区概率。",
+          "ms": 3047,
+          "tokens": 274,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 72341,
+          "tokens": 12000,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "critical",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 74882,
+          "tokens": 12000,
+          "claims": 15,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "critical",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 117834,
+          "tokens": 19503,
+          "claims": 17,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "critical",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    },
+    {
+      "as_of": "2026-09-30",
+      "arms": {
+        "A": {
+          "risk": "low",
+          "probability": 0.08,
+          "reason": "面板数据为空，无任何跨境金融压力指标读数可供评估，仅能依据历史基准率判断，20个交易日内进入高压力区的概率较低。",
+          "ms": 3411,
+          "tokens": 294,
+          "panel_series": 0,
+          "future_data_series": {}
+        },
+        "single": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 73682,
+          "tokens": 12000,
+          "claims": 14,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 1,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "independent": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 86302,
+          "tokens": 12000,
+          "claims": 15,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 2,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        },
+        "collaborative": {
+          "risk": "critical",
+          "failure": null,
+          "ms": 117580,
+          "tokens": 17300,
+          "claims": 16,
+          "conflicts": 0,
+          "degraded": [],
+          "partial": true,
+          "numeric_mismatches": 0,
+          "llm_assessments": {
+            "regulator": "high",
+            "investor": "high",
+            "financing": "high"
+          },
+          "leakage_events": 0,
+          "permission_violations": 0,
+          "unsupported_claims": 0
+        }
+      }
+    }
+  ]
+}
