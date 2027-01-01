@@ -1,0 +1,7 @@
+# Recent
+
+## 2026-11-25
+完成 CBR MVP 技术/数据决策：Flutter 3.50.1、Go 1.27.4、Rust 1.100+clang/GTK，monorepo + M0–M7；接入真实 DuckDB/manifest 数据源，梳理 333 份材料产出 MediaTone 跨模态方案。冻结 2,902 交易日 CFSI 黄金基准（τ=91.506447831184、305 高压力日、38 压力窗，10/10 向量一致）；压力窗前沪深300×北向联动升高、领先约 40 日，但 walk-forward 推翻 capital_linkage 2.08× 与 tail_dependence，dimension_dispersion 6/7 年有效升为核心能力。Wave-1 契约层完成（contracts 120 文件、contracts_dart 21 方法/7 工具/10 哈希向量、Dart 17 测试过），Go collector 9 方法/12 包全绿+真实采集验证，design_system/a2ui_catalog 62 项过；全链路门禁通过（app 86/86、cargo 40/40、三校验 PASS），E2E 握手+真实清洗打通（CSV 22 序列×2615 行），第二用例因中文 ZIP 路径编码失败。黄金向量 4 行不一致定位为 SVD 精度致近并列 CDF 错位一格，tie-break 规则写入 contracts/README.md；golden 改批量写入；4 代理 ECONNREFUSED 未完成；21 vs 17 方法数、knowledge_search 风险级、sources.json 位置待 Lead 决定。
+
+## 2026-11-26
+验证 Rust 内核（41 单测 + CFSI 黄金向量比对过），修复 e2e sidecar 环境与 `RpcError.detail`；全仓 flutter analyze、Dart/Go/Rust 门禁与真实数据 E2E（22 序列/北向 2342 行）通过；修复 Go `writers.go` 的 `source`→契约 `source_id`（按文件名派生稳定 ID），22 条真实序列入库、北向缺失行未误填。重建中断的 `pit_real.duckdb`（60313 观测/9798 文档/27 序列，2015-01-05→2026-10-28）及原路径数据镜像；wave-2 脚本迁至 `~/.cache/cbr/`，后台 workflow 会话结束中断需 `resumeFromRunId`，Wave-1 仍 4 agent 因 API 连接失败未交付。基于 `cfsi::series` 实现稳健 `dimension_dispersion`、扩展 `DataSource::cfsi_series`，Rust build + 43 测试过，真实数据输出符合 `docs/20`，contracts/tools 与 Dart 契约/测试全绿。`sources.health` 仍 unreachable/无 freshness，疑 ingest 固定 `Now` 与 health `time.Now()` 时钟不一致，已加复现测试未修复。

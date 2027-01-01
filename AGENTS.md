@@ -41,6 +41,8 @@
 | 能力 | 唯一指定库 | 备注 |
 | --- | --- | --- |
 | 桌面构建与开发 | `electron-vite` | 单命令驱动 `main / preload / utility / renderer` |
+| 应用自动更新 | `electron-updater` | 锁定 6.8.12 与 electron-builder 26 配套；主进程持有，GitHub Releases 源 |
+| LLM 网络代理 | `undici` | 仅经 `proxyAwareFetch` 使用；按系统/环境代理解析结果直连或 CONNECT |
 | 跨进程通信 | `@orpc/server` · `@orpc/client` | `MessagePort` 直连与本机 UDS/Named Pipe（CLI/MCP 复用） |
 | OIDC / OAuth 桌面登录 | `openid-client` | Hydra 授权码 + PKCE、discovery、token 刷新；禁止另写协议实现 |
 | Agent 循环与工具 | `ai`（Vercel AI SDK）+ `@ai-sdk/openai-compatible` · `@ai-sdk/anthropic` · `@ai-sdk/google` | 含 `ToolLoopAgent`、`parsePartialJson`、`experimental_decide` |

@@ -1,6 +1,6 @@
 # Agent 编排设计（研究单元 · ACI · 双轨编排 · 纯桌面底座）
 
-补充 [final-design.md](final-design.md) 的进程划分、交互协议与前端空间设计；R0–R5 的业务语义、三主体口径与硬约束不变。
+补充 [final-design.md](final-design.md) 的进程划分、交互协议与前端空间设计；R0–R5 的业务语义、三主体口径与硬约束不变。中心部署、远程 ACI 与离线降级按 [ADR-0008](../adr/0008-cloud-control-plane-client-agent.md) 渐进演进，研究上下文供给见 [Harness 研究状态与证据上下文](harness-context.md)。
 
 ---
 

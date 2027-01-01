@@ -1,6 +1,6 @@
 # ADR-0001: 纯 Electron 桌面端与 oRPC over MessagePort 传输
 
-- 状态：生效
+- 状态：生效；桌面内部传输边界由 [ADR-0008](0008-cloud-control-plane-client-agent.md) 补充，允许客户端经认证访问中心服务
 
 ## 决策
 

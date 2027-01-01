@@ -1,6 +1,6 @@
 # ADR-0005: Zod v4 单源契约与 Sidecar 演进
 
-- 状态：生效
+- 状态：生效；Sidecar 部署位置由 [ADR-0008](0008-cloud-control-plane-client-agent.md) 调整：Collector 保留客户端，Kernel 移至中心数据面
 
 ## 决策
 

@@ -1,11 +1,12 @@
 # CBR-MAW 产品与业务架构（终稿）
 
-- 状态：定稿
-- 交付形态：**纯 Electron 桌面应用（本地优先）**
-- 运行拓扑：见 [Agent 编排设计](harness-redesign.md)（本文不重复进程图）
+- 状态：定稿；中心数据与算力部署按 [ADR-0008](../adr/0008-cloud-control-plane-client-agent.md) 渐进演进
+- 交付形态：**Electron 桌面研究控制面 + 中心数据与算力服务**
+- 运行拓扑：本地进程见 [Agent 编排设计](harness-redesign.md)，中心与远程边界见 [中心控制面设计](cloud-control-plane.md)
 
-> **边界声明**：CBR-MAW 是纯 Electron 桌面应用，不面向 Web 用户，也不监听任何本地 HTTP 端口。
+> **边界声明**：用户界面只通过 Electron 桌面应用交付，不面向 Web 用户，也不监听本地业务 HTTP 端口。
 > 渲染层通过 oRPC `MessagePort` 直连 `utilityProcess`；无桥时显式失败 `E_BRIDGE_NOT_READY`。
+> 中心服务通过公网域名提供认证后的数据、计算与作业能力，不改变上述桌面内部边界。
 
 ## 1. 产品定位
 

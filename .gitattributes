@@ -1,0 +1,12 @@
+# 归档文献与论文产物：默认按二进制处理，避免对 PDF/DOCX/XLSX 做文本 diff
+docs/literature/** binary
+docs/paper/** binary
+docs/artifacts/** binary
+docs/data/** binary
+
+# 归档目录里的 Markdown 仍是文本，保持可读 diff
+docs/literature/**/*.md text
+docs/paper/**/*.md text
+docs/artifacts/**/*.md text
+docs/data/**/*.md text
+docs/legacy/** -text

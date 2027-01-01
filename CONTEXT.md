@@ -16,5 +16,8 @@
 | **待审收件箱（Proposal Inbox）** | 跨会话沉淀（L2 Wiki / Skill / 黑板 / GEPA 补丁）的本地人工审批闸门。 |
 | **Brainstorm 半透膜沙箱** | 读侧共享研究单元上下文（受 `info_permissions` 与 `pit_strict` 过滤），写侧隔离为 `hypothesis`，绑定证据后提为提案进收件箱人审。 |
 | **安全域 A / B** | 安全域 A（`cbr-app://local`）承载桌面渲染界面；安全域 B（`persist:osint`）承载零 preload 的 Chromium OSINT 抓取与隔离登录窗。 |
-| **`cbr-kernel`** | 独立 Rust Sidecar（DuckDB + LanceDB + fastembed），负责 PIT 查询、CFSI、特征工程、确定性工具与统计评测。 |
-| **`cbr-collector`** | 独立 Go Sidecar，负责 35 源台账、五态健康探测、限流抓取与 Inbox 清洗。 |
+| **`cbr-kernel`** | Rust 确定性数据面（DuckDB/DataFusion + LanceDB 等存储引擎），负责 PIT 查询、CFSI、特征工程、证据、检索与统计评测；桌面 Sidecar 与中心服务是两种部署形态，中心形态见 ADR-0008。 |
+| **`cbr-collector`** | Go 采集器，负责 35 源台账、五态健康探测、限流抓取与 Inbox 清洗；客户端与中心分别承载实时采集和定时采集。 |
+| **CBR 项目（Project）** | rak 个人/团队空间之内的研究资源与授权单元，包含会话、证据、作业、工作区产物和实验；团队成员身份是项目访问前提，项目 ACL 只能收窄或细化。 |
+| **研究状态（ResearchState）** | 每轮 Harness 可恢复的小型结构化工作记忆：目标、计划、未决问题、冲突、覆盖缺口、已引证据与预算。 |
+| **证据包（EvidencePacket）** | 一次召回或子问题的证据集合，含来源、时点、覆盖、缺失、冲突、句柄与下一步扩展建议；不等于模型生成的结论。 |
