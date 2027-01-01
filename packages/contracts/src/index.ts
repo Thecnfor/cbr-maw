@@ -1,4 +1,5 @@
 export * from './aci.js';
+export * from './auth.js';
 export * from './collab.js';
 export * from './env.js';
 export * from './eval.js';

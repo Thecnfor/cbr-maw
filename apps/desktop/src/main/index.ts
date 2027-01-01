@@ -3,7 +3,9 @@ import path from 'node:path';
 import { extractUiFlags, getCbrEnv, loadDotEnv, resolveDataHome } from '@cbr-maw/core';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
 import { app, BrowserWindow, clipboard, ipcMain, Menu, protocol, screen, session, shell } from 'electron';
+import { AuthService } from './auth-service.js';
 import { BRIDGE_CONNECT_CHANNEL, type DesktopBridge, startDesktopBridge } from './bridge.js';
+import { OidcClient } from './oidc-client.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
 import { acquireSingleInstance } from './single-instance.js';
@@ -60,11 +62,45 @@ const MIME_TYPES: Record<string, string> = {
 
 let mainWin: BrowserWindow | null = null;
 let bridge: DesktopBridge | null = null;
+let authService: AuthService | null = null;
+let pendingAuthCallback: string | null = null;
 let allowQuit = false;
 
 if (!acquireSingleInstance(app, () => mainWin)) {
   app.exit(0);
 }
+
+if (process.defaultApp && process.argv.length >= 2) {
+  app.setAsDefaultProtocolClient('cbr-maw', process.execPath, [path.resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient('cbr-maw');
+}
+
+function handleAuthCallback(rawUrl: string): void {
+  pendingAuthCallback = rawUrl;
+  if (mainWin && !mainWin.isDestroyed()) {
+    if (mainWin.isMinimized()) mainWin.restore();
+    mainWin.show();
+    mainWin.focus();
+  }
+  if (authService) {
+    const callback = pendingAuthCallback;
+    pendingAuthCallback = null;
+    void authService.handleCallback(callback);
+  }
+}
+
+app.on('second-instance', (_event, argv) => {
+  const callback = argv.find((arg) => arg.startsWith('cbr-maw://auth/callback'));
+  if (callback) handleAuthCallback(callback);
+});
+
+app.on('open-url', (event, rawUrl) => {
+  if (rawUrl.startsWith('cbr-maw://auth/callback')) {
+    event.preventDefault();
+    handleAuthCallback(rawUrl);
+  }
+});
 
 function resolveResourceRoot(): string {
   // Electron 45 在开发态也可能把 app.isPackaged 报成 true（bundled main 场景），
@@ -313,6 +349,41 @@ app.whenReady().then(() => {
     clipboard.writeText(text);
     return true;
   });
+
+  const authClient = { authBaseUrl: env.CBR_AUTH_BASE_URL };
+  authService = new AuthService({
+    oidc: new OidcClient({
+      issuerUrl: env.CBR_AUTH_ISSUER_URL,
+      clientId: env.CBR_AUTH_CLIENT_ID,
+      redirectUri: env.CBR_AUTH_REDIRECT_URI,
+    }),
+    secrets,
+    authClient,
+    openAuthorizationUrl: (url) => void shell.openExternal(url.toString()),
+    onState: (state) => {
+      if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('cbr:auth:state', state);
+    },
+  });
+  const auth = authService;
+  ipcMain.handle('cbr:auth:getState', (event) =>
+    event.sender === mainWin?.webContents ? auth.getState() : null,
+  );
+  ipcMain.handle('cbr:auth:login', (event) =>
+    event.sender === mainWin?.webContents ? auth.beginLogin() : null,
+  );
+  ipcMain.handle('cbr:auth:logout', (event) =>
+    event.sender === mainWin?.webContents ? auth.logout() : null,
+  );
+  ipcMain.handle('cbr:auth:selectWorkspace', (event, workspaceId: unknown) => {
+    if (event.sender !== mainWin?.webContents || typeof workspaceId !== 'string') return null;
+    return auth.selectWorkspace(workspaceId);
+  });
+  void auth.restore().catch(() => undefined);
+  if (pendingAuthCallback) {
+    const callback = pendingAuthCallback;
+    pendingAuthCallback = null;
+    void auth.handleCallback(callback);
+  }
 
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
   setupOsintSandbox();

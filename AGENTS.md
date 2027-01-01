@@ -42,6 +42,7 @@
 | --- | --- | --- |
 | 桌面构建与开发 | `electron-vite` | 单命令驱动 `main / preload / utility / renderer` |
 | 跨进程通信 | `@orpc/server` · `@orpc/client` | `MessagePort` 直连与本机 UDS/Named Pipe（CLI/MCP 复用） |
+| OIDC / OAuth 桌面登录 | `openid-client` | Hydra 授权码 + PKCE、discovery、token 刷新；禁止另写协议实现 |
 | Agent 循环与工具 | `ai`（Vercel AI SDK）+ `@ai-sdk/openai-compatible` · `@ai-sdk/anthropic` · `@ai-sdk/google` | 含 `ToolLoopAgent`、`parsePartialJson`、`experimental_decide` |
 | MCP 服务接入 | `@modelcontextprotocol/sdk` | `packages/cli` stdio MCP Server（9 个高内聚工具与 URI 资源） |
 | 有状态工作流图 | `@langchain/langgraph` | R0–R5 确定性 `StateGraph` |
