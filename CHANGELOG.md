@@ -19,7 +19,7 @@
 
 ### 变更
 
-- **依赖升级**：electron 45.7.0、motion 15、react-hook-form 7.93.0、react-resizable-panels 4.27.3、TanStack 组；tokio 1.54.2、socket2 0.6.7、serde_json 1.0.157；golang.org/x/net 0.65.0、golang.org/x/text 0.45.0。
+- **依赖升级**：electron 45.8.2、motion 15、react-hook-form 7.94.0、react-resizable-panels 4.28.2、TanStack 组（react-query 5.109.0、react-router 1.172.1、react-table 9.3.8、react-virtual 3.15.7）、hono 4.13.28、js-yaml 4.3.3；tokio 1.54.2、socket2 0.6.7、serde_json 1.0.157；golang.org/x/net 0.65.0、golang.org/x/text 0.45.0。
 
 ### 验证边界
 
