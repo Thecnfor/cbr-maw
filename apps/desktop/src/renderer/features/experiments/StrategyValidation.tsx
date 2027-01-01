@@ -20,6 +20,7 @@ import { AlertTriangle, History, RotateCcw, Sparkles } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
 import { askAssistant } from '../../lib/askAssistant';
+import { modeLabel } from '../../lib/labels';
 import { orpcClient } from '../../lib/orpc';
 import type {
   CrisisRow,
@@ -284,7 +285,7 @@ export const StrategyValidation: React.FC<{ asOf: string }> = ({ asOf }) => {
                       <div className="min-w-0">
                         <div className="truncate text-[var(--text-primary)]">{r.headline}</div>
                         <div className="meta mt-0.5">
-                          {r.as_of.slice(0, 10)} · {r.mode}
+                          {r.as_of.slice(0, 10)} · {modeLabel(r.mode)}
                         </div>
                       </div>
                       <RiskBadge level={r.risk_level} />

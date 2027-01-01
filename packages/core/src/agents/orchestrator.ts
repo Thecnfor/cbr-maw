@@ -28,7 +28,7 @@ import {
 import { runStageR2, runStageR3, runStageR4, runStageR5 } from './r2-r5-stages.js';
 import { branchCheckpointFile, upsertRunIndex } from './steering-store.js';
 import type { TopologySink } from './topology-emitter.js';
-import { runXAlertRole, type SubjectRole } from './x-alert-role.js';
+import { ROLE_ZH, runXAlertRole, type SubjectRole } from './x-alert-role.js';
 
 export interface OrchestratorDeps {
   kernel: SidecarSupervisor;
@@ -203,7 +203,7 @@ export class InvestigationOrchestrator implements PaperGraphHost {
 
   async stageR0Role(state: PaperRunState, role: SubjectRole): Promise<Partial<PaperRunState>> {
     this.assertNotAborted(state);
-    this.emit(state.onEvent, state.runId, 'R0', 'stage_start', `启动 ${role} 自主分析`, role);
+    this.emit(state.onEvent, state.runId, 'R0', 'stage_start', `启动${ROLE_ZH[role]}自主分析`, role);
     try {
       const res = await runXAlertRole(
         {
@@ -234,7 +234,7 @@ export class InvestigationOrchestrator implements PaperGraphHost {
     } catch (err) {
       if (err instanceof InvestigationStoppedError) throw err;
       const msg = err instanceof Error ? err.message : String(err);
-      this.emit(state.onEvent, state.runId, 'R0', 'error', `${role} 分析失败：${msg}`, role);
+      this.emit(state.onEvent, state.runId, 'R0', 'error', `${ROLE_ZH[role]}分析失败：${msg}`, role);
       return {
         failedRoles: [...state.failedRoles, { role, error: msg }],
       };

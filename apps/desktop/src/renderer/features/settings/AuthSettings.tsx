@@ -4,6 +4,7 @@ import { LogIn, LogOut } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { desktopBridge } from '../../lib/desktop';
+import { authErrorHint, workspaceRoleLabel } from '../../lib/labels';
 
 export const AuthSettings: React.FC = () => {
   const auth = desktopBridge()?.auth;
@@ -54,10 +55,12 @@ export const AuthSettings: React.FC = () => {
             </div>
             <div className="mt-0.5 text-meta text-[var(--text-tertiary)]">
               {signedIn
-                ? `当前空间：${state.workspace?.name} · ${state.workspace?.role}`
+                ? `当前空间：${state.workspace?.name} · ${workspaceRoleLabel(state.workspace?.role)}`
                 : state?.status === 'authenticating'
                   ? '请在系统浏览器完成登录…'
-                  : '登录后按当前空间校验 CBR 产品权限；不会在桌面保存账号密码。'}
+                  : state?.status === 'expired'
+                    ? '登录已过期，请重新登录。'
+                    : '登录后按当前空间校验 CBR 产品权限；不会在桌面保存账号密码。'}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -102,7 +105,7 @@ export const AuthSettings: React.FC = () => {
 
         {state?.status === 'error' && state.error ? (
           <div className="mt-3">
-            <Alert tone="danger">{state.error}</Alert>
+            <Alert tone="danger">{authErrorHint(state.error)}</Alert>
           </div>
         ) : null}
       </div>

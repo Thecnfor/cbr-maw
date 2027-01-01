@@ -33,6 +33,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowUpDown, Database, FileUp, RefreshCw, Search } from 'lucide-react';
 import React from 'react';
+import { accessModeLabel, modalityLabel, sourceStateMeta } from '../../lib/labels';
 import { orpcClient } from '../../lib/orpc';
 import type { SituationOverview } from '../../lib/types';
 import { useCaseStore } from '../../store/case';
@@ -49,15 +50,6 @@ const DIMENSIONS = [
   ['crossborder', '跨境资金'],
   ['global', '全球传导'],
 ] as const;
-
-const SOURCE_STATE: Record<string, { label: string; tone: Tone }> = {
-  reachable: { label: '已获取', tone: 'ok' },
-  need_auth: { label: '需授权', tone: 'warn' },
-  need_login: { label: '需登录', tone: 'warn' },
-  restricted: { label: '访问受限', tone: 'danger' },
-  unreachable: { label: '不可达', tone: 'danger' },
-  unknown: { label: '未探测', tone: 'neutral' },
-};
 
 type LibraryTab = 'sources' | 'documents' | 'capture' | 'inbox' | 'memory';
 
@@ -122,14 +114,14 @@ export const LibraryView: React.FC = () => {
       sources.map((s) => {
         const id = String(s.id ?? s.source_id ?? '');
         const h = healthEntries.find((e) => e.source_id === id);
-        const stateKey = String(h?.state ?? s.reachability ?? 'need_auth');
+        const stateKey = String(h?.state ?? s.reachability ?? 'unknown');
         const detail = (h?.detail ?? {}) as Record<string, unknown>;
         return {
           id,
           name: String(s.source_name ?? s.name ?? id),
-          mode: `${String(s.modality ?? 'numeric')} · ${String(s.access_mode ?? s.tier ?? 'public')}`,
+          mode: `${modalityLabel(String(s.modality ?? 'numeric'))} · ${accessModeLabel(String(s.access_mode ?? s.tier ?? ''))}`,
           stateKey,
-          state: SOURCE_STATE[stateKey] ?? SOURCE_STATE.need_auth,
+          state: sourceStateMeta(stateKey),
           checkedAt: detail.checked_at
             ? new Date(String(detail.checked_at)).toLocaleTimeString('zh-CN', {
                 hour: '2-digit',
@@ -192,15 +184,9 @@ export const LibraryView: React.FC = () => {
   const registered = healthEntries.length || sources.length;
   const collected = sourceRows.filter((row) => row.stateKey === 'reachable').length;
   const missingSources = sourceRows.filter((row) => row.stateKey !== 'reachable');
-  const missingReason = (row: SourceRow) => {
-    if (row.stateKey === 'need_auth' || row.stateKey === 'need_login') return '需授权';
-    if (row.stateKey === 'restricted') return '访问受限';
-    if (row.stateKey === 'unreachable') return '不可达';
-    return '未探测';
-  };
   const missingSummary = missingSources
     .slice(0, 6)
-    .map((row) => `${row.id}(${missingReason(row)})`)
+    .map((row) => `${row.name}(${row.state.label})`)
     .join('、');
 
   useRegisterPageContext('library', '资料库', [
@@ -296,7 +282,7 @@ export const LibraryView: React.FC = () => {
               <div className="mt-1 flex flex-wrap gap-1">
                 {missingSources.slice(0, 12).map((row) => (
                   <Badge key={row.id} tone={row.state.tone} pill={false}>
-                    {row.id} · {missingReason(row)}
+                    {row.name} · {row.state.label}
                   </Badge>
                 ))}
                 {missingSources.length > 12 ? (

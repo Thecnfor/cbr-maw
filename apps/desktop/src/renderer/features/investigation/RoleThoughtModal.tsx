@@ -11,6 +11,7 @@ import {
 } from '@cbr-maw/design-system';
 import { Loader2, MessageSquare, X } from 'lucide-react';
 import type React from 'react';
+import { topologyStatusLabel } from '../../lib/labels';
 
 interface RoleThoughtModalProps {
   role: RoleId | null;
@@ -95,7 +96,9 @@ export const RoleThoughtModal: React.FC<RoleThoughtModalProps> = ({
                   className="flex items-center justify-between gap-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-meta"
                 >
                   <span className="truncate font-medium text-[var(--text-primary)]">{n.label}</span>
-                  <span className="shrink-0 text-[var(--text-tertiary)]">{n.subtitle || n.status}</span>
+                  <span className="shrink-0 text-[var(--text-tertiary)]">
+                    {n.subtitle || topologyStatusLabel(n.status)}
+                  </span>
                 </div>
               ))}
             </div>

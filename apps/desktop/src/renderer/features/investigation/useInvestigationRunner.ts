@@ -2,6 +2,7 @@ import type { InterruptAction, RoleId, SuspendedRunSummary, TopologyNode } from 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { askAssistant, sendAssistant } from '../../lib/askAssistant';
+import { stageLabel } from '../../lib/labels';
 import { orpcClient } from '../../lib/orpc';
 import { consumeInvestigationStream } from '../../lib/streams';
 import { useAgentSessionStore } from '../../store/agentSession';
@@ -178,7 +179,7 @@ export function useInvestigationRunner(opts: {
 
   const handleAskNode = (node: TopologyNode) => {
     void askAssistant(
-      `关于「${node.label}」这一步（${node.subtitle || node.stage}），请展开说明判断依据和风险。`,
+      `关于「${node.label}」这一步（${node.subtitle || stageLabel(node.stage, '状态未知')}），请展开说明判断依据和风险。`,
     );
   };
 

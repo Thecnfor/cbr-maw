@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { embeddingModeLabel } from '../../lib/labels';
 import { useSetSpace } from '../../lib/nav';
 import { orpcClient } from '../../lib/orpc';
 import { useUiStore } from '../../store/ui';
@@ -376,8 +377,8 @@ export const SettingsView: React.FC = () => {
                         />
                       </SettingRow>
                       <SettingRow label="向量检索模式">
-                        <span className="font-mono-code text-dense text-[var(--text-secondary)]">
-                          {status?.embedding_mode ?? 'unknown'}
+                        <span className="text-dense text-[var(--text-secondary)]">
+                          {embeddingModeLabel(status?.embedding_mode)}
                         </span>
                       </SettingRow>
                       <SettingRow label="工作区观测数">

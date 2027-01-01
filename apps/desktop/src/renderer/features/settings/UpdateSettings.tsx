@@ -2,6 +2,7 @@ import { Badge, Button, type Tone } from '@cbr-maw/design-system';
 import { ExternalLink } from 'lucide-react';
 import type React from 'react';
 import { desktopBridge, type UpdateState } from '../../lib/desktop';
+import { updateErrorHint } from '../../lib/labels';
 import { useUpdaterState } from '../../lib/updater';
 
 const Row: React.FC<{ label: string; hint: string; children: React.ReactNode }> = ({
@@ -62,7 +63,7 @@ function statusHint(state: UpdateState): string {
     case 'up-to-date':
       return '已是最新版本。';
     case 'error':
-      return state.error ? `更新失败：${state.error}` : '更新失败。';
+      return updateErrorHint(state.error);
   }
 }
 

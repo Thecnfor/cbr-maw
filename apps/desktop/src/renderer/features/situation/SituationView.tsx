@@ -117,7 +117,7 @@ export const SituationView: React.FC = () => {
       const value = toScore(item.value);
       return {
         key,
-        label: item.name ?? DIM_LABEL[key] ?? key,
+        label: item.name ?? DIM_LABEL[key] ?? '其他维度',
         value,
         weight: typeof item.weight === 'number' ? item.weight : null,
         missing: typeof item.value !== 'number',
@@ -173,7 +173,9 @@ export const SituationView: React.FC = () => {
     { label: 'CFSI', value: typeof cfsi?.cfsi === 'number' ? cfsi.cfsi.toFixed(1) : '—' },
     { label: '定级', value: cfsi?.level ? riskMeta(cfsi.level).short : '—' },
     { label: '覆盖', value: coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal} 维` : '—' },
-    ...(focusDims.length > 0 ? [{ label: '聚焦', value: focusDims.join('、') }] : []),
+    ...(focusDims.length > 0
+      ? [{ label: '聚焦', value: focusDims.map((dim) => DIM_LABEL[dim] ?? '其他维度').join('、') }]
+      : []),
   ]);
 
   useRegisterViewContext({
@@ -241,7 +243,7 @@ export const SituationView: React.FC = () => {
           ) : (
             focusDims.map((dim) => (
               <Badge key={dim} tone="info" pill={false}>
-                {DIM_LABEL[dim] ?? dim}
+                {DIM_LABEL[dim] ?? '其他维度'}
               </Badge>
             ))
           )}
@@ -400,7 +402,8 @@ export const SituationView: React.FC = () => {
               </Button>
             }
           >
-            缺失维度：{missing.length > 0 ? missing.map((m) => DIM_LABEL[m] ?? m).join('、') : '未标注'}
+            缺失维度：
+            {missing.length > 0 ? missing.map((m) => DIM_LABEL[m] ?? '其他维度').join('、') : '未标注'}
             。补齐数据后恢复正式口径。
           </Alert>
         ) : null}

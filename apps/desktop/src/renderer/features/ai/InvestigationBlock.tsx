@@ -3,6 +3,7 @@ import { Badge, Collapse, cn, formatTokenCount, RiskBadge } from '@cbr-maw/desig
 import { AlertTriangle, CheckCircle2, ChevronDown, GitBranch, Loader2, Sparkles } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { resolvedByLabel, STAGE_LABEL, STAGE_ORDER, stageLabel } from '../../lib/labels';
 import { useRunStore } from '../../store/run';
 
 /**
@@ -12,19 +13,6 @@ import { useRunStore } from '../../store/run';
  */
 
 type InvestigationPart = Extract<AgentMessagePart, { type: 'investigation' }>;
-
-const STAGE_ORDER = ['MI', 'MEMORY', 'R0', 'R1', 'R2', 'R3', 'R4', 'R5'] as const;
-
-const STAGE_TITLE: Record<string, string> = {
-  MI: '时点与信号',
-  MEMORY: '记忆召回',
-  R0: '独立分析',
-  R1: '证据共享',
-  R2: '交叉核验',
-  R3: '分歧识别',
-  R4: '协调处置',
-  R5: '交付核验',
-};
 
 const ROLE_META = [
   { id: 'regulator', label: '监管', ink: 'var(--role-regulator-ink)' },
@@ -93,11 +81,6 @@ export const InvestigationBlock: React.FC<{ part: InvestigationPart; live?: bool
           <Badge tone={meta.tone} pill={false}>
             {meta.label}
           </Badge>
-          {part.run_id ? (
-            <span className="hidden font-mono-code text-meta text-[var(--text-tertiary)] @lg:inline">
-              run://{part.run_id.slice(-8)}
-            </span>
-          ) : null}
         </div>
         <div className="flex items-center gap-2 text-meta text-[var(--text-tertiary)]">
           {card ? (
@@ -153,8 +136,7 @@ export const InvestigationBlock: React.FC<{ part: InvestigationPart; live?: bool
               >
                 {active ? <Loader2 className="size-2.5 animate-spin" strokeWidth={2} /> : null}
                 {snap && !active ? <CheckCircle2 className="size-2.5" strokeWidth={2} /> : null}
-                <span className="font-mono-code">{stage}</span>
-                <span className="hidden @lg:inline">{STAGE_TITLE[stage]}</span>
+                <span>{STAGE_LABEL[stage] ?? stageLabel(stage)}</span>
               </span>
             </div>
           );
@@ -190,8 +172,8 @@ export const InvestigationBlock: React.FC<{ part: InvestigationPart; live?: bool
                   {role.label}
                 </span>
                 {rc ? (
-                  <Badge tone="neutral" pill={false} className="font-mono-code">
-                    {rc.action_label_zh} · {rc.recommended_action}
+                  <Badge tone="neutral" pill={false}>
+                    {rc.action_label_zh}
                   </Badge>
                 ) : active ? (
                   <Loader2 className="size-3 animate-spin text-[var(--info-ink)]" strokeWidth={1.9} />
@@ -234,11 +216,11 @@ export const InvestigationBlock: React.FC<{ part: InvestigationPart; live?: bool
         <ul className="space-y-1.5">
           {part.snapshots.map((snap) => (
             <li key={snap.stage} className="flex items-start gap-2 text-meta">
-              <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--surface-inset)] font-mono-code text-[10px] text-[var(--text-tertiary)]">
-                {snap.stage}
+              <span className="shrink-0 font-medium text-[var(--text-tertiary)]">
+                {stageLabel(snap.stage)}
               </span>
               <span className="min-w-0 text-pretty text-[var(--text-secondary)]">
-                {snap.summary ?? STAGE_TITLE[snap.stage]}
+                {snap.summary ?? '已完成'}
               </span>
             </li>
           ))}
@@ -262,7 +244,7 @@ export const InvestigationBlock: React.FC<{ part: InvestigationPart; live?: bool
             <ul className="mt-1 space-y-0.5">
               {card.conflicts.slice(0, 4).map((c) => (
                 <li key={c.conflict_id} className="text-meta text-[var(--text-tertiary)]">
-                  {c.topic} · {c.resolution_note || c.resolved_by}
+                  {c.topic} · {c.resolution_note || resolvedByLabel(c.resolved_by)}
                 </li>
               ))}
             </ul>

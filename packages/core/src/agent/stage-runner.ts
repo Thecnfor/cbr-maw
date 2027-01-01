@@ -6,6 +6,7 @@ import type { StageRunner } from '../aci/investigation-verbs.js';
 import { createInitialPaperState, type PaperRunState } from '../agents/paper-state.js';
 import { pushSteeringDirective } from '../agents/steering-store.js';
 import { emitTopologyPatch, stageEdge, stageNode } from '../agents/topology-emitter.js';
+import { ROLE_ZH } from '../agents/x-alert-role.js';
 import type { CoreRuntime } from '../runtime/context.js';
 import type { ActiveAgentRun } from './run-manager.js';
 
@@ -228,7 +229,7 @@ export function createSessionStageRunner(runtime: CoreRuntime, run: ActiveAgentR
         ok: true,
         stage: 'R0',
         status: 'running',
-        summary: `已召唤 ${roles.length} 个角色子智能体（${roles.join('、')}）在后台并行分析；主助手不被阻塞，需要结论时调用 stage_await_roles。`,
+        summary: `已召唤 ${roles.length} 个角色子智能体（${roles.map((r) => ROLE_ZH[r]).join('、')}）在后台并行分析；主助手不被阻塞，需要结论时调用 stage_await_roles。`,
         evidence_uris: [...state.evidencePool.keys()].map((id) => `ev://${id}`),
         data: {
           status: 'running',

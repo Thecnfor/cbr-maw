@@ -59,10 +59,18 @@ const TOOL_LABELS: Record<string, string> = {
   knowledge_search: '知识检索',
   dimension_dispersion: '维度离散度',
   capital_linkage: '资本关联',
+  'signal.compute': '信号计算',
+  stage_perceive: '时点感知',
+  stage_dispatch_roles: '分派主体分析',
+  stage_await_roles: '汇总主体结论',
+  stage_crosscheck: '交叉核验',
+  stage_arbitrate: '协调分歧',
+  stage_finalize: '交付核验',
 };
 
+/** 未登记工具统一叫「外部工具」，不把内部工具名直接展示给用户。 */
 export function toolLabel(name: string) {
-  return TOOL_LABELS[name] ?? name;
+  return TOOL_LABELS[name] ?? '外部工具';
 }
 
 export function summarizeToolOutput(output: unknown): string {

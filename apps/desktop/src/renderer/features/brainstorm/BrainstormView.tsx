@@ -166,7 +166,6 @@ export const BrainstormView: React.FC = () => {
         </div>
         {thread ? (
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-meta text-[var(--text-tertiary)]">
-            <span>编号 {thread.id}</span>
             <span>
               轮次 {thread.turns}/{thread.max_turns}
             </span>
@@ -196,7 +195,6 @@ export const BrainstormView: React.FC = () => {
                   <span className="rounded-full bg-[var(--surface-elevated)] px-2 py-0.5 text-[var(--text-secondary)]">
                     {ROLE_LABEL[m.role]}
                   </span>
-                  <span>{m.source_session}</span>
                   <span className="ml-auto">{m.evidence_uris.length} 条证据</span>
                 </div>
                 <p className="mt-2 whitespace-pre-wrap text-body text-[var(--text-primary)]">{m.content}</p>

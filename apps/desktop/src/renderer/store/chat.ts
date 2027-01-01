@@ -11,6 +11,7 @@ import {
   upsertToolPart,
 } from '../features/ai/messageParts';
 import { emitFormalTrace } from '../lib/formal-trace';
+import { stageLabel } from '../lib/labels';
 import { orpcClient } from '../lib/orpc';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
@@ -483,7 +484,8 @@ export const useChatStore = create<ChatState>((set, get) => {
               snapshots: mergeSnapshot(block.snapshots, snap),
             }));
             useRunStore.getState().pushSnapshot(snap);
-            update(id, () => ({ ...touch(), statusText: `${snap.stage} · ${snap.summary ?? '进行中'}` }));
+            const statusText = `${stageLabel(snap.stage)} · ${snap.summary ?? '处理中'}`;
+            update(id, () => ({ ...touch(), statusText }));
           },
           onRoleStream: (ev) => {
             withBlock((block) => {
