@@ -13,12 +13,12 @@ import (
 	"time"
 )
 
-// realCustomDir 是真实样本目录；可由 CBR_REAL_CUSTOM_DIR 覆盖。
+// realCustomDir 是真实样本目录，只能由 CBR_REAL_CUSTOM_DIR 指定；未设置则跳过。
 func realCustomDir(t *testing.T) string {
 	t.Helper()
 	dir := os.Getenv("CBR_REAL_CUSTOM_DIR")
 	if dir == "" {
-		dir = "/mnt/shared/recently/commorcial/data/custom"
+		t.Skip("未设置 CBR_REAL_CUSTOM_DIR，跳过真实样本回归")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "daily_series.csv")); err != nil {
 		t.Skip("真实样本不存在，跳过（设 CBR_REAL_CUSTOM_DIR 指定目录）")

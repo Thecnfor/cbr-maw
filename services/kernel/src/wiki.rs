@@ -6,12 +6,14 @@
 //! - **PIT 硬门禁**：`pit_strict = true` 时强制过滤 `max_source_as_of > as_of` 的节点，防止未来泄漏。
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use surrealdb::engine::local::{Db, SurrealKv};
+use surrealdb::engine::local::Db;
+use surrealdb::types::SurrealValue;
 use surrealdb::Surreal;
+use surrealdb_core::kvs::Datastore;
 
 use crate::canon::sha256_bytes;
 use crate::cas;
@@ -25,7 +27,7 @@ const ALLOWED_RELATIONS: [&str; 5] = [
     "RELATES_TO",
 ];
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, SurrealValue)]
 struct WikiNodeRecord {
     node_id: String,
     kind: String,
@@ -36,7 +38,7 @@ struct WikiNodeRecord {
     updated_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, SurrealValue)]
 struct WikiEdgeRecord {
     from_id: String,
     relation: String,
@@ -46,6 +48,7 @@ struct WikiEdgeRecord {
 
 pub struct WikiGraph {
     db: Surreal<Db>,
+    datastore: Arc<Datastore>,
     rt: Mutex<tokio::runtime::Runtime>,
 }
 
@@ -61,26 +64,52 @@ impl WikiGraph {
         std::fs::create_dir_all(&db_dir)
             .map_err(|e| KernelError::internal(format!("创建 Wiki 目录失败: {e}")))?;
 
-        let db: Surreal<Db> = rt.block_on(async {
-            let db = Surreal::new::<SurrealKv>(db_dir.as_path())
+        let (db, datastore) = rt.block_on(async {
+            let datastore = Datastore::builder()
+                .without_maintenance_tasks()
+                .build_with_path(&format!("surrealkv://{}", db_dir.display()))
                 .await
                 .map_err(|e| KernelError::internal(format!("打开 SurrealDB Wiki 失败: {e}")))?;
-            db.use_ns("cbr")
-                .use_db("wiki")
+            let opened = async {
+                datastore
+                    .check_version()
+                    .await
+                    .map_err(|e| KernelError::internal(format!("打开 SurrealDB Wiki 失败: {e}")))?;
+                datastore
+                    .bootstrap()
+                    .await
+                    .map_err(|e| KernelError::internal(format!("打开 SurrealDB Wiki 失败: {e}")))?;
+                datastore.start_maintenance_tasks();
+
+                let db = Surreal::<Db>::unstable_from_datastore(Arc::clone(&datastore), None)
+                    .await
+                    .map_err(|e| KernelError::internal(format!("打开 SurrealDB Wiki 失败: {e}")))?;
+                db.use_ns("cbr").use_db("wiki").await.map_err(|e| {
+                    KernelError::internal(format!("切换 SurrealDB 命名空间失败: {e}"))
+                })?;
+                db.query(
+                    "DEFINE TABLE IF NOT EXISTS wiki_node SCHEMALESS;
+                     DEFINE INDEX IF NOT EXISTS idx_wiki_node_id ON wiki_node FIELDS node_id UNIQUE;
+                     DEFINE TABLE IF NOT EXISTS wiki_edge SCHEMALESS;",
+                )
                 .await
-                .map_err(|e| KernelError::internal(format!("切换 SurrealDB 命名空间失败: {e}")))?;
-            db.query(
-                "DEFINE TABLE IF NOT EXISTS wiki_node SCHEMALESS;
-                 DEFINE INDEX IF NOT EXISTS idx_wiki_node_id ON wiki_node FIELDS node_id UNIQUE;
-                 DEFINE TABLE IF NOT EXISTS wiki_edge SCHEMALESS;",
-            )
-            .await
-            .map_err(|e| KernelError::internal(format!("初始化 Wiki Schema 失败: {e}")))?;
-            Ok::<_, KernelError>(db)
+                .map_err(|e| KernelError::internal(format!("初始化 Wiki Schema 失败: {e}")))?;
+                Ok::<_, KernelError>(db)
+            }
+            .await;
+
+            match opened {
+                Ok(db) => Ok((db, datastore)),
+                Err(e) => {
+                    let _ = datastore.shutdown().await;
+                    Err(e)
+                }
+            }
         })?;
 
         Ok(Self {
             db,
+            datastore,
             rt: Mutex::new(rt),
         })
     }
@@ -207,7 +236,10 @@ impl WikiGraph {
     }
 
     pub fn query(&self, workspace_dir: &Path, params: &Value) -> Result<Value> {
-        let node_id = params.get("node_id").and_then(|v| v.as_str()).map(str::trim);
+        let node_id = params
+            .get("node_id")
+            .and_then(|v| v.as_str())
+            .map(str::trim);
         let search_text = params.get("query").and_then(|v| v.as_str()).map(str::trim);
         let as_of = params.get("as_of").and_then(|v| v.as_str()).unwrap_or("");
         let pit_strict = params
@@ -305,5 +337,68 @@ impl WikiGraph {
             "nodes": filtered,
             "edges": edges,
         }))
+    }
+}
+
+impl Drop for WikiGraph {
+    fn drop(&mut self) {
+        if let Ok(rt) = self.rt.get_mut() {
+            let _ = rt.block_on(self.datastore.shutdown());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn persists_nodes_edges_and_pit_filter_across_reopen() {
+        let temp = tempfile::tempdir().expect("create wiki tempdir");
+        let graph = WikiGraph::open(temp.path()).expect("open wiki");
+        graph
+            .upsert(
+                temp.path(),
+                &json!({
+                    "node_id": "n1",
+                    "title": "Evidence",
+                    "markdown": "source text",
+                    "max_source_as_of": "2026-01-02T00:00:00Z",
+                    "tags": ["risk"],
+                    "edges": [{"relation": "supports", "target_id": "n2"}],
+                }),
+            )
+            .expect("upsert n1");
+
+        let visible = graph
+            .query(
+                temp.path(),
+                &json!({"node_id": "n1", "as_of": "2026-01-03"}),
+            )
+            .expect("query visible n1");
+        assert_eq!(visible["nodes"][0]["node_id"], "n1");
+        assert_eq!(visible["nodes"][0]["markdown"], "source text");
+        assert_eq!(visible["edges"][0]["relation"], "SUPPORTS");
+
+        let hidden = graph
+            .query(
+                temp.path(),
+                &json!({"node_id": "n1", "as_of": "2026-01-01"}),
+            )
+            .expect_err("future node must be hidden");
+        assert!(hidden.to_string().contains("不存在或受 PIT 时点过滤不可见"));
+
+        drop(graph);
+        let reopened = WikiGraph::open(temp.path()).expect("reopen wiki");
+        let persisted = reopened
+            .query(
+                temp.path(),
+                &json!({"query": "evidence", "as_of": "2026-01-03"}),
+            )
+            .expect("query reopened n1");
+        assert_eq!(persisted["nodes"][0]["node_id"], "n1");
+        assert_eq!(persisted["edges"][0]["from_id"], "n1");
+        assert_eq!(persisted["edges"][0]["target_id"], "n2");
+        assert_eq!(persisted["edges"][0]["relation"], "SUPPORTS");
     }
 }

@@ -46,6 +46,14 @@ logs/
 /TODO.md
 /docs/guides/release-acceptance-report.md
 
+# 文献库（第三方 PDF，许可受限，不入库）
+/docs/literature/
+# 旧版真实数据（PIT 库与真实 CSV，体量大，不入库；2026-12-14 已删除）
+/docs/data/legacy-pit/
+# 旧版数据生成物（可由 data/seed/export_real_pit.py 重建）
+/data/seed/pit_real_obs.jsonl
+/data/seed/documents.jsonl
+
 # 编辑器、操作系统与本地调试痕迹
 .trae/
 .idea/

@@ -1,5 +1,6 @@
 import type { DecisionCard, InterruptPayload, ResumeCommand } from '@cbr-maw/contracts';
 import { type BaseCheckpointSaver, Command, END, interrupt, START, StateGraph } from '@langchain/langgraph';
+import { emitFormalTrace } from '../formal/trace.js';
 import type { RunInvestigationInput } from './orchestrator.js';
 import {
   createInitialPaperState,
@@ -28,16 +29,28 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
     state: PaperState,
     role: 'regulator' | 'institution' | 'investor',
   ): Promise<Partial<PaperRunState>> => {
-    if (state.skippedRoles.includes(role)) return {};
+    const needRecheck = state.recheckRoles.includes(role);
+    if (state.skippedRoles.includes(role) && !needRecheck) {
+      emitFormalTrace('role_noop', role);
+      return {};
+    }
     const hasCard = state.roleCards.some((c) => c.role === role);
     const isFailed = state.failedRoles.some((f) => f.role === role);
-    const needRecheck = state.recheckRoles.includes(role);
-    if (hasCard && !isFailed && !needRecheck) return {};
-    return host.stageR0Role(state, role);
+    if (hasCard && !isFailed && !needRecheck) {
+      emitFormalTrace('role_noop', role);
+      return {};
+    }
+    const res = await host.stageR0Role(state, role);
+    emitFormalTrace(res.failedRoles?.some((f) => f.role === role) ? 'role_fail' : 'role_ok', role);
+    // 点名补查覆盖此前的降级跳过：重跑即恢复该角色。
+    return state.skippedRoles.includes(role)
+      ? { ...res, skippedRoles: state.skippedRoles.filter((r) => r !== role) }
+      : res;
   };
 
   const graph = new StateGraph(PaperStateAnnotation)
     .addNode('mi', async (state: PaperState) => {
+      emitFormalTrace('mi');
       emitTopologyPatch(
         state.onTopology,
         state.runId,
@@ -58,6 +71,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return next;
     })
     .addNode('memory', async (state: PaperState) => {
+      emitFormalTrace('memory');
       if (!state.flags.enable_mi_memory) {
         emitTopologyPatch(
           state.onTopology,
@@ -82,19 +96,26 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return next;
     })
     .addNode('r0_dispatch', async (state: PaperState) => {
+      emitFormalTrace('r0_dispatch');
       emitTopologyPatch(state.onTopology, state.runId, [
         stageNode('SUP', 'R0', 'supervisor', '监督调度', 'done', { subtitle: '并发派单三主体' }),
       ]);
-      return { recheckRoles: [] };
+      // recheckRoles 必须保留到角色节点消费（r0_gate 再清空），否则 request_recheck 空转。
+      return {};
     })
     .addNode('r0_regulator', (state: PaperState) => runRole(state, 'regulator'))
     .addNode('r0_institution', (state: PaperState) => runRole(state, 'institution'))
     .addNode('r0_investor', (state: PaperState) => runRole(state, 'investor'))
     .addNode('r0_gate', async (state: PaperState) => {
-      if (state.failedRoles.length === 0) return {};
+      if (state.failedRoles.length === 0) {
+        emitFormalTrace('r0_gate_pass');
+        return { recheckRoles: [] };
+      }
       if (state.flags.hitl_policy === 'off') {
+        emitFormalTrace('r0_gate_off_skip');
         const msg = state.failedRoles.map((f) => `${f.role} 失败(${f.error})`).join('；');
         return {
+          recheckRoles: [],
           skippedRoles: [...state.skippedRoles, ...state.failedRoles.map((f) => f.role)],
           failedRoles: [],
           limitations: [...state.limitations, `部分主体降级跳过：${msg}`],
@@ -129,11 +150,13 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
         });
       }
       const cmd = interrupt(payload) as ResumeCommand;
+      emitFormalTrace(cmd.action === 'skip_degraded' ? 'r0_gate_skip' : 'r0_gate_retry');
       emitTopologyPatch(state.onTopology, state.runId, [
         stageNode('HITL_R0', 'HITL', 'hitl', '人工异常处理', 'done', { subtitle: cmd.action }),
       ]);
       if (cmd.action === 'skip_degraded') {
         return {
+          recheckRoles: [],
           skippedRoles: [...state.skippedRoles, ...state.failedRoles.map((f) => f.role)],
           failedRoles: [],
           limitations: [
@@ -145,6 +168,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return { recheckRoles: state.failedRoles.map((f) => f.role), failedRoles: [] };
     })
     .addNode('r1', async (state: PaperState) => {
+      emitFormalTrace('r1');
       emitTopologyPatch(
         state.onTopology,
         state.runId,
@@ -164,6 +188,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return next;
     })
     .addNode('r2', async (state: PaperState) => {
+      emitFormalTrace('r2');
       if (!state.flags.enable_cross_validation) {
         emitTopologyPatch(
           state.onTopology,
@@ -188,6 +213,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return next;
     })
     .addNode('r3', async (state: PaperState) => {
+      emitFormalTrace('r3');
       if (!state.flags.enable_conflict_resolution) {
         emitTopologyPatch(
           state.onTopology,
@@ -210,6 +236,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return next;
     })
     .addNode('r4', async (state: PaperState) => {
+      emitFormalTrace('r4');
       if (!state.flags.enable_conflict_resolution) {
         emitTopologyPatch(
           state.onTopology,
@@ -241,10 +268,14 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       const unresolvedHigh = state.conflicts.filter(
         (c) => !c.resolved && (c.kind === 'fact' || c.resolved_by === 'unresolved'),
       );
+      emitFormalTrace('env_conflicts', unresolvedHigh.length > 0 ? '1' : '0');
       const needGate =
         state.flags.hitl_policy === 'every_stage' ||
         (state.flags.hitl_policy === 'on_conflict_or_error' && unresolvedHigh.length > 0);
-      if (!needGate) return {};
+      if (!needGate) {
+        emitFormalTrace('hitl_gate_pass');
+        return {};
+      }
 
       const payload: InterruptPayload = {
         interrupt_id: `int_${Date.now()}`,
@@ -279,16 +310,21 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       }
 
       const cmd = interrupt(payload) as ResumeCommand;
-      emitTopologyPatch(state.onTopology, state.runId, [
-        stageNode('HITL', 'HITL', 'hitl', '人工仲裁闸门', 'done', { subtitle: cmd.note ?? cmd.action }),
-      ]);
-      if (
+      const recheckRole =
         cmd.action === 'request_recheck' &&
         cmd.target_role &&
         cmd.target_role !== 'single' &&
         cmd.target_role !== 'financing'
-      ) {
-        return { recheckRoles: [cmd.target_role] };
+          ? cmd.target_role
+          : null;
+      if (recheckRole) emitFormalTrace('hitl_gate_recheck', recheckRole);
+      else if (cmd.action === 'adopt_claim' || cmd.action === 'override') emitFormalTrace('hitl_gate_adopt');
+      else emitFormalTrace('hitl_gate_resume');
+      emitTopologyPatch(state.onTopology, state.runId, [
+        stageNode('HITL', 'HITL', 'hitl', '人工仲裁闸门', 'done', { subtitle: cmd.note ?? cmd.action }),
+      ]);
+      if (recheckRole) {
+        return { recheckRoles: [recheckRole] };
       }
       if (cmd.action === 'adopt_claim' || cmd.action === 'override') {
         const updatedConflicts = state.conflicts.map((c) =>
@@ -308,6 +344,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return {};
     })
     .addNode('regulatory_feedback', async (state: PaperState) => {
+      emitFormalTrace('reg_feedback');
       if (!state.flags.enable_regulatory_feedback || state.mode !== 'collaborative') {
         return state;
       }
@@ -327,6 +364,7 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       return next;
     })
     .addNode('r5', async (state: PaperState) => {
+      emitFormalTrace('r5');
       emitTopologyPatch(
         state.onTopology,
         state.runId,
@@ -342,7 +380,10 @@ export function buildPaperGraph(host: PaperGraphHost, options: PaperGraphOptions
       ]);
       return next;
     })
-    .addNode('memory_writeback', async (state: PaperState) => host.stageMemoryWriteback(state))
+    .addNode('memory_writeback', async (state: PaperState) => {
+      emitFormalTrace('memory_writeback');
+      return host.stageMemoryWriteback(state);
+    })
     .addEdge(START, 'mi')
     .addEdge('mi', 'memory')
     .addEdge('memory', 'r0_dispatch')
@@ -442,10 +483,14 @@ export async function runPaperGraphInteractive(
   if (options.resumeCommand && config) {
     final = await graph.invoke(new Command({ resume: options.resumeCommand }), config);
   } else if (config) {
-    final = resumable
-      ? await graph.invoke(null, config)
-      : await graph.invoke(createInitialPaperState(input), config);
+    if (resumable) {
+      final = await graph.invoke(null, config);
+    } else {
+      emitFormalTrace('init', input.flags.hitl_policy ?? 'off');
+      final = await graph.invoke(createInitialPaperState(input), config);
+    }
   } else {
+    emitFormalTrace('init', input.flags.hitl_policy ?? 'off');
     final = await graph.invoke(createInitialPaperState(input));
   }
 

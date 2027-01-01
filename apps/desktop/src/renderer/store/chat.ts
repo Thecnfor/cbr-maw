@@ -10,6 +10,7 @@ import {
   setStepDuration,
   upsertToolPart,
 } from '../features/ai/messageParts';
+import { emitFormalTrace } from '../lib/formal-trace';
 import { orpcClient } from '../lib/orpc';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
@@ -23,7 +24,7 @@ import {
   isStaleRunEpoch,
   sharedSessionHistory,
 } from './chat-history';
-import { reconcileChatRun } from './chat-reconcile';
+import { installChatWatchdog, reconcileChatRun } from './chat-reconcile';
 import {
   blankChatSlice,
   type ChatPhase,
@@ -101,7 +102,10 @@ export const useChatStore = create<ChatState>((set, get) => {
     quotes: ChatQuote[] = [],
   ) => {
     const slice = ensure(id);
-    if (slice.running) return;
+    if (slice.running) {
+      emitFormalTrace('send_while_running');
+      return;
+    }
 
     const optimisticUser = optimisticUserMessage({
       id: localId('u'),
@@ -146,6 +150,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       stopReason: 'done',
       lastEventAt: Date.now(),
     }));
+    emitFormalTrace('send_idle');
 
     const controller = new AbortController();
     controllers.set(id, controller);
@@ -183,6 +188,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         regenerateOf: mode === 'regen' ? ids?.assistantId : undefined,
         signal: controller.signal,
         onSession: (event) => {
+          emitFormalTrace('stream_event');
           update(id, (current) => {
             const temp = current.optimisticUserId;
             const messages = temp
@@ -197,8 +203,10 @@ export const useChatStore = create<ChatState>((set, get) => {
             };
           });
         },
-        onPhase: (phase, statusText) =>
-          update(id, () => ({ ...touch(), phase: phase as ChatPhase, statusText })),
+        onPhase: (phase, statusText) => {
+          emitFormalTrace('stream_event');
+          update(id, () => ({ ...touch(), phase: phase as ChatPhase, statusText }));
+        },
         onStepStart: (step) =>
           update(id, (current) => ({
             ...touch(),
@@ -230,13 +238,15 @@ export const useChatStore = create<ChatState>((set, get) => {
             statusText: progress ? `重试中，第 ${progress.attempt}/${progress.max_attempts} 次` : '思考中',
           })),
         onA2ui: () => undefined,
-        onActionRequest: (pending) =>
+        onActionRequest: (pending) => {
+          emitFormalTrace('action_request');
           update(id, () => ({
             ...touch(),
             pendingAction: pending,
             phase: 'waiting',
             statusText: '等待确认',
-          })),
+          }));
+        },
         onActionResolved: (event) =>
           update(id, (current) => ({
             ...touch(),
@@ -264,6 +274,7 @@ export const useChatStore = create<ChatState>((set, get) => {
             messages: dedupeMessages([...current.messages, message]),
           })),
         onDone: ({ message }) => {
+          emitFormalTrace('terminal_event');
           useRunStore.getState().setIsRunning(false);
           update(id, (current) => ({
             messages: mergeFinalMessage(current.messages, message, current.parts),
@@ -271,10 +282,12 @@ export const useChatStore = create<ChatState>((set, get) => {
           void reconcile(id, false, epoch);
         },
         onStopped: () => {
+          emitFormalTrace('terminal_event');
           useRunStore.getState().setIsRunning(false);
           void reconcile(id, false, epoch);
         },
         onError: (message) => {
+          emitFormalTrace('terminal_event');
           useRunStore.getState().setIsRunning(false);
           update(id, () => ({ error: message }));
           void reconcile(id, false, epoch);
@@ -283,6 +296,7 @@ export const useChatStore = create<ChatState>((set, get) => {
 
       // 流在没有终态事件时结束（连接被中断等）：以服务端快照为准收敛，避免永远停在“生成中”。
       if (get().slices[id]?.running) {
+        emitFormalTrace('stream_end');
         update(id, () => ({ attached: false }));
         await get().syncRun(id);
       }
@@ -301,7 +315,10 @@ export const useChatStore = create<ChatState>((set, get) => {
   return {
     slices: {},
     ensure,
-    setDraft: (id, text) => update(id, () => ({ draft: text })),
+    setDraft: (id, text) => {
+      if (text.length > 0) emitFormalTrace('set_draft');
+      update(id, () => ({ draft: text }));
+    },
     addAttachments: (id, files) =>
       update(id, (current) => ({
         attachments: [
@@ -366,19 +383,26 @@ export const useChatStore = create<ChatState>((set, get) => {
         const { runs: list } = await orpcClient.agent.runsList({ sessionId: id });
         run = list.find((item) => item.session_id === id);
       } catch {
-        return;
-      }
-      if (!run) {
+        // 服务端失联且本地已无活跃流：按终态收敛，避免运行态永久卡死。
         if (get().slices[id]?.running) await reconcile(id);
         return;
       }
+      if (!run) {
+        if (get().slices[id]?.running) {
+          emitFormalTrace('poll_no_run');
+          await reconcile(id);
+        }
+        return;
+      }
+      emitFormalTrace('poll_adopt');
       adoptRun(id, run);
     },
     send: (id, text, ctx) => {
       const draft = get().slices[id];
       const attachments = readyAttachmentMeta(draft?.attachments ?? []);
       const quotes = draft?.quotes ?? [];
-      update(id, (current) => composerAfterSend(current));
+      // 运行中发送会被 run() 丢弃：此时不得先清草稿/附件/引用。
+      if (!draft?.running) update(id, (current) => composerAfterSend(current));
       return run(id, text.trim(), ctx, 'send', undefined, attachments, quotes);
     },
     interject: async (id, text) => {
@@ -395,6 +419,7 @@ export const useChatStore = create<ChatState>((set, get) => {
     startInvestigation: async (id, params) => {
       const slice = get().slices[id] ?? ensure(id);
       if (slice.running) return;
+      const epoch = beginRunEpoch(id);
       // 画布与对话共享同一事件源：run store 同步接收阶段快照与角色增量。
       const runStore = useRunStore.getState();
       runStore.clearRunEvents();
@@ -413,6 +438,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         stopReason: 'done',
         lastEventAt: Date.now(),
       }));
+      emitFormalTrace('investigation_start');
 
       const withBlock = (fn: (block: InvestigationPart) => InvestigationPart) =>
         update(id, (current) => {
@@ -500,24 +526,34 @@ export const useChatStore = create<ChatState>((set, get) => {
       } finally {
         controllers.delete(id);
         useRunStore.getState().setIsRunning(false);
-        update(id, (current) => ({
-          running: false,
-          attached: false,
-          phase: current.error ? 'failed' : 'idle',
-          statusText: '',
-          stopReason: current.error ? 'failed' : 'done',
-        }));
-        try {
-          const detail = await orpcClient.agent.sessionsGet({ id });
-          update(id, () => ({ messages: detail.messages, versions: detail.versions, loaded: true }));
-        } catch {
-          /* 保留本地流式内容，下次进入会话再同步 */
+        if (!isStaleRunEpoch(id, epoch)) {
+          update(id, (current) => ({
+            running: false,
+            attached: false,
+            phase: current.error ? 'failed' : 'idle',
+            statusText: '',
+            stopReason: current.error ? 'failed' : 'done',
+            pendingAction: null,
+          }));
+          emitFormalTrace('investigation_finish');
+          try {
+            const detail = await orpcClient.agent.sessionsGet({ id });
+            if (isStaleRunEpoch(id, epoch)) {
+              emitFormalTrace('reload_discarded');
+            } else {
+              update(id, () => ({ messages: detail.messages, versions: detail.versions, loaded: true }));
+              emitFormalTrace('reload_resolve');
+            }
+          } catch {
+            /* 保留本地流式内容，下次进入会话再同步 */
+          }
         }
       }
     },
     editUser: (id, userId, text, ctx, quotes = []) => {
-      const attachments = readyAttachmentMeta(get().slices[id]?.attachments ?? []);
-      update(id, (current) => composerAfterSend(current));
+      const slice = get().slices[id];
+      const attachments = readyAttachmentMeta(slice?.attachments ?? []);
+      if (!slice?.running) update(id, (current) => composerAfterSend(current));
       return run(id, text.trim(), ctx, 'edit', { userId }, attachments, quotes);
     },
     regenerate: (id, assistantId, ctx) => run(id, '', ctx, 'regen', { assistantId }),
@@ -552,35 +588,7 @@ export const useChatStore = create<ChatState>((set, get) => {
   };
 });
 
-/**
- * 静默看门狗：SSE 超过 8s 没有任何真实事件即视为连接失效，切回轮询接管。
- * 服务端 run 与连接解耦，所以「连接静默」不等于「运行停止」：轮询会继续接续，
- * 一旦流重新送来事件，事件回调会把 attached 重新置真并停止轮询。
- */
-if (typeof window !== 'undefined') {
-  const IDLE_MS = 8_000;
-  const timer = window.setInterval(() => {
-    const { slices } = useChatStore.getState();
-    const now = Date.now();
-    const patches: Record<string, ChatSlice> = {};
-    let changed = false;
-    for (const [id, slice] of Object.entries(slices)) {
-      if (
-        slice.running &&
-        slice.attached &&
-        !slice.pendingAction &&
-        now - (slice.lastEventAt || 0) > IDLE_MS
-      ) {
-        patches[id] = { ...slice, attached: false };
-        changed = true;
-      }
-    }
-    if (changed) useChatStore.setState((state) => ({ slices: { ...state.slices, ...patches } }));
-  }, 1_500);
-  const guard = window as unknown as { __cbrChatWatchdog?: number };
-  if (guard.__cbrChatWatchdog) window.clearInterval(guard.__cbrChatWatchdog);
-  guard.__cbrChatWatchdog = timer;
-}
+installChatWatchdog(useChatStore);
 
 /** 订阅某个会话的切片（未初始化时返回稳定的空切片）。 */
 export function useChatSlice(sessionId: string | null): ChatSlice | null {

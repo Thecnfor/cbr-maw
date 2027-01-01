@@ -46,16 +46,14 @@ export class ThreadStore {
     const next = new Promise<void>((resolve) => {
       release = resolve;
     });
-    this.locks.set(
-      key,
-      prev.then(() => next),
-    );
+    const tail = prev.then(() => next);
+    this.locks.set(key, tail);
     await prev;
     try {
       return await fn();
     } finally {
       release();
-      if (this.locks.get(key) === next) this.locks.delete(key);
+      if (this.locks.get(key) === tail) this.locks.delete(key);
     }
   }
 

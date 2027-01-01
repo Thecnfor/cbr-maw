@@ -9,6 +9,7 @@ import { OidcClient } from './oidc-client.js';
 import { isOsintNavigationAllowed, OSINT_PARTITION, osintPermissionGranted } from './osint-sandbox.js';
 import { SafeStorageSecretStore } from './secure-store.js';
 import { acquireSingleInstance } from './single-instance.js';
+import { setupUpdater } from './updater.js';
 import { parseWindowChrome, WINDOW_CHROME_CHANNEL } from './window-chrome.js';
 import {
   loadWindowState,
@@ -387,6 +388,8 @@ app.whenReady().then(() => {
 
   // 安全域 B（OSINT 沙箱）：独立分区、零 preload、权限全拒、导航按源精确比对。
   setupOsintSandbox();
+
+  setupUpdater({ getWindow: () => mainWin });
 
   createWindow(dataHome, resourceHome);
   installMenu();

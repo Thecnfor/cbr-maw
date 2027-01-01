@@ -130,7 +130,8 @@ export class AgentRunManager {
     const prev = this.runs.get(prevId);
     if (!prev) return;
     prev.controller.abort();
-    await Promise.race([prev.done, new Promise((resolve) => setTimeout(resolve, 1500))]);
+    // 等旧 run 真正收尾（含等待人工确认的桥接 Promise 监听 abort），避免新旧 run 重叠。
+    await prev.done;
   }
 
   resolveAction(

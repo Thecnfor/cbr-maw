@@ -248,27 +248,30 @@ export async function* streamAgentChat(
             const cleanup = () => {
               clearInterval(heartbeat);
               clearTimeout(timer);
+              run.controller.signal.removeEventListener('abort', onAbort);
               runtime.runManager.pendingActions.delete(requestId);
               run.pendingAction = null;
               runtime.sessions.setPendingAction(active.id, null);
             };
+            const expire = (reason: string) => {
+              cleanup();
+              pending.status = 'expired';
+              pending.result = reason;
+              runtime.runManager.emit(run, 'action_resolved', {
+                request_id: requestId,
+                status: 'expired',
+                result: reason,
+              });
+              resolve({ decision: 'rejected', result: reason });
+            };
+            const onAbort = () => expire('已中止');
             const heartbeat = setInterval(() => {
               runtime.runManager.emit(run, 'phase', {
                 phase: 'waiting',
                 text: `等待确认：${pending.label}`,
               });
             }, 15_000);
-            const timer = setTimeout(() => {
-              cleanup();
-              pending.status = 'expired';
-              pending.result = '确认超时';
-              runtime.runManager.emit(run, 'action_resolved', {
-                request_id: requestId,
-                status: 'expired',
-                result: pending.result,
-              });
-              resolve({ decision: 'rejected', result: '确认超时' });
-            }, 180_000);
+            const timer = setTimeout(() => expire('确认超时'), 180_000);
             timers.push({ heartbeat, timer, requestId });
             runtime.runManager.pendingActions.set(requestId, {
               pending,
@@ -282,6 +285,8 @@ export async function* streamAgentChat(
                 resolve(resolution);
               },
             });
+            if (run.controller.signal.aborted) onAbort();
+            else run.controller.signal.addEventListener('abort', onAbort, { once: true });
           });
         },
       };

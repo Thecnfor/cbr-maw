@@ -1,4 +1,5 @@
 import { dedupeMessages, preserveReasoningAcrossHistory } from '../features/ai/messageParts';
+import { emitFormalTrace } from '../lib/formal-trace';
 import { orpcClient } from '../lib/orpc';
 import type { AgentRunSnapshot } from '../lib/types';
 import { invalidateSessionHistory, isStaleRunEpoch } from './chat-history';
@@ -46,6 +47,7 @@ export async function reconcileChatRun(
     /* 拉取失败时保留本地流式内容，下一次进入会话会再同步 */
   }
   if (stale()) return;
+  emitFormalTrace('reconcile_resolve');
   update(id, () => ({
     running: false,
     attached: false,
@@ -60,4 +62,38 @@ export async function reconcileChatRun(
     stopReason: 'done',
     pendingAction: null,
   }));
+}
+
+interface ChatWatchdogStore {
+  getState: () => { slices: Record<string, ChatSlice> };
+  setState: (
+    updater: (state: { slices: Record<string, ChatSlice> }) => { slices: Record<string, ChatSlice> },
+  ) => void;
+}
+
+/**
+ * 静默看门狗：SSE 超过 8s 没有任何真实事件即视为连接失效，切回轮询接管。
+ * 服务端 run 与连接解耦，所以「连接静默」不等于「运行停止」：轮询会继续接续，
+ * 一旦流重新送来事件，事件回调会把 attached 重新置真并停止轮询。
+ */
+export function installChatWatchdog(store: ChatWatchdogStore): void {
+  if (typeof window === 'undefined') return;
+  const IDLE_MS = 8_000;
+  const timer = window.setInterval(() => {
+    const { slices } = store.getState();
+    const now = Date.now();
+    const patches: Record<string, ChatSlice> = {};
+    let changed = false;
+    for (const [id, slice] of Object.entries(slices)) {
+      if (slice.running && slice.attached && now - (slice.lastEventAt || 0) > IDLE_MS) {
+        patches[id] = { ...slice, attached: false };
+        emitFormalTrace('watchdog');
+        changed = true;
+      }
+    }
+    if (changed) store.setState((state) => ({ slices: { ...state.slices, ...patches } }));
+  }, 1_500);
+  const guard = window as unknown as { __cbrChatWatchdog?: number };
+  if (guard.__cbrChatWatchdog) window.clearInterval(guard.__cbrChatWatchdog);
+  guard.__cbrChatWatchdog = timer;
 }

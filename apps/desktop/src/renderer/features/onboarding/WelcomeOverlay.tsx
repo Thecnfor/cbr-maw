@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { WindowControls } from '../../components/WindowControls';
 import { uiRuntimeFlags } from '../../lib/desktop';
 import { useSetSpace } from '../../lib/nav';
-import { isWelcomeVisible, useUiStore } from '../../store/ui';
+import { isWelcomeVisible, shouldReplayTutorial, useUiStore } from '../../store/ui';
 import { WelcomeAppearanceStep } from './WelcomeAppearanceStep';
 import { WelcomeModelStep } from './WelcomeModelStep';
 
@@ -53,8 +53,9 @@ export const WelcomeOverlay: React.FC = () => {
   };
 
   const finishOnboarding = () => {
-    completeOnboarding({ mode: 'checklist' });
-    setSpace('ai');
+    const replay = shouldReplayTutorial(useUiStore.getState());
+    completeOnboarding({ mode: replay ? 'tutorial' : 'checklist' });
+    setSpace(replay ? 'situation' : 'ai');
   };
 
   useEffect(() => {

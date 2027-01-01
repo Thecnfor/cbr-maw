@@ -87,10 +87,10 @@ export const OnboardingChecklistCard: React.FC = () => {
 
   // 教程只主动引导一次：首次露面直接摊开清单，而不是等人去点。
   useEffect(() => {
-    if (!visible || welcomeOpen || checklistDismissed || checklistIntroSeen) return;
+    if (!visible || welcomeOpen || spotlightTaskId || checklistDismissed || checklistIntroSeen) return;
     markChecklistIntroSeen();
     setOpen(true);
-  }, [visible, welcomeOpen, checklistDismissed, checklistIntroSeen, markChecklistIntroSeen]);
+  }, [visible, welcomeOpen, spotlightTaskId, checklistDismissed, checklistIntroSeen, markChecklistIntroSeen]);
 
   if (!visible || welcomeOpen) return null;
 

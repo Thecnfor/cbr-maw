@@ -180,6 +180,8 @@ export async function handleVerbRead(
   }
 
   if (parsed.scheme === 'series') {
+    const denied = deps.gate.canAccessInfoDomain(ctx, parsed.path);
+    if (denied) return { payload: denied };
     try {
       const res = (await deps.kernel.request('db.query', {
         view: 'series_catalog',

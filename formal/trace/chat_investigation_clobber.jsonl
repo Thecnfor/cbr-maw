@@ -1,0 +1,8 @@
+{"kind":"init","arg":""}
+{"kind":"investigation_start","arg":""}
+{"kind":"investigation_finish","arg":""}
+{"kind":"send_idle","arg":""}
+{"kind":"reload_discarded","arg":""}
+{"kind":"stream_end","arg":""}
+{"kind":"poll_no_run","arg":""}
+{"kind":"reconcile_resolve","arg":""}

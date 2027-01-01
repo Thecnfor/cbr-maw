@@ -1,0 +1,2288 @@
+{
+  "generated_at": null,
+  "model": "deepseek-v4.1-flash",
+  "base_url": "http://100.121.213.4:3065/v1",
+  "arms": [
+    "collaborative"
+  ],
+  "sampling": {
+    "seed": 11,
+    "dates": [
+      {
+        "as_of": "2016-01-21",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2016-08-11",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2017-06-30",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2018-03-16",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2019-07-17",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2020-05-21",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2020-09-11",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2021-01-13",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2021-03-19",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2022-01-14",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2023-04-25",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2023-06-01",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2023-08-14",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2024-08-06",
+        "pressure": true,
+        "y20": 1
+      },
+      {
+        "as_of": "2024-11-15",
+        "pressure": false,
+        "y20": 0
+      },
+      {
+        "as_of": "2026-02-18",
+        "pressure": false,
+        "y20": 0
+      }
+    ]
+  },
+  "n_runs": 16,
+  "records": [
+    {
+      "as_of": "2016-01-21",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "medium",
+          "ms": 61331,
+          "tokens": 21175,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6376440b7f210f4d"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e282277939696c62"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6bfacec29fe5ef64"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d9b23f9d91681954"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_6376440b7f210f4d"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6bfacec29fe5ef64"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d9b23f9d91681954"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e282277939696c62"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6376440b7f210f4d"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4b6b3e96670cc970"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4b6b3e96670cc970"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6bfacec29fe5ef64"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d9b23f9d91681954"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_4b6b3e96670cc970"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_e282277939696c62"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2016-08-11",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "medium",
+          "ms": 67296,
+          "tokens": 22135,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e58d9263eff7a451"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_bd907a909f8e0615"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_85e46eed3f332fd2"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6a316f2e1f39c9ec"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_85e46eed3f332fd2"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_bd907a909f8e0615"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6a316f2e1f39c9ec"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e58d9263eff7a451"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_85e46eed3f332fd2"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_e58d9263eff7a451"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3e3dc776f879e967"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_3e3dc776f879e967"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6a316f2e1f39c9ec"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e58d9263eff7a451"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_85e46eed3f332fd2"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2017-06-30",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 63479,
+          "tokens": 23737,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_2367649180f16b15"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_58e60a7d6de11823"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f166e3f25da3b79b"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4d6e7d36736ac972"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_f166e3f25da3b79b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_2367649180f16b15",
+                "ev_c680d432c91f14b6"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_89676ecb9d7e192d"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_58e60a7d6de11823"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f166e3f25da3b79b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4d6e7d36736ac972"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d4b97c54d698cae0"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_2367649180f16b15"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4d6e7d36736ac972"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_f166e3f25da3b79b"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_d4b97c54d698cae0"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2018-03-16",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 56696,
+          "tokens": 22129,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_93f5f5cef7070c9e"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_def15af6a468259e"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b5aabc7168cc8522"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_71fe8bdec24ec671"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_b5aabc7168cc8522"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8b6d7d03ff4cca31"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_71fe8bdec24ec671"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_93f5f5cef7070c9e"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_def15af6a468259e"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_b5aabc7168cc8522"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_057a872f497e712d"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_71fe8bdec24ec671"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_057a872f497e712d"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2019-07-17",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 50266,
+          "tokens": 21140,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f49ffef663b902cd"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_68871cb0097c828b"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_5eadad6e9250fd96"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_70f285c21051a5f9"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ccf96507fb05ae9d"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_bbf520a26b1a9667",
+                "ev_68871cb0097c828b",
+                "ev_5eadad6e9250fd96"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f49ffef663b902cd"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_70f285c21051a5f9"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ccf96507fb05ae9d"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_68871cb0097c828b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_5eadad6e9250fd96"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3f3979b77cd71568"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f49ffef663b902cd"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ccf96507fb05ae9d"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_5eadad6e9250fd96"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_3f3979b77cd71568"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2020-05-21",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 79982,
+          "tokens": 24367,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d4c2079d3097eec6"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_048515d84c4f9ea3"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3ecb5e0bff4601fa"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_1b7333efdbc43119"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_0f0f45fddc5d4e12"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_35d3ac55e1b7ed10"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_1b7333efdbc43119"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_048515d84c4f9ea3"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3ecb5e0bff4601fa"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d4c2079d3097eec6"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_0f0f45fddc5d4e12"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_78b8a94b7934fb80"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d4c2079d3097eec6"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_1b7333efdbc43119"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3ecb5e0bff4601fa"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_78b8a94b7934fb80"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference",
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2020-09-11",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 55859,
+          "tokens": 21850,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_01ade4c34a3eceb9"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_be1498a933982177"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c24b0cc319aea990"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_45572b7fb028c3bf"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3dc5df141069ed0a"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_45572b7fb028c3bf",
+                "ev_be1498a933982177"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c24b0cc319aea990"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c24b0cc319aea990"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3dc5df141069ed0a"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_be1498a933982177"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_45572b7fb028c3bf"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_ef466b0f4d922b9e",
+                "ev_01ade4c34a3eceb9"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e59a975627ff8bad"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_3dc5df141069ed0a"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_45572b7fb028c3bf"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_e59a975627ff8bad"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2021-01-13",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "medium",
+          "ms": 54058,
+          "tokens": 21758,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a2e1f72a387a2830"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_7a4eadbb68d135fc"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c3159ceedcccbee7"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f8dc3f979ffb86d2"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_030814de0694b22c"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_de34c247d7c3e131"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a2e1f72a387a2830"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c3159ceedcccbee7"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_030814de0694b22c"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_7a4eadbb68d135fc"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_f8dc3f979ffb86d2"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_119a4afc885c2a4a"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a2e1f72a387a2830"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_030814de0694b22c"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_7a4eadbb68d135fc"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_119a4afc885c2a4a"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_119a4afc885c2a4a"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2021-03-19",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "critical",
+          "ms": 73102,
+          "tokens": 24488,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e4c8ccf39e099dd6"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6ea731abf905de38"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8229fed005c23291"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_961d02840b37d419"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_58afe82d6cd84d1a"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e4c8ccf39e099dd6"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_cefceeac3531e5f3"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_961d02840b37d419"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6ea731abf905de38"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8229fed005c23291"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_aeb155615aa74492"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_aeb155615aa74492"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e4c8ccf39e099dd6"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_58afe82d6cd84d1a"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_961d02840b37d419"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_6",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8229fed005c23291"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference",
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2022-01-14",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 91235,
+          "tokens": 25161,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_c71fd4f968e533eb"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_7880a429f499dbae"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_9e6504a8b46e1efa"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a1091af49ad09278"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_11e2188611da8235"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ad51af808a27ff2b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_11e2188611da8235"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ad51af808a27ff2b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_7880a429f499dbae"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_9e6504a8b46e1efa"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_a1091af49ad09278"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_60093ed91d5a4909"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_7880a429f499dbae"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ad51af808a27ff2b"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a1091af49ad09278"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_c71fd4f968e533eb"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2023-04-25",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 66950,
+          "tokens": 23353,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_1fadafa511b9ca0d"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_19201a1597c57f7b"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_37ad9a48897a833d"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_bcbf26c484b013a0"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4a7a5a7f58fdff8b"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_eb4db76c41e03159"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_bcbf26c484b013a0"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4a7a5a7f58fdff8b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_19201a1597c57f7b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_37ad9a48897a833d"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_1fadafa511b9ca0d"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_1fadafa511b9ca0d"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e1a7cae0b84a51e4"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_4a7a5a7f58fdff8b"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_e1a7cae0b84a51e4"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_e1a7cae0b84a51e4"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_19201a1597c57f7b",
+                "ev_4a7a5a7f58fdff8b"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2023-06-01",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 63193,
+          "tokens": 24785,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_2f523dd6f2ec0451"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_af7dac93e47e8408"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ef049b33437fff15"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c06be851dab3d39c"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_54c1085c39585df1"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_578ee427f94c8688"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_54c1085c39585df1"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c06be851dab3d39c"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_af7dac93e47e8408"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_ef049b33437fff15"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b37076cfbdd2ff3b"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_2f523dd6f2ec0451"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_b37076cfbdd2ff3b"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_c06be851dab3d39c"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ef049b33437fff15"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2023-08-14",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 61566,
+          "tokens": 22213,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_beecc29a334ca1af"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f09642d085f3134e"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_934a1a09a2963118"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d95d18bb7b552a50"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_76a2f1691d2c1670"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_7bd0f772ae7a4ade"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_beecc29a334ca1af"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_76a2f1691d2c1670"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_76a2f1691d2c1670"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d95d18bb7b552a50"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_f09642d085f3134e"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_934a1a09a2963118"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_beecc29a334ca1af"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_35db1d8d050ab647"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d95d18bb7b552a50"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_934a1a09a2963118"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_35db1d8d050ab647"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_7bd0f772ae7a4ade"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2024-08-06",
+      "y20": 1,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 66132,
+          "tokens": 23431,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8412cfee9a641439"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_9ac881d49367ce8e"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8996bb7e966640e9"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_5d394a954448999d"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_8996bb7e966640e9"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8412cfee9a641439"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_5830269e2c1e9f21"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_5d394a954448999d"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_9ac881d49367ce8e"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_8996bb7e966640e9"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_4616ce69cc961ff0"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_e35d5ddaca5643c1"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_8412cfee9a641439"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_5d394a954448999d"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_e35d5ddaca5643c1"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_4616ce69cc961ff0",
+                "ev_5d394a954448999d"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2024-11-15",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "high",
+          "ms": 130815,
+          "tokens": 25168,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b4f5555f586ecfa8"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a92ecff0022b8ccd"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b90f0b401d603827"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d945e79332b5d04c"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a5f845b97ed453c1"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_9d3e253e34bfcea5"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_54234c24f083db21"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b90f0b401d603827"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b4f5555f586ecfa8"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_9d3e253e34bfcea5"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_d945e79332b5d04c"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_6",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a92ecff0022b8ccd"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_a5f845b97ed453c1"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_b4f5555f586ecfa8"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_a5f845b97ed453c1"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_d945e79332b5d04c"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_54234c24f083db21"
+              ]
+            }
+          ],
+          "conflicts": [],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    },
+    {
+      "as_of": "2026-02-18",
+      "y20": 0,
+      "arms": {
+        "collaborative": {
+          "risk": "medium",
+          "ms": 70256,
+          "tokens": 23645,
+          "partial": false,
+          "claims": [
+            {
+              "claim_id": "clm_regulator_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6cfb238be762ebbe"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_addc63b065b41dac"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_61df4eed41ce1ead"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_cf5a87153a69167a"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ab6dc6f3695c6f9b"
+              ]
+            },
+            {
+              "claim_id": "clm_regulator_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_addc63b065b41dac"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6cfb238be762ebbe"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_ab6dc6f3695c6f9b"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_cf5a87153a69167a"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_addc63b065b41dac"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_5",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6840b687d079cbe7"
+              ]
+            },
+            {
+              "claim_id": "clm_investor_6",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_61df4eed41ce1ead"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_1",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6840b687d079cbe7"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_2",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_6cfb238be762ebbe"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_3",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_cf5a87153a69167a"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_4",
+              "kind": "numeric",
+              "evidence_ids": [
+                "ev_61df4eed41ce1ead"
+              ]
+            },
+            {
+              "claim_id": "clm_financing_5",
+              "kind": "directional",
+              "evidence_ids": [
+                "ev_6840b687d079cbe7"
+              ]
+            }
+          ],
+          "conflicts": [
+            "preference",
+            "preference"
+          ],
+          "degraded": [],
+          "failure": null,
+          "verification": {
+            "passed": true,
+            "numeric_error_rate": 0.0,
+            "leakage_events": 0,
+            "unsupported_claims": 0
+          }
+        }
+      }
+    }
+  ],
+  "shards": [
+    "shard0.json",
+    "shard1.json"
+  ]
+}

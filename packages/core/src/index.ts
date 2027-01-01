@@ -39,6 +39,7 @@ export * from './llm/dsml-middleware.js';
 export * from './llm/gateway.js';
 export * from './llm/progressive-retry.js';
 export * from './llm/provider-registry.js';
+export * from './llm/proxy-fetch.js';
 export * from './llm/slot-router.js';
 export * from './monitor/delta.js';
 export * from './monitor/notify.js';

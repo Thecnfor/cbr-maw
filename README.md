@@ -14,7 +14,7 @@
 </p>
 
 <p>
-  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0-09090B?style=flat-square" alt="Version 1.1.0"></a>
+  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0--alpha.4-09090B?style=flat-square" alt="Version 1.1.0-alpha.4"></a>
   <img src="https://img.shields.io/badge/stage-alpha-7C3AED?style=flat-square" alt="Alpha release">
   <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"></a>
   <a href="./services/kernel/Cargo.toml"><img src="https://img.shields.io/badge/Kernel-Rust%20%2B%20DuckDB-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust Kernel"></a>
@@ -44,7 +44,7 @@
 
 ## ✨ 工作区
 
-CBR-MAW 是本地优先的跨境金融风险研判与学术实验工作台。它围绕三个问题组织工作：今天该关注什么、结论凭什么成立、结果能否复现。每项结论都能回到证据与数据时点，重要决策由人复核。
+CBR-MAW 是跨境金融风险研判与学术实验工作台。它围绕三个问题组织工作：今天该关注什么、结论凭什么成立、结果能否复现。每项结论都能回到证据与数据时点，重要决策由人复核。当前版本以本地桌面数据面为主，[中心控制面架构](docs/architecture/cloud-control-plane.md) 定义共享数据、算力与多租户能力的渐进迁移。
 
 ### 态势：今天关注什么
 
@@ -68,11 +68,11 @@ CBR-MAW 是本地优先的跨境金融风险研判与学术实验工作台。它
 
 `AI 工作台`、`市场态势`、`研判工作台`、`研究实验`、`资料库`、`Brainstorm 群聊`、`诊断`、`设置`。AI 工作台会读取当前页面上下文；导航、查询和页面动作共用命令面板。需要写入或触发外部动作时，由用户确认。
 
-### 本地桌面运行
+### 桌面研究控制面
 
-- 产品以 Electron 桌面应用交付，不监听本地 HTTP 端口；业务调用经 oRPC `MessagePort` 在桌面进程间传递。
-- Rust 量化内核负责 PIT 查询、CFSI 和统计计算；Go 采集器负责数据源探测、抓取与清洗。
-- 本地数据库与用户设置留在设备上。桌面默认启用 `sandbox`、`contextIsolation`、权限拒绝和精确导航校验。
+- 产品以 Electron 桌面应用交付，渲染层经 oRPC `MessagePort` 直连本地 `utilityProcess`，不监听本地业务 HTTP 端口。
+- Agent loop 与 R0–R5 留在客户端；目标架构由中心数据面承载共享语料、Rust 计算、检索与 GPU 推理，Go 采集器分别支持客户端实时采集和中心定时采集，见 [中心控制面设计](docs/architecture/cloud-control-plane.md)。
+- 桌面默认启用 `sandbox`、`contextIsolation`、权限拒绝和精确导航校验；账号、空间成员与产品权益接入 rak-auth。
 
 ---
 
@@ -182,7 +182,7 @@ flowchart LR
 - **Rust**（stable）— 编译 `services/kernel`，首次构建 DuckDB 需要 C/C++ 工具链
 - **Go** `1.27` — 编译 `services/collector`
 
-也可以从 GitHub Releases 下载 alpha 安装包；当前安装包未签名，系统可能显示来源确认提示。
+也可以从 GitHub Releases 下载 alpha 安装包；当前安装包未签名，系统可能显示来源确认提示。Windows 一键安装版、Linux AppImage、deb 与 pacman 支持应用内自动更新，其余安装形态在应用内检查到新版本后跳转 Release 下载。
 
 ### 1. 克隆与安装依赖
 

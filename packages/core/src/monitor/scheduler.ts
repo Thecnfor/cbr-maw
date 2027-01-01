@@ -86,8 +86,8 @@ export function decideSweep(
   return { shouldRun: false, catchup: false, reason: `${config.sweepAt} 尚未到点` };
 }
 
-/** 分期限概率跨桶：5 个百分点为一个桶。 */
-export const PROBABILITY_BUCKET = 0.05;
+/** 分期限概率跨桶：5 个百分点为一个桶（按千分比整数比较，避免浮点误差）。 */
+const PROBABILITY_BUCKET_BP = 50;
 
 export interface GateInput {
   /** 本次轻量信号（signal.compute 结果）。 */
@@ -118,9 +118,9 @@ export function decideEscalation(gate: GateInput): { escalate: boolean; reasons:
     const a = gate.baseline.horizons[h];
     const b = gate.current.horizons[h];
     if (typeof a !== 'number' || typeof b !== 'number') continue;
-    const moved = Math.abs(b - a);
-    if (moved >= PROBABILITY_BUCKET) {
-      reasons.push(`${h} 概率变动 ${(moved * 100).toFixed(1)}pp（阈值 5pp）`);
+    const movedBp = Math.abs(Math.round(b * 1000) - Math.round(a * 1000));
+    if (movedBp >= PROBABILITY_BUCKET_BP) {
+      reasons.push(`${h} 概率变动 ${(movedBp / 10).toFixed(1)}pp（阈值 5pp）`);
     }
   }
   return { escalate: reasons.length > 0, reasons };

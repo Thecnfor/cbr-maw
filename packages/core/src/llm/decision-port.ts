@@ -4,6 +4,7 @@ import path from 'node:path';
 import { experimental_decide } from 'ai';
 import { getCbrEnv } from '../config/env.js';
 import type { SecretStore } from '../secrets/secret-store.js';
+import { proxyAwareFetch } from './proxy-fetch.js';
 
 type Experimental_DecisionModelV4 = Extract<
   Parameters<typeof experimental_decide>[0]['model'],
@@ -166,7 +167,7 @@ class JevDecisionPort implements DecisionPort {
         options.abortSignal?.addEventListener('abort', () => controller.abort(), { once: true });
         try {
           const stateText = typeof options.state === 'string' ? options.state : JSON.stringify(options.state);
-          const resp = await fetch(`${baseUrl}/v1/systemone`, {
+          const resp = await proxyAwareFetch(`${baseUrl}/v1/systemone`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${key0}`, 'Content-Type': 'application/json' },
             body: JSON.stringify(

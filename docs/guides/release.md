@@ -60,18 +60,19 @@ beta 期间需要修复时，从 `main` 切 `hotfix/<issue>-<摘要>`，PR 指�
 
 push `v*` tag 触发 [`.github/workflows/release.yml`](../../.github/workflows/release.yml)：
 
+- 预检 job 校验 tag 指向与 `VERSION`，创建 draft Release 并写入 CHANGELOG 正文；已发布的 Release 会被拒绝覆盖附件
 - 三平台矩阵构建：`ubuntu-latest`、`windows-latest`、`macos-latest`
 - 每个平台编译 Rust 内核与 Go 采集器到 `build/bin/`
-- `pnpm build` → `pnpm models:prefetch` → `electron-builder`
+- `pnpm build` → `pnpm models:prefetch` → `electron-builder --publish always`
+- builder 上传安装包、`latest*.yml` 与 `.blockmap` 到该 draft Release
+- Windows `Setup-Assisted` 构建到独立输出目录且不生成更新元数据，避免覆盖 oneClick 的 `latest.yml`，产物由 Windows job 用 `gh release upload` 补传
+- 收尾 job 汇总产物生成 `SHA256SUMS`，按 tag 是否带 `-` 设置 prerelease，然后发布 draft
 - PR CI 在合并前分别构建 Linux、Windows、macOS 安装包，并检查预期格式均已生成
 - alpha 包不要求代码签名或 notarization
-- 产物上传到同一个 GitHub Release
-- Release 附件包含 `SHA256SUMS`
-- 带预发布标识（例如 `-alpha.1`、`-beta.1`）的版本创建 GitHub prerelease
 
 Release tag 去掉 `v` 后必须等于 `VERSION`，否则工作流失败。
 
-tag 工作流因构建或发布脚本问题未创建 Release 时，可在 Actions 的 Release 工作流中手动运行，输入同一个已存在 tag 重放。手动运行从该 tag 取得产品源码与 CHANGELOG，发布前校验 tag 目标和 `VERSION`；它只用于尚未成功创建 Release 的恢复，不覆盖已有 Release 附件。
+tag 工作流因构建或发布脚本问题未创建 Release 时，可在 Actions 的 Release 工作流中手动运行，输入同一个已存在 tag 重放。手动运行从该 tag 取得产品源码与 CHANGELOG，发布前校验 tag 目标和 `VERSION`；它只用于尚未发布的恢复，已发布的 Release 会在预检阶段拒绝覆盖附件。
 
 Windows 和 macOS 安装包未签名。Windows 可能显示 SmartScreen 来源提示，macOS 可能要求用户在 Gatekeeper 提示中确认；Linux 包也未签名。校验下载后提供的 `SHA256SUMS`。
 
@@ -92,6 +93,22 @@ CBR-MAW-<version>-<os>-<arch>-<variant>.<ext>
 | macOS | 未签名 dmg |
 
 Windows NSIS 安装器提供可选安装目录、开始菜单和桌面快捷方式；卸载时保留用户数据。`Portable` 不写安装目录，但仍使用同一用户数据目录。Linux 提供 AppImage、deb 和 pacman 包。Debian 包声明 Electron 运行所需的系统依赖。
+
+## 自动更新
+
+客户端通过 electron-updater 从 GitHub Releases 读取 `latest.yml`（Windows）与 `latest-linux.yml`（AppImage / deb / pacman），按 blockmap 差分下载；更新源固定 `Thecnfor/cbr-maw`，公开仓库无需 token。
+
+| 安装形态 | 更新方式 |
+| --- | --- |
+| Windows oneClick `Setup` | 自动差分下载；点击“立即重启安装”或退出应用时静默安装 |
+| Linux AppImage | 自动差分下载；点击“立即重启安装”或退出应用时替换 |
+| Linux deb / pacman | 自动差分下载；点击“立即安装”时经系统授权（pkexec / sudo）调用 dpkg / apt 或 pacman，退出应用时不自动提权 |
+| Windows `Setup-Assisted` / `Portable`、macOS dmg | 只检查版本并打开 Release 页手动下载 |
+
+- 当前版本带 `-alpha` / `-beta` 等预发布后缀时接收 prerelease，正式版只接收正式版。
+- 首个带更新元数据的版本需手动安装；此前发布的安装包没有 `latest*.yml`，无法自动升级。
+- Windows 安装包未签名，electron-updater 6.8.12 在无 `publisherName` 时跳过 Authenticode 验签，仅依赖 HTTPS 与 `latest.yml` 的 SHA512；接入代码签名后自动启用验签。
+- 启动后延迟检查并每 4 小时重复；设置 → 高级 → 软件更新可手动检查、查看进度与立即安装。
 
 ## Release 正文
 

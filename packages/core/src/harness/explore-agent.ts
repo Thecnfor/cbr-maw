@@ -353,7 +353,7 @@ export async function runExploreTurn(
     },
   });
 
-  const tainted = (input.tainted ?? false) || toolCalls.some((c) => c.name === 'fetch');
+  const tainted = ctx.tainted;
 
   return { text, toolCalls, tainted, steps, usage, uiTemplate, stop: stopDecision };
 }
