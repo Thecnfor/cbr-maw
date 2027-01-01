@@ -484,10 +484,8 @@ export const useChatStore = create<ChatState>((set, get) => {
               snapshots: mergeSnapshot(block.snapshots, snap),
             }));
             useRunStore.getState().pushSnapshot(snap);
-            update(id, () => ({
-              ...touch(),
-              statusText: `${stageLabel(snap.stage)} · ${snap.summary ?? '处理中'}`,
-            }));
+            const statusText = `${stageLabel(snap.stage)} · ${snap.summary ?? '处理中'}`;
+            update(id, () => ({ ...touch(), statusText }));
           },
           onRoleStream: (ev) => {
             withBlock((block) => {
