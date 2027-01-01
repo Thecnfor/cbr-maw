@@ -1,5 +1,13 @@
-import type { SecretStore, UiCommandPayload } from '@cbr-maw/core';
+import {
+  type EnvProxyConfig,
+  isLoopbackUrl,
+  parseElectronProxyRule,
+  pickEnvProxy,
+  type SecretStore,
+  type UiCommandPayload,
+} from '@cbr-maw/core';
 import { os } from '@orpc/server';
+import { session } from 'electron';
 import { z } from 'zod';
 import {
   captureOsintPage,
@@ -13,11 +21,31 @@ export interface MainHostContext {
   secrets: SecretStore;
   notify: (msg: { title?: string; body?: string }) => void;
   uiDispatch: (cmd: UiCommandPayload) => { ok: boolean; error?: string };
+  envProxy?: EnvProxyConfig;
 }
 
 const base = os.$context<MainHostContext>();
 
 export const mainHostRouter = base.router({
+  network: {
+    resolveProxy: base.input(z.object({ url: z.string() })).handler(async ({ input, context }) => {
+      let url: URL;
+      try {
+        url = new URL(input.url);
+      } catch {
+        return { proxy: null };
+      }
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return { proxy: null };
+      if (isLoopbackUrl(input.url)) return { proxy: null };
+      let systemProxy: string | null = null;
+      try {
+        systemProxy = parseElectronProxyRule(await session.defaultSession.resolveProxy(input.url));
+      } catch {
+        systemProxy = null;
+      }
+      return { proxy: systemProxy ?? pickEnvProxy(input.url, context.envProxy) };
+    }),
+  },
   secrets: {
     get: base.input(z.object({ key: z.string() })).handler(async ({ input, context }) => {
       return await context.secrets.get(input.key);

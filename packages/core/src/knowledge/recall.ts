@@ -15,11 +15,11 @@ export interface RecallDeps {
   kernel: SidecarSupervisor;
   /**
    * 角色可见的信息域（`roles.json` 的 `info_permissions`）。
-   * - `undefined` / 空数组：不做域过滤（如 `single` 角色、UI 的 Cmd+K 全局搜索）。
-   * - 非空：只保留能判定落在可见域内的命中；无法判定域的记忆/知识命中保守保留
-   *   （它们来自本会话已授权的知识库，域过滤主要针对跨域泄漏的序列目录）。
+   * - `undefined` / `null`：不做域过滤（UI 的 Cmd+K 全局搜索、`single` 角色）。
+   * - 数组：只保留能判定落在可见域内的命中；空数组（未知角色）拒绝全部命中。
+   *   无域标签的记忆/知识命中在非空可见域下保守保留。
    */
-  allowedDomains?: string[];
+  allowedDomains?: string[] | null;
   /** 可选：会话全文检索。Cmd+K 与 agent 都通过这里检索历史对话。 */
   sessions?: AgentStore;
 }
@@ -55,7 +55,10 @@ interface KbHit {
 function pitOk(record: { available_at?: string; max_source_as_of?: string }, req: RecallRequest): boolean {
   const limit = req.as_of.slice(0, 10);
   if (record.available_at && record.available_at.slice(0, 10) > limit) return false;
-  if (req.pit_strict && record.max_source_as_of && record.max_source_as_of.slice(0, 10) > limit) return false;
+  if (req.pit_strict) {
+    if (!record.available_at) return false;
+    if (record.max_source_as_of && record.max_source_as_of.slice(0, 10) > limit) return false;
+  }
   return true;
 }
 
@@ -80,6 +83,7 @@ function seriesDomainAllowed(allowed: string[], seriesId: string): boolean {
 }
 
 function tagDomainAllowed(allowed: string[], domain: string | undefined): boolean {
+  if (allowed.length === 0) return false;
   // 无域标签时不拒绝：跨域泄漏的主要风险面是序列目录，记忆/知识来自已授权知识库。
   if (!domain) return true;
   return domainAllowed(allowed, domain);
@@ -87,6 +91,7 @@ function tagDomainAllowed(allowed: string[], domain: string | undefined): boolea
 
 export async function recall(deps: RecallDeps, req: RecallRequest): Promise<RecallHit[]> {
   const hits: RecallHit[] = [];
+  const restricted = deps.allowedDomains !== undefined && deps.allowedDomains !== null;
   const allowed = (deps.allowedDomains ?? []).filter((d) => d.length > 0);
 
   if (wants(req, 'memory')) {
@@ -99,7 +104,7 @@ export async function recall(deps: RecallDeps, req: RecallRequest): Promise<Reca
       for (const hit of res?.hits ?? []) {
         const record = { available_at: hit.available_at };
         if (!pitOk(record, req)) continue;
-        if (allowed.length > 0 && !tagDomainAllowed(allowed, hit.domain)) continue;
+        if (restricted && !tagDomainAllowed(allowed, hit.domain)) continue;
         hits.push({
           uri: `mem://${String(hit.id ?? '')}`,
           kind: 'memory',
@@ -128,7 +133,7 @@ export async function recall(deps: RecallDeps, req: RecallRequest): Promise<Reca
         const effectiveAvail = hit.available_at ?? hit.published_at;
         const record = { available_at: effectiveAvail };
         if (!pitOk(record, req)) continue;
-        if (allowed.length > 0 && !tagDomainAllowed(allowed, hit.domain)) continue;
+        if (restricted && !tagDomainAllowed(allowed, hit.domain)) continue;
         hits.push({
           uri: `kb://${String(hit.chunk_id ?? '')}`,
           kind: 'kb',
@@ -156,7 +161,7 @@ export async function recall(deps: RecallDeps, req: RecallRequest): Promise<Reca
       };
       for (const s of res?.suggestions ?? []) {
         if (!s.series_id) continue;
-        if (allowed.length > 0 && !seriesDomainAllowed(allowed, s.series_id)) continue;
+        if (restricted && !seriesDomainAllowed(allowed, s.series_id)) continue;
         hits.push({
           uri: `series://${s.series_id}`,
           kind: 'series',

@@ -13,6 +13,44 @@ export interface WindowChrome {
   backgroundColor: string;
 }
 
+export type UpdatePhase =
+  | 'disabled'
+  | 'manual'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error';
+
+export interface UpdateProgress {
+  percent: number;
+  transferred: number;
+  total: number;
+  bytesPerSecond: number;
+}
+
+/** 与主进程 `main/updater-core.ts` 的 UpdateState 保持同构。 */
+export interface UpdateState {
+  phase: UpdatePhase;
+  installKind: 'dev' | 'nsis' | 'appimage' | 'deb' | 'pacman' | 'manual';
+  currentVersion: string;
+  latestVersion: string | null;
+  progress: UpdateProgress | null;
+  error: string | null;
+  releaseUrl: string;
+  checkedAt: number | null;
+  canInstall: boolean;
+}
+
+export interface DesktopUpdater {
+  getState: () => Promise<UpdateState | null>;
+  check: () => Promise<UpdateState | null>;
+  install: () => Promise<boolean>;
+  openRelease: () => Promise<boolean>;
+}
+
 export interface DesktopBridge {
   platform?: string;
   uiFlags?: UiRuntimeFlags | null;
@@ -29,6 +67,7 @@ export interface DesktopBridge {
     selectWorkspace: (workspaceId: string) => Promise<AuthSessionState | null>;
     subscribe: (listener: (state: AuthSessionState) => void) => () => void;
   };
+  updater?: DesktopUpdater;
 }
 
 export function desktopBridge(): DesktopBridge | null {

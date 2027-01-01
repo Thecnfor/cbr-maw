@@ -36,6 +36,7 @@ import {
   useViewportWidth,
 } from './AppShellChrome';
 import { CommandPalette } from './CommandPalette';
+import { UpdateBanner } from './UpdateBanner';
 
 gsap.registerPlugin(useGSAP);
 
@@ -436,6 +437,7 @@ export const AppShell: React.FC = () => {
             ，就绪后会自动继续。
           </div>
         ) : null}
+        <UpdateBanner />
 
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <SidebarNav

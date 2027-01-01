@@ -134,6 +134,11 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
     sessions: deps.sessions,
   };
 
+  // 污点传播：读过不可信内容后立即污染当前上下文，同轮后续外发需人工确认。
+  const markTainted = () => {
+    ctx.tainted = true;
+  };
+
   const coreVerbs = {
     find: tool({
       description: '跨资源发现与混合召回（memory / kb / series）。返回 URI 句柄，不要手写 ID。',
@@ -143,7 +148,11 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
         limit: z.number().int().min(1).max(50).optional(),
         cursor: z.string().nullable().optional(),
       }),
-      execute: async (args) => (await verbFind(verbDeps, ctx, args)).payload,
+      execute: async (args) => {
+        const res = await verbFind(verbDeps, ctx, args);
+        if (res.tainted) markTainted();
+        return res.payload;
+      },
     }),
     read: tool({
       description: '按 URI 或链接分片读取（series://、kb://、web://snap/、ws://、view://current）。',
@@ -153,7 +162,11 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
         limit: z.number().int().min(1).max(200).optional(),
         cursor: z.string().nullable().optional(),
       }),
-      execute: async (args) => (await verbRead(verbDeps, ctx, args)).payload,
+      execute: async (args) => {
+        const res = await verbRead(verbDeps, ctx, args);
+        if (res.tainted) markTainted();
+        return res.payload;
+      },
     }),
     fetch: tool({
       description: '受控外部发现与抓取（传 url 抓单页，传 query 主动搜索并抓取，传 source_ids 刷新台账）。',
@@ -167,12 +180,11 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
         follow_attachments: z.boolean().optional(),
         capture_xhr: z.boolean().optional(),
       }),
-      execute: async (args) =>
-        applyRelevanceFilter(
-          deps,
-          args.extract ?? args.query ?? args.url ?? 'fetch',
-          await verbFetch(verbDeps, ctx, args),
-        ),
+      execute: async (args) => {
+        const res = await verbFetch(verbDeps, ctx, args);
+        if (res.tainted) markTainted();
+        return applyRelevanceFilter(deps, args.extract ?? args.query ?? args.url ?? 'fetch', res);
+      },
     }),
     note: tool({
       description: '创建、追加或局部编辑会话工作区文件（ws://）。',
@@ -269,6 +281,7 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
             collector: deps.collector,
             env,
           });
+          markTainted();
           return {
             ok: true,
             provider: fallback[0]?.provider ?? 'none',
@@ -281,6 +294,7 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
             remaining: webBudget.maxSearch - webBudget.search,
           };
         }
+        markTainted();
         return {
           ok: true,
           provider: 'deepseek',
@@ -309,6 +323,7 @@ export async function buildToolset(deps: ExploreAgentDeps, ctx: AciContext): Pro
         try {
           const page = await deepSeekFetch(url, { env });
           if (!page) return { ok: false, error: '未抓取到正文，可改用 fetch 工具的受控抓取通道。' };
+          markTainted();
           return {
             ok: true,
             url: page.url,

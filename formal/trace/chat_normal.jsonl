@@ -1,0 +1,6 @@
+{"kind":"init","arg":""}
+{"kind":"set_draft","arg":""}
+{"kind":"send_idle","arg":""}
+{"kind":"stream_event","arg":""}
+{"kind":"terminal_event","arg":""}
+{"kind":"reconcile_resolve","arg":""}

@@ -70,6 +70,9 @@ export const CbrEnvSchema = z.object({
   CBR_AUTH_BASE_URL: z.string().url().default('https://auth.ops.xrak.top'),
   CBR_AUTH_CLIENT_ID: z.string().default('cbr-desktop'),
   CBR_AUTH_REDIRECT_URI: z.string().default('cbr-maw://auth/callback'),
+  // 打包器注入的安装形态信号，供桌面主进程判定更新路径。
+  APPIMAGE: z.string().optional(),
+  PORTABLE_EXECUTABLE_DIR: z.string().optional(),
 
   // --- UI / 开发直达覆写（内存态生效，不污染持久化 store） ---
   CBR_WELCOME: FlagToggleSchema.default('auto'),

@@ -2,6 +2,40 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化。
 
+## [1.1.0-alpha.4] - 2027-01-01
+
+### 新增
+
+- **桌面统一登录**：接入 Hydra 授权码 + PKCE 登录，兑换最小 `cbr:*` scope 的 CBR 业务凭证；主进程独占令牌，设置页支持登录、退出与空间切换，回调走 `cbr-maw://auth/callback`。
+- **形式化验证门禁**：新增 `formal/`（6 份 Quint 规范、4 份 TLA+ 规范、真实轨迹对账与 Apalache 验证），CI 增加 `formal` job；`pnpm formal:check` / `pnpm formal:verify` / `pnpm formal:trace` 可本地复跑。
+- **文档归档**：归档论文、基准产物、旧版 Flutter/Python 文档、旧配置与 `tools/bench`，补充数据边界与架构说明。
+
+### 修复
+
+- **形式化缺陷 F1–F12**：HITL `request_recheck` 空转；同轮/`web_fetch`/`web_search`/`read(web)` 污点传播缺口；未知角色 recall 与 `read(series)` 域隔离 fail-open；`pit_strict` 缺失时点放行；调度并发触发突破日上限与预算；5pp 阈值浮点误差；等待人工确认时 abort 不释放导致 run 重叠；前端 running 重发吞草稿；investigation 回填无 epoch 守卫覆盖新 run；等待确认期间连接静默活性卡死；investigation 残留 `pendingAction`；ThreadStore 写锁表泄漏。
+- **SurrealDB 3 Wiki 持久化**：`surrealdb` / `surrealdb-core` 对齐 3.3.5，适配 `SurrealValue` 映射并显式释放 datastore 锁，补齐节点/边/PIT/drop-reopen 持久化回归测试。
+- **欢迎向导**：重新完成欢迎向导后正确启动态势指引。
+- **发布流水线**：修复 `gh release upload` 缺少仓库上下文导致校验和发布失败的问题。
+
+### 变更
+
+- **依赖升级**：electron 45.7.0、motion 15、react-hook-form 7.93.0、react-resizable-panels 4.27.3、TanStack 组；tokio 1.54.2、socket2 0.6.7、serde_json 1.0.157；golang.org/x/net 0.65.0、golang.org/x/text 0.45.0。
+
+### 验证边界
+
+- SurrealDB 3 未验证旧 `wiki.surrealkv` 原地升级：2.x 存储主版本为 2、3.x 为 3，升级前需备份并导出/重建 Wiki 数据，本版本不包含自动迁移。
+- alpha 安装包仍未签名；真实登录回调与三平台安装包人工验收未在本轮本地复现，由发布流水线构建检查。
+
+## [1.1.0-alpha.3] - 2027-01-01
+
+### 新增
+
+- **桌面自动更新**：接入 electron-updater，启动后与每 4 小时检查 GitHub Releases；Windows oneClick 与 Linux AppImage 后台差分下载并提示重启，deb/pacman 由官方原生更新器在用户确认后提权安装；设置页新增“软件更新”区块与全局更新提示条。
+
+### 修复
+
+- **模型连通性**：模型请求支持解析系统代理与环境变量代理（HTTP/HTTPS），对 DNS 解析与连接失败做退避重试，测试连通失败时显示可操作的中文提示（如“无法解析域名 api.deepseek.com，请检查网络连接或系统代理后重试。”）。
+
 ## [1.1.0] - 2026-12-10
 
 ### 新增

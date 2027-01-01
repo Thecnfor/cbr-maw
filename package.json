@@ -1,6 +1,6 @@
 {
   "name": "cbr-maw",
-  "version": "1.1.0",
+  "version": "1.1.0-alpha.4",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -34,7 +34,10 @@
     "smoke:desktop": "node tools/smoke_desktop_bridge.mjs",
     "prompts:lint": "node tools/prompts_lint.mjs",
     "prompts:test": "node tools/prompts_test.mjs",
-    "models:prefetch": "node tools/prefetch_embedding_model.mjs"
+    "models:prefetch": "node tools/prefetch_embedding_model.mjs",
+    "formal:check": "node formal/scripts/run.mjs",
+    "formal:verify": "node formal/scripts/verify.mjs",
+    "formal:trace": "node formal/scripts/collect.mjs && node formal/scripts/trace_validate.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

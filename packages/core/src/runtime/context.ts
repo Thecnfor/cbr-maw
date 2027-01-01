@@ -18,6 +18,7 @@ import { ThreadStore } from '../harness/thread-store.js';
 import { DataPipeline } from '../ingest/pipeline.js';
 import { createDecisionPort, type DecisionPort } from '../llm/decision-port.js';
 import { type LlmRegistryState, mergeRegistryWithBuiltins } from '../llm/provider-registry.js';
+import { configureLlmProxyResolver, type ProxyResolver } from '../llm/proxy-fetch.js';
 import { SlotRouter } from '../llm/slot-router.js';
 import { DEFAULT_NOTIFY_CONFIG, dispatchAlert } from '../monitor/notify.js';
 import { MonitorService } from '../monitor/service.js';
@@ -77,6 +78,7 @@ export interface CoreRuntimeOptions {
   secretStore?: SecretStore;
   osint?: OsintBridge;
   desktopNotifier?: (msg: { title?: string; body?: string }) => void;
+  resolveProxy?: ProxyResolver;
 }
 
 export interface MonitorEventEntry {
@@ -135,6 +137,7 @@ function writeJsonState(filePath: string, value: unknown): void {
 
 export function createCoreRuntime(opts: CoreRuntimeOptions): CoreRuntime {
   const { repoRoot, dataHome } = opts;
+  configureLlmProxyResolver(opts.resolveProxy ?? null);
   ensureDataLayout(dataHome);
 
   const secrets = opts.secretStore ?? new FileSecretStore(dataHome);

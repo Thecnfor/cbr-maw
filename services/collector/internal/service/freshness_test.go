@@ -65,7 +65,7 @@ func realDailySeriesPath(t *testing.T) string {
 	t.Helper()
 	custom := os.Getenv("CBR_REAL_CUSTOM_DIR")
 	if custom == "" {
-		custom = "/mnt/shared/recently/commorcial/data/custom"
+		t.Skip("未设置 CBR_REAL_CUSTOM_DIR，跳过真实样本回归")
 	}
 	path := filepath.Join(custom, "daily_series.csv")
 	if _, err := os.Stat(path); err != nil {

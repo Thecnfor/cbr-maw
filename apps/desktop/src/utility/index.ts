@@ -80,6 +80,14 @@ const runtime = createCoreRuntime({
   desktopNotifier: (msg) => {
     void mainClient.notify.show(msg).catch(() => undefined);
   },
+  resolveProxy: async (url) => {
+    try {
+      const { proxy } = await mainClient.network.resolveProxy({ url });
+      return proxy;
+    } catch {
+      return null;
+    }
+  },
 });
 
 const uiBridge = createInMemoryUiBridge((cmd) => mainClient.ui.dispatch(cmd));

@@ -17,6 +17,7 @@ import {
   providerSecretKey,
   type SlotAssignment,
 } from './provider-registry.js';
+import { describeLlmNetworkError, proxyAwareFetch, withNetworkRetry } from './proxy-fetch.js';
 
 export type { ModelSlot } from './provider-registry.js';
 
@@ -273,6 +274,7 @@ export class SlotRouter {
       const anthropic = createAnthropic({
         apiKey: apiKey ?? '',
         ...(provider.baseUrl ? { baseURL: provider.baseUrl.replace(/\/+$/, '') } : {}),
+        fetch: proxyAwareFetch,
       });
       return { model: anthropic(modelId), modelId, baseUrl: provider.baseUrl };
     }
@@ -280,6 +282,7 @@ export class SlotRouter {
       const google = createGoogleGenerativeAI({
         apiKey: apiKey ?? '',
         ...(provider.baseUrl ? { baseURL: provider.baseUrl.replace(/\/+$/, '') } : {}),
+        fetch: proxyAwareFetch,
       });
       return { model: google(modelId), modelId, baseUrl: provider.baseUrl };
     }
@@ -288,6 +291,7 @@ export class SlotRouter {
       name: provider.id || 'openai-compatible',
       baseURL: normalizedBase,
       apiKey: apiKey || 'local-no-key',
+      fetch: proxyAwareFetch,
     });
     return { model: compat(modelId), modelId, baseUrl: normalizedBase };
   }
@@ -352,15 +356,19 @@ export class SlotRouter {
         };
       }
       const { model } = this.buildLanguageModel({ provider, modelId, apiKey });
-      await generateText({
-        model,
-        prompt: '请仅回复 OK',
-        maxOutputTokens: 8,
-        temperature: 0,
-      });
+      await withNetworkRetry(() =>
+        generateText({
+          model,
+          prompt: '请仅回复 OK',
+          maxOutputTokens: 8,
+          temperature: 0,
+          maxRetries: 0,
+        }),
+      );
       return { ok: true, latencyMs: Date.now() - started, model: modelId, providerId: provider.id };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg =
+        describeLlmNetworkError(err, provider.baseUrl) ?? (err instanceof Error ? err.message : String(err));
       return {
         ok: false,
         latencyMs: Date.now() - started,

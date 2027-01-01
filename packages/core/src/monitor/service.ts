@@ -158,6 +158,8 @@ export class MonitorService {
   private ledger: LedgerEntry[];
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  /** 从进入入口到判定/记账全程占位，避免并发 trigger 在记账前重复判定 full_run。 */
+  private busy = false;
   private readonly stateFile: string;
   private readonly configFile: string;
   private readonly ledgerFile: string;
@@ -235,8 +237,9 @@ export class MonitorService {
       ? { shouldRun: true, catchup: false, reason: '手动触发巡检' }
       : decideSweep(this.state, this.config, now);
     if (!decision.shouldRun) return { ran: false, reason: decision.reason };
-    if (this.running) return { ran: false, reason: '已有研判在执行中' };
+    if (this.running || this.busy) return { ran: false, reason: '已有研判在执行中' };
 
+    this.busy = true;
     this.running = true;
     try {
       const asOf = await this.resolveAsOf(now);
@@ -250,6 +253,7 @@ export class MonitorService {
       return { ran: true, reason: decision.reason };
     } finally {
       this.running = false;
+      this.busy = false;
     }
   }
 
@@ -258,51 +262,56 @@ export class MonitorService {
    * 返回的 reason 会写进审计时间线（"为什么这次没跑"必须可回答）。
    */
   async runIntraday(now = new Date()): Promise<{ ran: boolean; reason: string; escalated: boolean }> {
-    if (this.running) return { ran: false, reason: '已有研判在执行中', escalated: false };
-    const asOf = await this.resolveAsOf(now);
-
-    let signal: GateInput['current'];
+    if (this.running || this.busy) return { ran: false, reason: '已有研判在执行中', escalated: false };
+    this.busy = true;
     try {
-      signal = await this.opts.fetchSignal(asOf);
-    } catch (err) {
-      return {
-        ran: false,
-        reason: `快速筛查不可用：${err instanceof Error ? err.message : String(err)}`,
-        escalated: false,
-      };
-    }
-    this.state = recordGate(this.state, now);
+      const asOf = await this.resolveAsOf(now);
 
-    const baselineCard = this.state.lastFullRunId ? this.opts.resolveCard(this.state.lastFullRunId) : null;
-    const baseline: GateInput['baseline'] = baselineCard
-      ? { level: baselineCard.risk_level, horizons: baselineCard.horizon_probs }
-      : null;
+      let signal: GateInput['current'];
+      try {
+        signal = await this.opts.fetchSignal(asOf);
+      } catch (err) {
+        return {
+          ran: false,
+          reason: `快速筛查不可用：${err instanceof Error ? err.message : String(err)}`,
+          escalated: false,
+        };
+      }
+      this.state = recordGate(this.state, now);
 
-    const decision = decideIntraday({
-      state: this.state,
-      config: this.config,
-      now,
-      gate: { current: signal, baseline },
-      estimatedTokensPerRun: 14_000,
-    });
+      const baselineCard = this.state.lastFullRunId ? this.opts.resolveCard(this.state.lastFullRunId) : null;
+      const baseline: GateInput['baseline'] = baselineCard
+        ? { level: baselineCard.risk_level, horizons: baselineCard.horizon_probs }
+        : null;
 
-    this.persistState();
+      const decision = decideIntraday({
+        state: this.state,
+        config: this.config,
+        now,
+        gate: { current: signal, baseline },
+        estimatedTokensPerRun: 14_000,
+      });
 
-    if (decision.action !== 'full_run') {
-      this.log(`[monitor] 未升级：${decision.reason}`);
-      return { ran: false, reason: decision.reason, escalated: false };
-    }
-
-    this.running = true;
-    try {
-      const card = await this.opts.runInvestigation(asOf);
-      this.state = recordFullRun(this.state, now, card.run_id, card.total_tokens);
       this.persistState();
-      this.upsertLedger(card);
-      await this.maybeNotify(card);
-      return { ran: true, reason: decision.reason, escalated: true };
+
+      if (decision.action !== 'full_run') {
+        this.log(`[monitor] 未升级：${decision.reason}`);
+        return { ran: false, reason: decision.reason, escalated: false };
+      }
+
+      this.running = true;
+      try {
+        const card = await this.opts.runInvestigation(asOf);
+        this.state = recordFullRun(this.state, now, card.run_id, card.total_tokens);
+        this.persistState();
+        this.upsertLedger(card);
+        await this.maybeNotify(card);
+        return { ran: true, reason: decision.reason, escalated: true };
+      } finally {
+        this.running = false;
+      }
     } finally {
-      this.running = false;
+      this.busy = false;
     }
   }
 

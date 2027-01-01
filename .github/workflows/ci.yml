@@ -102,6 +102,24 @@ jobs:
       # 评测硬门槛：有 traces 时对决策卡执行四项一票否决；干净检出无 traces 时按通过。
       - run: pnpm eval:gates
 
+  formal:
+    name: Formal checks (Quint / TLC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Install Java and Quint
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openjdk-17-jre-headless
+          npm install -g @informalsystems/quint@0.35.1
+      - name: Run formal checks
+        run: node formal/scripts/run.mjs
+
   kernel:
     name: Rust Kernel
     runs-on: ubuntu-latest
@@ -311,7 +329,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [changes, pr-policy, dependency-review, node, kernel, collector, desktop-linux, desktop-main]
+    needs: [changes, pr-policy, dependency-review, node, formal, kernel, collector, desktop-linux, desktop-main]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -320,7 +338,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
           set -euo pipefail
-          for name in changes node kernel collector; do
+          for name in changes node formal kernel collector; do
             result=$(jq -r --arg name "$name" '.[$name].result' <<< "$NEEDS_JSON")
             test "$result" = "success" || { echo "$name: $result" >&2; exit 1; }
           done

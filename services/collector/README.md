@@ -161,6 +161,6 @@ go vet ./... && go test ./...
 台账回退 YAML、数据新鲜度分档与 NaN 率。
 
 **真实样本回归**（`internal/inbox/real_data_test.go`、`internal/service/freshness_test.go`）：
-直接吃 `/mnt/shared/recently/commorcial/data/custom/` 下的真实 CSV（22 日频 + 5 月频 + 9798 篇语料），
+直接吃 `CBR_REAL_CUSTOM_DIR` 指定的真实 CSV（22 日频 + 5 月频 + 9798 篇语料），
 断言逐列行数、release_time 沿用文件列、北向 2024-08-16 停更后无 0 填充、ZIP 递归展开、新鲜度口径。
 样本不存在时跳过；可用 `CBR_REAL_CUSTOM_DIR` 指定目录。

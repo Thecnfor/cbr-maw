@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { type SecretStore, terminateProcessTree } from '@cbr-maw/core';
+import { type EnvProxyConfig, type SecretStore, terminateProcessTree } from '@cbr-maw/core';
 import { RPCHandler } from '@orpc/server/message-port';
 import type { MessagePortMain, UtilityProcess, WebContents } from 'electron';
 import { MessageChannelMain, Notification, utilityProcess } from 'electron';
@@ -37,6 +37,12 @@ export function startDesktopBridge(opts: DesktopBridgeOptions): DesktopBridge {
   let shuttingDown = false;
 
   const hostHandler = new RPCHandler(mainHostRouter);
+  const envProxy: EnvProxyConfig = {
+    http: process.env.HTTP_PROXY ?? process.env.http_proxy,
+    https: process.env.HTTPS_PROXY ?? process.env.https_proxy,
+    all: process.env.ALL_PROXY ?? process.env.all_proxy,
+    noProxy: process.env.NO_PROXY ?? process.env.no_proxy,
+  };
 
   const notifyRenderer = (status: 'ready' | 'restarting'): void => {
     const contents = lastRenderer;
@@ -78,6 +84,7 @@ export function startDesktopBridge(opts: DesktopBridgeOptions): DesktopBridge {
     hostHandler.upgrade(hostPort as unknown as Parameters<typeof hostHandler.upgrade>[0], {
       context: {
         secrets: opts.secrets,
+        envProxy,
         notify: (msg) => showNotification(msg, opts.onActivate),
         uiDispatch: (cmd) => {
           const contents = lastRenderer;

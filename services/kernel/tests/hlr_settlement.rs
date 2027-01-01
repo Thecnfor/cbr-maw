@@ -96,14 +96,20 @@ fn hlr_rows_carry_outcome_day_as_available_at() {
 /// 用真实 PIT 库里的一个历史时点做交叉验证；库不存在时跳过（不伪造）。
 #[test]
 fn settlement_criterion_matches_reflection_window() {
-    let pit = std::path::Path::new("/mnt/shared/recently/commorcial/data/pit_real.duckdb");
+    let pit = match std::env::var("CBR_PIT_DB") {
+        Ok(p) => std::path::PathBuf::from(p),
+        Err(_) => {
+            eprintln!("跳过：未设置 CBR_PIT_DB，缺少真实 PIT 库");
+            return;
+        }
+    };
     if !pit.exists() {
         eprintln!("跳过：真实 PIT 库不存在");
         return;
     }
     let dir = tempfile::tempdir().expect("tempdir");
     let work = dir.path().join("ws.duckdb");
-    fs::copy(pit, &work).expect("copy pit db");
+    fs::copy(&pit, &work).expect("copy pit db");
     let ws = Workspace::open(&work).expect("open workspace");
 
     // 2018-05-30 是压力期时点，事后窗口必然走完。

@@ -72,7 +72,8 @@ export class AciGate {
         hint: '检查 configs/roles.json。',
       });
     }
-    if (!policy.info_permissions.includes(domain)) {
+    const allowed = policy.info_permissions.some((p) => domain === p || domain.startsWith(`${p}.`));
+    if (!allowed) {
       return aciErr({
         kind: 'E_PERMISSION_DENIED',
         reason: `角色 ${policy.display_name} 无权访问信息域 ${domain}`,
@@ -84,18 +85,25 @@ export class AciGate {
 
   /**
    * 角色可见的信息域集合，供 `knowledge.recall` 的域过滤使用。
-   * `single` 角色与未知角色返回空数组（= 不做域过滤，交由上层默认拒绝兜底）。
+   * `single` 角色返回 `null`（不做域过滤）；未知角色返回空数组（默认拒绝全部命中）。
    */
-  allowedDomains(ctx: AciContext): string[] {
-    if (ctx.roleId === 'single') return [];
+  allowedDomains(ctx: AciContext): string[] | null {
+    if (ctx.roleId === 'single') return null;
     return this.policy(ctx.roleId)?.info_permissions ?? [];
   }
   /**
    * PIT 校验：`max_source_as_of` 不得晚于会话 `as_of`。
-   * 严格模式一律拒绝；非严格模式只允许 `available_at <= as_of`。
+   * 严格模式一律拒绝（含缺失时点）；非严格模式只允许 `available_at <= as_of`。
    */
   checkPit(ctx: AciContext, maxSourceAsOf: string | null | undefined): AciErr | null {
-    if (!maxSourceAsOf) return null;
+    if (!maxSourceAsOf) {
+      if (!ctx.pitStrict) return null;
+      return aciErr({
+        kind: 'E_PIT_VIOLATION',
+        reason: '该资源缺少可用时点，严格时点模式下拒绝使用',
+        hint: '请检索带可用时点的材料，或把会话切换到实时研究模式（pit_strict=false）。',
+      });
+    }
     const limit = ctx.asOf.slice(0, 10);
     const actual = maxSourceAsOf.slice(0, 10);
     if (actual <= limit) return null;
