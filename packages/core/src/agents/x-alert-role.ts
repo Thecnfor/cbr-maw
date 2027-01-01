@@ -11,6 +11,7 @@ import type {
 } from '@cbr-maw/contracts';
 import { ToolLoopAgent, tool } from 'ai';
 import { z } from 'zod';
+import { toolLabel } from '../agent/chat-helpers.js';
 import type { ModelSlot } from '../llm/provider-registry.js';
 import type { SlotRouter } from '../llm/slot-router.js';
 import type { PromptRegistry } from '../prompts/registry.js';
@@ -24,6 +25,13 @@ import { emitTopologyPatch, stageEdge, stageNode, type TopologySink } from './to
 import { formatRoleEvidenceSummary, runLlrAndHlr } from './x-alert-reflection.js';
 
 export type SubjectRole = 'regulator' | 'institution' | 'investor';
+
+/** 主体短名，用于事件、摘要等面向用户的文案；避免把 role id 直接上屏。 */
+export const ROLE_ZH: Record<SubjectRole, string> = {
+  regulator: '监管',
+  institution: '机构',
+  investor: '投资者',
+};
 
 const DEFAULT_ACTIONS: Record<SubjectRole, SubjectAction> = {
   regulator: 'Watch',
@@ -222,11 +230,12 @@ export async function runXAlertRole(
     }
 
     const toolNodeId = `tool_${role}_${toolName}`;
-    deps.emit(onEvent, runId, 'R0', 'tool_call', `${policy.display_name} 调用 ${toolName}`, role, {
-      tool: toolName,
+    const toolNameZh = toolLabel(toolName);
+    deps.emit(onEvent, runId, 'R0', 'tool_call', `${policy.display_name} 调用 ${toolNameZh}`, role, {
+      tool: toolNameZh,
     });
     emitTopologyPatch(deps.onTopology, runId, [
-      stageNode(toolNodeId, 'R0', 'tool', toolName, 'running', { parent_id: nodeId, role }),
+      stageNode(toolNodeId, 'R0', 'tool', toolNameZh, 'running', { parent_id: nodeId, role }),
     ]);
 
     try {
@@ -259,7 +268,7 @@ export async function runXAlertRole(
           notify: {
             onRetry: (info) => {
               emitTopologyPatch(deps.onTopology, runId, [
-                stageNode(toolNodeId, 'R0', 'tool', toolName, 'retrying', {
+                stageNode(toolNodeId, 'R0', 'tool', toolNameZh, 'retrying', {
                   parent_id: nodeId,
                   role,
                   retry_attempt: info.attempt,

@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { MessageSquare, PanelLeft, Play, ShieldAlert, Square } from 'lucide-react';
 import React, { useState } from 'react';
+import { hitlStatusLabel, stageLabel } from '../../lib/labels';
 import { orpcClient } from '../../lib/orpc';
 import { useSpaceActive } from '../../lib/spaceActivity';
 import type { Annotation, InvestigationSummary, ReviewRecord } from '../../lib/types';
@@ -108,27 +109,31 @@ export const InvestigationView: React.FC = () => {
   const annotations = annData?.annotations ?? [];
   const openAnnotationsCount = annotations.filter((a) => !a.parent_id && a.status !== 'resolved').length;
 
-  useRegisterPageContext('investigation', currentCard ? `研判 ${currentCard.run_id.slice(-8)}` : '协同研判', [
-    ...(isRunning
-      ? [
-          { label: '子智能体状态', value: '协同运行中' },
-          { label: '已完成阶段', value: snapshots.map((s) => s.stage).join('→') || '准备中' },
-          { label: '拓扑节点', value: String(topologyNodes.length) },
-        ]
-      : []),
-    ...(pendingInterrupt ? [{ label: '挂起闸门', value: pendingInterrupt.summary.slice(0, 32) }] : []),
-    ...(currentCard
-      ? [
-          { label: '定级', value: riskMeta(currentCard.risk_level).short },
-          {
-            label: 'CFSI',
-            value: typeof currentCard.cfsi_value === 'number' ? currentCard.cfsi_value.toFixed(1) : '—',
-          },
-          { label: '未决批注', value: String(openAnnotationsCount) },
-          { label: '证据', value: String(currentCard.evidence.length) },
-        ]
-      : [{ label: '时点', value: new Date(asOf).toLocaleDateString('zh-CN') }]),
-  ]);
+  useRegisterPageContext(
+    'investigation',
+    currentCard ? `研判 ${currentCard.as_of.slice(0, 10)}` : '协同研判',
+    [
+      ...(isRunning
+        ? [
+            { label: '子智能体状态', value: '协同运行中' },
+            { label: '已完成阶段', value: snapshots.map((s) => stageLabel(s.stage)).join(' → ') || '准备中' },
+            { label: '拓扑节点', value: String(topologyNodes.length) },
+          ]
+        : []),
+      ...(pendingInterrupt ? [{ label: '挂起闸门', value: pendingInterrupt.summary.slice(0, 32) }] : []),
+      ...(currentCard
+        ? [
+            { label: '定级', value: riskMeta(currentCard.risk_level).short },
+            {
+              label: 'CFSI',
+              value: typeof currentCard.cfsi_value === 'number' ? currentCard.cfsi_value.toFixed(1) : '—',
+            },
+            { label: '未决批注', value: String(openAnnotationsCount) },
+            { label: '证据', value: String(currentCard.evidence.length) },
+          ]
+        : [{ label: '时点', value: new Date(asOf).toLocaleDateString('zh-CN') }]),
+    ],
+  );
 
   useRegisterViewContext({
     resources: currentCard ? [`run://${currentCard.run_id}`] : [],
@@ -257,7 +262,7 @@ export const InvestigationView: React.FC = () => {
       }
       setCurrentCard(res);
       setHitlMsg('裁决已记录');
-      return `裁决已记录：${status}`;
+      return `裁决已记录：${hitlStatusLabel(status)}`;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setHitlMsg(msg);

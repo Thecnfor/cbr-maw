@@ -39,7 +39,7 @@ function snapshotOf(round: Round): {
   const tone: Tone = trace.status === 'error' ? 'danger' : trace.status === 'running' ? 'running' : 'ok';
   return {
     tone,
-    label: trace.label,
+    label: trace.label || '外部工具',
     detail: trace.status === 'running' ? '执行中…' : trace.summary,
     icon: 'tool',
   };
@@ -126,7 +126,8 @@ const ProcessRow: React.FC<{ item: ProcessItem; active: boolean }> = ({ item, ac
   const danger = trace.status === 'error';
   const input = (trace.detail as { input?: unknown } | undefined)?.input;
   const output = (trace.detail as { output?: unknown } | undefined)?.output;
-  const name = trace.name || trace.label;
+  const rawName = trace.name || trace.label;
+  const name = trace.label || '外部工具';
   const meta = trace.status === 'running' ? '执行中…' : formatDuration(trace.latency_ms);
 
   return (
@@ -137,7 +138,7 @@ const ProcessRow: React.FC<{ item: ProcessItem; active: boolean }> = ({ item, ac
         ) : danger ? (
           <AlertTriangle className="size-3 text-[var(--danger-solid)]" />
         ) : (
-          <ToolGlyph name={name} className="text-[var(--text-tertiary)]" />
+          <ToolGlyph name={rawName} className="text-[var(--text-tertiary)]" />
         )}
       </span>
       <button
@@ -145,7 +146,7 @@ const ProcessRow: React.FC<{ item: ProcessItem; active: boolean }> = ({ item, ac
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="-ml-1 flex w-[calc(100%+0.25rem)] items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors duration-[var(--dur-fast)] group/trigger"
-        title={trace.label}
+        title={name}
       >
         <span
           className={cn(

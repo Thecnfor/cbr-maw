@@ -3,6 +3,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
 import { ChevronDown, ChevronRight, GitBranch, MessageSquare } from 'lucide-react';
 import { motion } from 'motion/react';
 import type React from 'react';
+import { stageLabel } from '../../lib/labels';
 import type { FlowNodeData } from './topologyLayout';
 
 const DOT_STYLE: Record<string, { bg: string; glow?: string; pulse?: boolean }> = {
@@ -72,7 +73,7 @@ export const TopologyNodeCard: React.FC<NodeProps<Node<FlowNodeData>>> = ({ data
         <span className="truncate text-meta text-[var(--text-tertiary)]">
           {node.status === 'retrying' && node.retry_attempt
             ? `重试 ${node.retry_attempt} 次`
-            : node.subtitle || node.stage}
+            : node.subtitle || stageLabel(node.stage, '状态未知')}
         </span>
 
         {!isChild ? (

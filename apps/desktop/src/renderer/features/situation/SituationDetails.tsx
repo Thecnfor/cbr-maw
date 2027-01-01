@@ -2,13 +2,8 @@ import type { DecisionCard } from '@cbr-maw/contracts';
 import { Alert, Button, EmptyState, RiskBadge, StatusDot, Tooltip } from '@cbr-maw/design-system';
 import { AlertTriangle, ArrowRight, ArrowUpRight, Clock, GitBranch, ShieldAlert, Users } from 'lucide-react';
 import React from 'react';
+import { modeLabel } from '../../lib/labels';
 import type { InvestigationSummary, SituationActorSnapshot } from '../../lib/types';
-
-const MODE_LABEL: Record<string, string> = {
-  collaborative: '三主体协同',
-  independent: '三主体独立对照',
-  single: '单智能体基准',
-};
 
 export function fmtAgo(iso: string | null | undefined): string {
   if (!iso) return '尚未运行';
@@ -259,7 +254,7 @@ export const SituationDetails: React.FC<SituationDetailsProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-dense text-[var(--text-primary)]">{run.headline}</div>
                     <div className="meta mt-0.5">
-                      {run.as_of.slice(0, 10)} · {MODE_LABEL[run.mode] ?? run.mode} · {fmtAgo(run.created_at)}
+                      {run.as_of.slice(0, 10)} · {modeLabel(run.mode)} · {fmtAgo(run.created_at)}
                     </div>
                   </div>
                   <RiskBadge level={run.risk_level} />
@@ -275,7 +270,7 @@ export const SituationDetails: React.FC<SituationDetailsProps> = ({
       <Tooltip content="训练期经验 CDF 映射的压力分位，不是绝对风险度量" side="top">
         <span>跨境压力指数（CFSI）</span>
       </Tooltip>
-      {latest ? <span className="ml-auto font-mono-code">最近结论 {latest.run_id.slice(0, 16)}</span> : null}
+      {latest ? <span className="ml-auto">最近结论 {latest.as_of.slice(0, 10)}</span> : null}
     </footer>
   </>
 );

@@ -22,6 +22,7 @@ import {
 import { AlertTriangle, Download, FlaskConical, Play } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { modeLabel } from '../../lib/labels';
 import { useSetSpace } from '../../lib/nav';
 import { orpcClient } from '../../lib/orpc';
 import { useCaseStore } from '../../store/case';
@@ -247,7 +248,9 @@ export const ExperimentsView: React.FC = () => {
                   <TableRow>
                     <TableCell>
                       <span className="font-medium text-[var(--text-primary)]">当前研判</span>
-                      <span className="meta ml-1.5">{currentCard ? currentCard.mode : '尚未运行实验'}</span>
+                      <span className="meta ml-1.5">
+                        {currentCard ? modeLabel(currentCard.mode) : '尚未运行实验'}
+                      </span>
                     </TableCell>
                     <TableCell mono align="right">
                       {currentCard ? currentCard.loss.weighted_action_loss : '—'}

@@ -90,7 +90,7 @@ export const EvidenceDrawer: React.FC<{
                 tone={evidence.kind === 'tool' ? 'info' : evidence.kind === 'kb' ? 'accent' : 'ok'}
                 pill={false}
               >
-                {KIND_LABEL[evidence.kind] ?? evidence.kind}
+                {KIND_LABEL[evidence.kind] ?? '其他证据'}
               </Badge>
               {evidence.tool ? (
                 <span className="font-mono-code text-meta text-[var(--text-tertiary)]">{evidence.tool}</span>

@@ -4,6 +4,15 @@ import { Building2, ChevronDown, ChevronRight, ShieldCheck, TrendingUp } from 'l
 import type React from 'react';
 import { useState } from 'react';
 import { askAssistantQuote } from '../../lib/askAssistant';
+import {
+  CONFLICT_KIND_TONE,
+  conflictKindLabel,
+  factorLabel,
+  modeLabel,
+  resolvedByLabel,
+  roleLabel,
+  subjectActionLabel,
+} from '../../lib/labels';
 import type { Annotation } from '../../lib/types';
 import { EvidenceChip } from './EvidenceDrawer';
 
@@ -18,30 +27,6 @@ const ROLE_META: Record<string, { label: string; short: string; Icon: typeof Shi
   regulator: { label: '监管主体智能体', short: '监管', Icon: ShieldCheck },
   institution: { label: '机构主体智能体', short: '机构', Icon: Building2 },
   investor: { label: '投资主体智能体', short: '投资', Icon: TrendingUp },
-};
-
-const CONFLICT_KIND: Record<string, { label: string; tone: 'ok' | 'warn' | 'info' }> = {
-  fact: { label: '事实分歧', tone: 'ok' },
-  directional: { label: '方向分歧', tone: 'warn' },
-  preference: { label: '偏好分歧', tone: 'info' },
-  modality_conflict: { label: '模态冲突', tone: 'warn' },
-};
-
-const RESOLVED_BY: Record<string, string> = {
-  tool_recompute: '工具重算',
-  evidence_grade: '证据分级',
-  hitl: '人工裁决',
-  preserved_preference: '永久保留偏好',
-  unresolved: '待人工裁决',
-};
-
-const FACTOR_LABEL: Record<string, string> = {
-  evidenceCoverage: '证据覆盖',
-  semanticPass: '语义核验',
-  conflictClear: '冲突清晰',
-  subjectAgreement: '主体一致',
-  dataCoverage: '数据覆盖',
-  judgeAvailable: '语义裁判',
 };
 
 interface DecisionBriefProps {
@@ -114,7 +99,7 @@ export const DecisionBrief: React.FC<DecisionBriefProps> = ({ card, onInspectEvi
         <div className="flex flex-wrap items-center gap-2">
           <RiskBadge level={card.risk_level} />
           <span className="meta">
-            {card.as_of.slice(0, 10)} · {card.mode}
+            {card.as_of.slice(0, 10)} · {modeLabel(card.mode)}
           </span>
           {card.hitl_status === 'pending' ? (
             <Badge tone="warn" pill={false}>
@@ -171,7 +156,7 @@ export const DecisionBrief: React.FC<DecisionBriefProps> = ({ card, onInspectEvi
                   0;
                 return (
                   <div key={k} className="flex items-center justify-between gap-2">
-                    <span className="text-[var(--text-secondary)]">{FACTOR_LABEL[k] ?? k}</span>
+                    <span className="text-[var(--text-secondary)]">{factorLabel(k)}</span>
                     <span className="font-mono-code text-[var(--text-primary)]">
                       {val.toFixed(2)} × {w.toFixed(2)}
                     </span>
@@ -215,7 +200,8 @@ export const DecisionBrief: React.FC<DecisionBriefProps> = ({ card, onInspectEvi
                 </div>
                 {rc.action_revised ? (
                   <div className="text-meta text-[var(--info-ink)]">
-                    协调修正：{rc.action_revised.from} → {rc.action_revised.to}
+                    协调修正：{subjectActionLabel(rc.action_revised.from)} →{' '}
+                    {subjectActionLabel(rc.action_revised.to)}
                   </div>
                 ) : null}
                 <p className="text-meta leading-relaxed text-pretty text-[var(--text-secondary)]">
@@ -264,18 +250,21 @@ export const DecisionBrief: React.FC<DecisionBriefProps> = ({ card, onInspectEvi
         ) : (
           <div className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-base)]">
             {card.conflicts.map((c) => {
-              const meta = CONFLICT_KIND[c.kind] ?? { label: c.kind, tone: 'warn' as const };
+              const meta = {
+                label: conflictKindLabel(c.kind),
+                tone: CONFLICT_KIND_TONE[c.kind] ?? ('warn' as const),
+              };
               return (
                 <div key={c.conflict_id} className="space-y-1.5 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <Badge tone={meta.tone} pill={false}>
                       {meta.label}
                     </Badge>
-                    <span className="meta">{c.roles_involved.join(' ↔ ')}</span>
+                    <span className="meta">{c.roles_involved.map(roleLabel).join(' ↔ ')}</span>
                   </div>
                   <div className="text-dense font-medium text-[var(--text-primary)]">{c.topic}</div>
                   <div className="text-meta text-[var(--text-secondary)]">
-                    {RESOLVED_BY[c.resolved_by] ?? c.resolved_by}
+                    {resolvedByLabel(c.resolved_by)}
                     {c.resolution_note ? `：${c.resolution_note}` : ''}
                   </div>
                 </div>

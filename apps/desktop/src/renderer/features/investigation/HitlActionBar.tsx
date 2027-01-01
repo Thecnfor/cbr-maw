@@ -9,6 +9,7 @@ import { Alert, Badge, Button, RiskBadge, Select } from '@cbr-maw/design-system'
 import { GitBranch, Play, RotateCcw, Send, ShieldAlert, X } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
+import { stageLabel } from '../../lib/labels';
 
 interface HitlActionBarProps {
   isRunning: boolean;
@@ -101,7 +102,7 @@ export const HitlActionBar: React.FC<HitlActionBarProps> = ({
 
       {/* 2. 人工确认闸门 */}
       {pendingInterrupt ? (
-        <Alert tone="warn" title={`需要确认（${pendingInterrupt.node_id}）：${pendingInterrupt.summary}`}>
+        <Alert tone="warn" title={`需要确认：${pendingInterrupt.summary}`}>
           <div className="mt-2 space-y-2">
             <input
               type="text"
@@ -170,7 +171,8 @@ export const HitlActionBar: React.FC<HitlActionBarProps> = ({
           <div className="flex items-center gap-2 text-meta text-[var(--text-secondary)]">
             <Badge tone="warn">已暂停</Badge>
             <span>
-              {suspendedRuns[0].as_of.slice(0, 10)} · 停在 {suspendedRuns[0].last_stage}
+              {suspendedRuns[0].as_of.slice(0, 10)} · 停在{' '}
+              {stageLabel(suspendedRuns[0].last_stage, '未知阶段')}
             </span>
           </div>
           <Button

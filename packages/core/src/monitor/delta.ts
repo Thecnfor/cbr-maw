@@ -7,6 +7,10 @@ import type {
   HorizonDelta,
 } from '@cbr-maw/contracts';
 
+import { ACTION_ZH } from '../agents/r2-r5-stages.js';
+
+const actionZh = (action: string) => (ACTION_ZH as Record<string, string>)[action] ?? '其他动作';
+
 export type { Attribution, CardDelta, ConclusionDelta, DataLayerDelta, HorizonDelta };
 
 /**
@@ -130,7 +134,7 @@ export function computeDelta(prev: DecisionCard | null, curr: DecisionCard): Car
     attributions.push({
       target: `主体行动 · ${roleCard?.display_name ?? a.role}`,
       evidence_ids: roleCard?.claims.flatMap((c) => c.evidence_ids).slice(0, 5) ?? [],
-      statement: `${roleCard?.display_name ?? a.role} 的离散行动由 ${a.from} 改为 ${a.to}`,
+      statement: `${roleCard?.display_name ?? a.role} 的离散行动由 ${actionZh(a.from)} 改为 ${actionZh(a.to)}`,
     });
   }
   if (conflictsAdded > 0) {

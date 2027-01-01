@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { stageLabel, stageShort } from '../lib/labels';
 import { useAgentSessionStore } from '../store/agentSession';
 import { useChatStore } from '../store/chat';
 import { useRunStore } from '../store/run';
@@ -12,36 +13,13 @@ import { useRunStore } from '../store/run';
  * 标题栏里的研判 Agent 状态。
  *
  * 空闲时只是一个罗盘图标，不占视觉重量；运行中向左展开，指针缓慢扫动、
- * 外圈弧光顺时针追，并给出现阶段码与计时。中断态常驻，直到用户点开浮层
+ * 外圈弧光顺时针追，并给出当前阶段与计时。中断态常驻，直到用户点开浮层
  * 或开始新一轮。这里不承载工作区健康度——那是侧栏底部「诊断」的职责。
  */
 
 const PANEL_WIDTH = 280;
 const GAP = 8;
 const PIPELINE = ['R0', 'R1', 'R2', 'R3', 'R4', 'R5'] as const;
-
-const STAGE_LABEL: Record<string, string> = {
-  MI: '确定时点',
-  MEMORY: '调取记忆',
-  R0: '独立分析',
-  R1: '证据共享',
-  R2: '交叉核验',
-  R3: '分歧识别',
-  R4: '协调处置',
-  R5: '交付核验',
-  HITL: '等你裁决',
-  ERROR: '本轮异常',
-};
-
-/** 阶段码只做技术对照，主标签用中文。 */
-const PIPELINE_LABEL = ['分析', '共享', '核验', '分歧', '处置', '核验'] as const;
-
-const STAGE_CHIP: Record<string, string> = {
-  MI: '准备',
-  MEMORY: '准备',
-  HITL: '裁决',
-  ERROR: '异常',
-};
 
 type PillState = 'idle' | 'running' | 'interrupted';
 
@@ -210,17 +188,17 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
       : state === 'interrupted'
         ? '本轮中断'
         : '待命';
-  const stageLabel =
+  const stageText =
     state === 'idle'
       ? '当前没有运行中的研判'
       : investigationRunning
         ? currentStage
-          ? (STAGE_LABEL[currentStage] ?? currentStage)
+          ? stageLabel(currentStage)
           : '准备中'
         : chatStatus || '正在处理';
   const stageChip = investigationRunning
     ? currentStage
-      ? (STAGE_CHIP[currentStage] ?? currentStage)
+      ? stageShort(currentStage)
       : null
     : chatPhase === 'answering'
       ? '生成'
@@ -334,7 +312,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
             {stateWord}
           </span>
           {stageChip ? (
-            <span className="whitespace-nowrap rounded-sm bg-[var(--surface-inset)] px-1 font-mono-code text-meta leading-4 text-[var(--text-secondary)]">
+            <span className="whitespace-nowrap rounded-sm bg-[var(--surface-inset)] px-1 text-meta leading-4 text-[var(--text-secondary)]">
               {stageChip}
             </span>
           ) : null}
@@ -398,7 +376,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                     ) : null}
                   </div>
 
-                  <div className="mt-0.5 text-meta text-[var(--text-secondary)]">{stageLabel}</div>
+                  <div className="mt-0.5 text-meta text-[var(--text-secondary)]">{stageText}</div>
 
                   {state !== 'idle' ? (
                     <>
@@ -425,9 +403,9 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
                               );
                             })}
                           </div>
-                          <div className="mt-1 flex justify-between font-mono-code text-meta leading-none text-[var(--text-tertiary)]">
-                            {PIPELINE.map((code, index) => (
-                              <span key={code}>{PIPELINE_LABEL[index]}</span>
+                          <div className="mt-1 flex justify-between text-meta leading-none text-[var(--text-tertiary)]">
+                            {PIPELINE.map((code) => (
+                              <span key={code}>{stageShort(code) ?? ''}</span>
                             ))}
                           </div>
                         </>

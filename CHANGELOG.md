@@ -19,6 +19,7 @@
 
 ### 变更
 
+- **界面文案统一**：状态、模式、角色、阶段、来源等枚举统一收敛到 `apps/desktop/src/renderer/lib/labels.ts` 的中文标签，未知值使用中性中文兜底；主界面不再暴露阶段编号、原始枚举或未登记工具名，同步收口研判提示与核心结论文案。
 - **依赖升级**：electron 45.8.2、motion 15、react-hook-form 7.94.0、react-resizable-panels 4.28.2、TanStack 组（react-query 5.109.0、react-router 1.172.1、react-table 9.3.8、react-virtual 3.15.7）、hono 4.13.28、js-yaml 4.3.3；tokio 1.54.2、socket2 0.6.7、serde_json 1.0.157；golang.org/x/net 0.65.0、golang.org/x/text 0.45.0。
 
 ### 验证边界

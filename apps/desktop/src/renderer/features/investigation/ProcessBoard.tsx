@@ -15,6 +15,7 @@ import { ChevronDown, ChevronRight, Eye, Loader2, Users } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
 import { askAssistant } from '../../lib/askAssistant';
+import { roleAssistantLabel, roleLabel } from '../../lib/labels';
 import { HitlActionBar } from './HitlActionBar';
 import { RoleThoughtModal } from './RoleThoughtModal';
 import { TopologyGraph } from './TopologyGraph';
@@ -264,9 +265,6 @@ export const ProcessBoard: React.FC<ProcessBoardProps> = ({
                         ) : (
                           <ChevronRight className="size-3.5 shrink-0 text-[var(--text-tertiary)]" />
                         )}
-                        <span className="font-mono-code text-meta font-semibold text-[var(--text-primary)]">
-                          {st.id}
-                        </span>
                         <span className="text-dense font-medium text-[var(--text-primary)]">{st.title}</span>
                         <span className="truncate text-meta text-[var(--text-tertiary)]">
                           {stageSummary(st.id)}
@@ -283,7 +281,9 @@ export const ProcessBoard: React.FC<ProcessBoardProps> = ({
                           <div key={idx} className="flex items-start justify-between gap-2">
                             <span>{ev.message}</span>
                             {ev.role ? (
-                              <span className="font-mono-code text-[var(--text-tertiary)]">@{ev.role}</span>
+                              <span className="shrink-0 text-[var(--text-tertiary)]">
+                                {roleLabel(ev.role)}
+                              </span>
                             ) : null}
                           </div>
                         ))
@@ -302,7 +302,7 @@ export const ProcessBoard: React.FC<ProcessBoardProps> = ({
       {modalRole ? (
         <RoleThoughtModal
           role={modalRole}
-          label={LANES.find((l) => l.id === modalRole)?.label ?? modalRole}
+          label={LANES.find((l) => l.id === modalRole)?.label ?? roleAssistantLabel(modalRole)}
           ink={LANES.find((l) => l.id === modalRole)?.ink ?? 'var(--text-primary)'}
           card={card?.role_cards.find((r) => r.role === modalRole)}
           streamText={streamOf(modalRole)}
@@ -312,7 +312,7 @@ export const ProcessBoard: React.FC<ProcessBoardProps> = ({
           onClose={() => setModalRole(null)}
           onAskAssistant={(role, label) => {
             void askAssistant(
-              `请对子智能体「${label}」（${role}）当前的研判推理过程与结论进行复核和补充解释。`,
+              `请对子智能体「${label}」（${roleLabel(role)}）当前的研判推理过程与结论进行复核和补充解释。`,
             );
           }}
         />

@@ -2,13 +2,14 @@ import type { DecisionCard } from '@cbr-maw/contracts';
 import { Button, cn, HoverCard, HoverCardContent, HoverCardTrigger } from '@cbr-maw/design-system';
 import { CheckCircle2, Download, XCircle } from 'lucide-react';
 import type React from 'react';
+import { MODE_LABEL } from '../../lib/labels';
 import { orpcClient } from '../../lib/orpc';
 import { downloadTextFile } from '../../lib/streams';
 
 export const MODE_OPTIONS = [
-  { value: 'collaborative', label: '三主体协同', hint: '各自分析，再对证据出联合结论' },
-  { value: 'independent', label: '三主体独立对照', hint: '各自出卡，不做冲突仲裁' },
-  { value: 'single', label: '单智能体基准', hint: '实验对照，不做协同' },
+  { value: 'collaborative', label: MODE_LABEL.collaborative, hint: '各自分析，再对证据出联合结论' },
+  { value: 'independent', label: MODE_LABEL.independent, hint: '各自出卡，不做冲突仲裁' },
+  { value: 'single', label: MODE_LABEL.single, hint: '实验对照，不做协同' },
 ] as const;
 
 export const VerificationGatePill: React.FC<{ card: DecisionCard }> = ({ card }) => {
