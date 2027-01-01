@@ -66,6 +66,9 @@ export const CbrEnvSchema = z.object({
   CBR_MODEL_DIR: z.string().optional(),
   CBR_EMBEDDING: z.enum(['on', 'off']).default('on'),
   ELECTRON_RENDERER_URL: z.string().optional(),
+  // 打包器注入的安装形态信号，供桌面主进程判定更新路径。
+  APPIMAGE: z.string().optional(),
+  PORTABLE_EXECUTABLE_DIR: z.string().optional(),
 
   // --- UI / 开发直达覆写（内存态生效，不污染持久化 store） ---
   CBR_WELCOME: FlagToggleSchema.default('auto'),

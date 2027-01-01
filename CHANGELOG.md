@@ -2,6 +2,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化。
 
+## [1.1.0-alpha.3] - 2027-01-01
+
+### 新增
+
+- **桌面自动更新**：接入 electron-updater，启动后与每 4 小时检查 GitHub Releases；Windows oneClick 与 Linux AppImage 后台差分下载并提示重启，deb/pacman 由官方原生更新器在用户确认后提权安装；设置页新增“软件更新”区块与全局更新提示条。
+
+### 修复
+
+- **模型连通性**：模型请求支持解析系统代理与环境变量代理（HTTP/HTTPS），对 DNS 解析与连接失败做退避重试，测试连通失败时显示可操作的中文提示（如“无法解析域名 api.deepseek.com，请检查网络连接或系统代理后重试。”）。
+
 ## [1.1.0] - 2026-12-10
 
 ### 新增

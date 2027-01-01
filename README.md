@@ -14,7 +14,7 @@
 </p>
 
 <p>
-  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0-09090B?style=flat-square" alt="Version 1.1.0"></a>
+  <a href="./VERSION"><img src="https://img.shields.io/badge/version-1.1.0--alpha.3-09090B?style=flat-square" alt="Version 1.1.0-alpha.3"></a>
   <img src="https://img.shields.io/badge/stage-alpha-7C3AED?style=flat-square" alt="Alpha release">
   <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"></a>
   <a href="./services/kernel/Cargo.toml"><img src="https://img.shields.io/badge/Kernel-Rust%20%2B%20DuckDB-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust Kernel"></a>
@@ -182,7 +182,7 @@ flowchart LR
 - **Rust**（stable）— 编译 `services/kernel`，首次构建 DuckDB 需要 C/C++ 工具链
 - **Go** `1.27` — 编译 `services/collector`
 
-也可以从 GitHub Releases 下载 alpha 安装包；当前安装包未签名，系统可能显示来源确认提示。
+也可以从 GitHub Releases 下载 alpha 安装包；当前安装包未签名，系统可能显示来源确认提示。Windows 一键安装版、Linux AppImage、deb 与 pacman 支持应用内自动更新，其余安装形态在应用内检查到新版本后跳转 Release 下载。
 
 ### 1. 克隆与安装依赖
 

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { CbrEnv } from '@cbr-maw/contracts';
 import pRetry, { AbortError } from 'p-retry';
+import { proxyAwareFetch } from './proxy-fetch.js';
 
 /**
  * DeepSeek 文档能力：OCR 与 Files API。
@@ -36,7 +37,7 @@ export async function deepSeekOcr(params: {
     // 文档要求 purpose 字段必须在 file 之前。
     form.append('purpose', params.purpose ?? 'text_recognition');
     form.append('file', new Blob([buffer]), fileName);
-    const res = await fetch(`${baseUrl(params.env)}/v1/tools/ocr`, {
+    const res = await proxyAwareFetch(`${baseUrl(params.env)}/v1/tools/ocr`, {
       method: 'POST',
       headers: { authorization: `Bearer ${key}` },
       body: form,
@@ -75,7 +76,7 @@ export async function deepSeekUploadFile(params: {
   const form = new FormData();
   form.append('purpose', params.purpose ?? 'text_recognition');
   form.append('file', new Blob([buffer]), fileName);
-  const res = await fetch(`${baseUrl(params.env)}/files`, {
+  const res = await proxyAwareFetch(`${baseUrl(params.env)}/files`, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}` },
     body: form,
@@ -106,7 +107,7 @@ export async function deepSeekDocumentQa(params: {
     purpose: params.richLayout ? 'rich_layout_recognition' : 'text_recognition',
     env: params.env,
   });
-  const res = await fetch(`${baseUrl(params.env)}/chat/completions`, {
+  const res = await proxyAwareFetch(`${baseUrl(params.env)}/chat/completions`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${key}`,

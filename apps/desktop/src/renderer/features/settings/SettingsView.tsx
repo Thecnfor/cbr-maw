@@ -19,6 +19,7 @@ import { orpcClient } from '../../lib/orpc';
 import { useUiStore } from '../../store/ui';
 import { ModelRegistryWorkbench } from '../models/ModelRegistryWorkbench';
 import { MonitorSettings } from './MonitorSettings';
+import { UpdateSettings } from './UpdateSettings';
 
 type Section = 'preferences' | 'model' | 'data' | 'arena' | 'advanced';
 
@@ -389,6 +390,8 @@ export const SettingsView: React.FC = () => {
                       </SettingRow>
                     </div>
                   </section>
+
+                  <UpdateSettings />
 
                   <section className="space-y-2">
                     <h3 className="px-1 text-meta font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">

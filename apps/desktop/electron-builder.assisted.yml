@@ -1,5 +1,13 @@
 extends: ./electron-builder.yml
 
+# 独立输出目录，避免 Assisted 构建覆盖 oneClick 的 latest.yml 与 .blockmap。
+directories:
+  output: ../../build/desktop-assisted
+  buildResources: ../../assets
+
+# Assisted 安装器不参与自动更新：不写 app-update.yml，客户端判定为手动下载。
+publish: null
+
 nsis:
   oneClick: false
   perMachine: false

@@ -19,31 +19,95 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Validate tag and create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --force --tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)" || {
+            echo "Release tag $TAG does not point to the checked-out commit" >&2
+            exit 1
+          }
+          ver="${TAG#v}"
+          test "$ver" = "$(cat VERSION)" || {
+            echo "Release tag $TAG does not match VERSION $(cat VERSION)" >&2
+            exit 1
+          }
+          notes="release-notes.md"
+          if [ -f CHANGELOG.md ]; then
+            awk -v ver="$ver" '
+              $0 ~ "^## \\[" ver "\\]" { found=1; next }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md > "$notes"
+          fi
+          release_id="$(gh api "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n1)"
+          if [ -n "$release_id" ]; then
+            is_draft="$(gh api "repos/$REPO/releases/$release_id" --jq .draft)"
+            test "$is_draft" = "true" || {
+              echo "Release $TAG 已发布，拒绝覆盖附件" >&2
+              exit 1
+            }
+            if [ -s "$notes" ]; then
+              gh api -X PATCH "repos/$REPO/releases/$release_id" -f body="$(cat "$notes")" >/dev/null
+            fi
+          else
+            if [ -s "$notes" ]; then
+              gh release create "$TAG" --draft --title "CBR-MAW ${TAG}" --notes-file "$notes"
+            else
+              gh release create "$TAG" --draft --title "CBR-MAW ${TAG}" --generate-notes
+            fi
+          fi
+
   build:
     name: Build ${{ matrix.platform }}
+    needs: preflight
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             platform: linux
-            package: pnpm --filter @cbr-maw/desktop package:linux
+            package: pnpm --filter @cbr-maw/desktop package:linux:publish
             artifacts: |
               build/desktop/*.AppImage
               build/desktop/*.deb
               build/desktop/*.pacman
+              build/desktop/*.yml
+              build/desktop/*.blockmap
           - os: windows-latest
             platform: windows
-            package: pnpm --filter @cbr-maw/desktop package:win
+            package: pnpm --filter @cbr-maw/desktop package:win:publish
             artifacts: |
               build/desktop/*.exe
+              build/desktop/*.yml
+              build/desktop/*.blockmap
           - os: macos-latest
             platform: macos
-            package: pnpm --filter @cbr-maw/desktop package:mac
+            package: pnpm --filter @cbr-maw/desktop package:mac:publish
             artifacts: |
               build/desktop/*.dmg
+              build/desktop/*.yml
+              build/desktop/*.blockmap
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -125,7 +189,16 @@ jobs:
       - name: Package desktop app
         run: ${{ matrix.package }}
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Upload assisted installer
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" build/desktop-assisted/*.exe --clobber
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -133,54 +206,42 @@ jobs:
           path: ${{ matrix.artifacts }}
           if-no-files-found: error
 
-  publish:
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: runner.os == 'Windows'
+        with:
+          name: desktop-windows-assisted
+          path: build/desktop-assisted/*.exe
+          if-no-files-found: error
+
+  finalize:
     name: Publish Release
     needs: build
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
-
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artifacts
           merge-multiple: true
 
-      - name: Create release
+      - name: Upload checksums and publish draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          git fetch --force --tags origin "refs/tags/$TAG:refs/tags/$TAG"
-          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)" || {
-            echo "Release tag $TAG does not point to the checked-out commit" >&2
-            exit 1
-          }
-          ver="${TAG#v}"
-          test "$ver" = "$(cat VERSION)" || {
-            echo "Release tag $TAG does not match VERSION $(cat VERSION)" >&2
-            exit 1
-          }
-          notes="release-notes.md"
           (cd artifacts && sha256sum * > SHA256SUMS)
-          if [ -f CHANGELOG.md ]; then
-            awk -v ver="$ver" '
-              $0 ~ "^## \\[" ver "\\]" { found=1; next }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md > "$notes"
-          fi
-          if [ -s "$notes" ]; then
-            prerelease=()
-            [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-            gh release create "$TAG" artifacts/* --title "CBR-MAW ${TAG}" --notes-file "$notes" "${prerelease[@]}"
-          else
-            prerelease=()
-            [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-            gh release create "$TAG" artifacts/* --title "CBR-MAW ${TAG}" --generate-notes "${prerelease[@]}"
-          fi
+          gh release upload "$TAG" artifacts/SHA256SUMS --clobber
+          release_id="$(gh api "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n1)"
+          test -n "$release_id" || {
+            echo "Draft release $TAG not found" >&2
+            exit 1
+          }
+          prerelease=false
+          [[ "$TAG" == *-* ]] && prerelease=true
+          gh api -X PATCH "repos/$REPO/releases/$release_id" \
+            -F draft=false -F prerelease="$prerelease" >/dev/null

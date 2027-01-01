@@ -1,6 +1,6 @@
 {
   "name": "@cbr-maw/desktop",
-  "version": "1.1.0",
+  "version": "1.1.0-alpha.3",
   "description": "CBR-MAW 跨境金融风险预警工作站",
   "author": {
     "name": "Thecnfor",
@@ -19,7 +19,10 @@
     "package:dir": "electron-builder --linux dir --config electron-builder.yml",
     "package:linux": "electron-builder --linux AppImage deb pacman --config electron-builder.yml",
     "package:win": "electron-builder --win nsis portable --x64 --config electron-builder.yml && electron-builder --win nsis --x64 --config electron-builder.assisted.yml",
-    "package:mac": "electron-builder --mac dmg --config electron-builder.yml"
+    "package:mac": "electron-builder --mac dmg --config electron-builder.yml",
+    "package:linux:publish": "electron-builder --linux AppImage deb pacman --config electron-builder.yml --publish always",
+    "package:win:publish": "electron-builder --win nsis portable --x64 --config electron-builder.yml --publish always && electron-builder --win nsis --x64 --config electron-builder.assisted.yml --publish never",
+    "package:mac:publish": "electron-builder --mac dmg --config electron-builder.yml --publish always"
   },
   "dependencies": {
     "@cbr-maw/contracts": "workspace:*",
@@ -38,6 +41,7 @@
     "@xyflow/react": "^13.0.3",
     "cmdk": "^1.1.1",
     "echarts": "^6.1.0",
+    "electron-updater": "6.8.12",
     "gsap": "^3.15.1",
     "lucide-react": "^1.81.0",
     "motion": "^14.14.0",

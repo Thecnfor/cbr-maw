@@ -1,4 +1,5 @@
 import { getCbrEnv } from '../config/env.js';
+import { describeLlmNetworkError, proxyAwareFetch, withNetworkRetry } from './proxy-fetch.js';
 
 export type LlmProtocol = 'openai-compatible' | 'anthropic' | 'google';
 
@@ -300,25 +301,78 @@ export async function fetchRemoteModels(opts: {
   baseUrl: string;
   apiKey?: string | null;
 }): Promise<{ ok: boolean; models: string[]; error?: string }> {
-  const signal = AbortSignal.timeout(10_000);
   const key = opts.apiKey?.trim() ?? '';
   try {
-    if (opts.protocol === 'anthropic') {
-      const url = `${opts.baseUrl.trim().replace(/\/+$/, '')}/models`;
-      const res = await fetch(url, {
-        headers: {
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
-        },
-        signal,
-      });
+    return await withNetworkRetry(async () => {
+      const signal = AbortSignal.timeout(10_000);
+      if (opts.protocol === 'anthropic') {
+        const url = `${opts.baseUrl.trim().replace(/\/+$/, '')}/models`;
+        const res = await proxyAwareFetch(url, {
+          headers: {
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+          },
+          signal,
+        });
+        if (!res.ok) {
+          return {
+            ok: false,
+            models: [],
+            error:
+              res.status === 401 || res.status === 403
+                ? '密钥无效或没有访问权限。请检查密钥后重试。'
+                : `请求失败（HTTP ${res.status}）`,
+          };
+        }
+        const data = (await res.json()) as { data?: Array<{ id?: string }> };
+        const models = Array.from(
+          new Set((data.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id))),
+        ).sort();
+        return { ok: true, models };
+      }
+
+      if (opts.protocol === 'google') {
+        const base = opts.baseUrl.trim().replace(/\/+$/, '');
+        const url = `${base}/models?key=${encodeURIComponent(key)}`;
+        const res = await proxyAwareFetch(url, { signal });
+        if (!res.ok) {
+          return {
+            ok: false,
+            models: [],
+            error:
+              res.status === 401 || res.status === 403
+                ? 'Google 密钥无效或没有访问权限。请检查密钥后重试。'
+                : `请求失败（HTTP ${res.status}）`,
+          };
+        }
+        const data = (await res.json()) as {
+          models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+        };
+        const models = Array.from(
+          new Set(
+            (data.models ?? [])
+              .filter(
+                (m) =>
+                  !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'),
+              )
+              .map((m) => (m.name ?? '').replace(/^models\//, ''))
+              .filter(Boolean),
+          ),
+        ).sort();
+        return { ok: true, models };
+      }
+
+      const url = `${normalizeOpenAiBaseUrl(opts.baseUrl)}/models`;
+      const headers: Record<string, string> = {};
+      if (key) headers.Authorization = `Bearer ${key}`;
+      const res = await proxyAwareFetch(url, { headers, signal });
       if (!res.ok) {
         return {
           ok: false,
           models: [],
           error:
             res.status === 401 || res.status === 403
-              ? '密钥无效或没有访问权限。请检查密钥后重试。'
+              ? '密钥无效或无权访问模型列表'
               : `请求失败（HTTP ${res.status}）`,
         };
       }
@@ -327,67 +381,17 @@ export async function fetchRemoteModels(opts: {
         new Set((data.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id))),
       ).sort();
       return { ok: true, models };
-    }
-
-    if (opts.protocol === 'google') {
-      const base = opts.baseUrl.trim().replace(/\/+$/, '');
-      const url = `${base}/models?key=${encodeURIComponent(key)}`;
-      const res = await fetch(url, { signal });
-      if (!res.ok) {
-        return {
-          ok: false,
-          models: [],
-          error:
-            res.status === 401 || res.status === 403
-              ? 'Google 密钥无效或没有访问权限。请检查密钥后重试。'
-              : `请求失败（HTTP ${res.status}）`,
-        };
-      }
-      const data = (await res.json()) as {
-        models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
-      };
-      const models = Array.from(
-        new Set(
-          (data.models ?? [])
-            .filter(
-              (m) =>
-                !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'),
-            )
-            .map((m) => (m.name ?? '').replace(/^models\//, ''))
-            .filter(Boolean),
-        ),
-      ).sort();
-      return { ok: true, models };
-    }
-
-    const url = `${normalizeOpenAiBaseUrl(opts.baseUrl)}/models`;
-    const headers: Record<string, string> = {};
-    if (key) headers.Authorization = `Bearer ${key}`;
-    const res = await fetch(url, { headers, signal });
-    if (!res.ok) {
-      return {
-        ok: false,
-        models: [],
-        error:
-          res.status === 401 || res.status === 403
-            ? '密钥无效或无权访问模型列表'
-            : `请求失败（HTTP ${res.status}）`,
-      };
-    }
-    const data = (await res.json()) as { data?: Array<{ id?: string }> };
-    const models = Array.from(
-      new Set((data.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id))),
-    ).sort();
-    return { ok: true, models };
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
       models: [],
       error:
-        msg.includes('abort') || msg.includes('timeout')
+        describeLlmNetworkError(err, opts.baseUrl) ??
+        (msg.includes('abort') || msg.includes('timeout')
           ? '拉取模型列表超时，请检查网络或地址'
-          : `无法连接接口：${msg}`,
+          : `无法连接接口：${msg}`),
     };
   }
 }

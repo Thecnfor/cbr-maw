@@ -1,8 +1,12 @@
 appId: com.cbrmaw.desktop
 productName: CBR-MAW
-# 打包流程统一走 GitHub Actions（.github/workflows/release.yml），
-# 由工作流用 gh 上传产物；这里不让 electron-builder 自己发布。
-publish: null
+# 发布由 GitHub Actions（.github/workflows/release.yml）驱动：
+# 预检 job 先创建 draft Release，矩阵 job 用 --publish always 上传安装包与更新元数据。
+publish:
+  provider: github
+  owner: Thecnfor
+  repo: cbr-maw
+  releaseType: draft
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 # npm 包名是 @cbr-maw/desktop，含 @ 与 /，不能直接当可执行体名。
 executableName: cbr-maw
