@@ -1,4 +1,5 @@
 import { cn, formatTokenCount, Select } from '@cbr-maw/design-system';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { orpcClient } from '../../lib/orpc';
 import type { BrainstormRole, BrainstormThreadView } from '../../lib/types';
@@ -27,11 +28,20 @@ const ROLE_LABEL: Record<BrainstormRole, string> = {
  * 正式黑板 / L2 Wiki；只有人工点击「提为提案」且发言绑定了证据，才进收件箱人审。
  */
 export const BrainstormView: React.FC = () => {
-  const asOf = useCaseStore((s) => s.asOf);
   const activeSessionId = useAgentSessionStore((s) => s.activeSessionId);
+  return <SessionBrainstorm key={activeSessionId} activeSessionId={activeSessionId} />;
+};
 
-  const [topic, setTopic] = useState('跨境金融压力与传导路径');
-  const [thread, setThread] = useState<BrainstormThreadView | null>(null);
+function SessionBrainstorm({ activeSessionId }: { activeSessionId: string | null }) {
+  const asOf = useCaseStore((s) => s.asOf);
+  const client = useQueryClient();
+  const threadKey = ['brainstorm', activeSessionId] as const;
+  const { data: thread } = useQuery<BrainstormThreadView | null>({
+    queryKey: threadKey,
+    queryFn: skipToken,
+    gcTime: Infinity,
+  });
+  const [topic, setTopic] = useState(thread?.topic ?? '跨境金融压力与传导路径');
   const [draft, setDraft] = useState('');
   const [role, setRole] = useState<BrainstormRole>('proposer');
   const [evidence, setEvidence] = useState('');
@@ -63,16 +73,16 @@ export const BrainstormView: React.FC = () => {
         session_id: activeSessionId,
         topic: topic.slice(0, 120),
       });
-      setThread(res.thread);
+      client.setQueryData(['brainstorm', activeSessionId], res.thread);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
-  }, [activeSessionId, topic]);
+  }, [client, activeSessionId, topic]);
 
   const send = useCallback(async () => {
-    if (!thread) return;
+    if (!thread || !activeSessionId) return;
     const content = draft.trim();
     if (!content) return;
     setBusy(true);
@@ -86,24 +96,16 @@ export const BrainstormView: React.FC = () => {
       const res = await orpcClient.collab.brainstormPost({
         threadId: thread.id,
         role,
-        source_session: activeSessionId ?? 'unknown',
+        source_session: activeSessionId,
         content,
         evidence_uris: uris,
       });
+      client.setQueryData<BrainstormThreadView | null>(['brainstorm', activeSessionId], (current) =>
+        current?.id === thread.id ? res.thread : current,
+      );
       if (!res.ok) {
-        setError(res.reason ?? '发言未通过');
+        setError(res.reason);
         return;
-      }
-      if (res.message) {
-        setThread((prev) =>
-          prev
-            ? {
-                ...prev,
-                turns: prev.turns + 1,
-                messages: [...prev.messages, res.message as NonNullable<typeof res.message>],
-              }
-            : prev,
-        );
       }
       setDraft('');
     } catch (err) {
@@ -111,7 +113,7 @@ export const BrainstormView: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  }, [thread, draft, evidence, role, activeSessionId]);
+  }, [client, thread, draft, evidence, role, activeSessionId]);
 
   const promote = useCallback(
     async (messageId: string) => {
@@ -172,6 +174,7 @@ export const BrainstormView: React.FC = () => {
             <span>
               token {formatTokenCount(thread.tokens_used)}/{formatTokenCount(thread.max_tokens)}
             </span>
+            <span>编号 {thread.id}</span>
             <span>状态 {thread.status === 'open' ? '进行中' : '已结束'}</span>
           </div>
         ) : null}
@@ -262,4 +265,4 @@ export const BrainstormView: React.FC = () => {
       </section>
     </div>
   );
-};
+}
