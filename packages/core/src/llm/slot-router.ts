@@ -372,7 +372,7 @@ export class SlotRouter {
   }
 
   async testConnection(): Promise<{ ok: boolean; latencyMs: number; model: string; error?: string }> {
-    const res = await this.testProviderConnection();
+    const res = await this.testProviderConnection({ modelId: this.getConfig().model });
     return { ok: res.ok, latencyMs: res.latencyMs, model: res.model, error: res.error };
   }
 
