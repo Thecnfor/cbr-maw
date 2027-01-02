@@ -193,7 +193,7 @@ export const LibraryView: React.FC = () => {
     { label: '来源覆盖', value: `${collected}/${registered}` },
     { label: '缺失来源', value: String(missingSources.length) },
     { label: '维度覆盖', value: coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal}` : '—' },
-    { label: '维度缺口', value: String(coverage?.gaps.length ?? 0) },
+    { label: '维度缺口', value: coverage ? String(coverage.gaps.length) : '—' },
     ...(missingSummary ? [{ label: '待补来源', value: missingSummary }] : []),
     { label: '记忆命中', value: hits.length > 0 ? String(hits.length) : '—' },
   ]);
@@ -256,7 +256,7 @@ export const LibraryView: React.FC = () => {
               value={coverage ? `${coverage.dimsCovered}/${coverage.dimsTotal}` : '—'}
               subtext={coverage?.alertEligible ? '可产生正式告警' : '仅展示，不告警'}
             />
-            <Metric label="可用维度" value={availableDims.size} subtext="来自当前时点 CFSI" />
+            <Metric label="可用维度" value={coverage?.dimsCovered ?? '—'} subtext="来自当前时点 CFSI" />
             <Metric
               label="来源覆盖"
               value={`${collected}/${registered}`}
@@ -264,8 +264,8 @@ export const LibraryView: React.FC = () => {
             />
             <Metric
               label="维度缺口"
-              value={coverage?.gaps.length ?? 0}
-              subtext={coverage?.gaps.length ? '可在下方补齐' : '六维均可用'}
+              value={coverage?.gaps.length ?? '—'}
+              subtext={!coverage ? '暂无覆盖数据' : coverage.gaps.length ? '可在下方补齐' : '六维均可用'}
             />
           </div>
 
