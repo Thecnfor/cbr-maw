@@ -27,6 +27,7 @@ const LONG_RPC_PATHS: ReadonlySet<string> = new Set([
   'knowledge.kbIndex',
   'campaigns.activate',
   'research.backtest',
+  'research.experimentsRun',
   'research.validation',
   'research.crisisSeries',
   'collab.brainstormOpen',

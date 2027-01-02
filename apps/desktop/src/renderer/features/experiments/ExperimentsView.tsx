@@ -24,6 +24,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { useSetSpace } from '../../lib/nav';
 import { orpcClient } from '../../lib/orpc';
+import { downloadTextFile } from '../../lib/streams';
 import { useCaseStore } from '../../store/case';
 import { StrategyValidation } from './StrategyValidation';
 
@@ -60,21 +61,29 @@ export const ExperimentsView: React.FC = () => {
   const [runError, setRunError] = useState<string | null>(null);
   const [dates] = useState<string[]>(['2024-08-05', '2022-03-16', '2020-03-19']);
 
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportReport = async (format: 'md' | 'csv' | 'latex') => {
+    if (!reportId) return;
+    setExportError(null);
+    try {
+      const { content } = await orpcClient.research.experimentsExport({ id: reportId, format });
+      downloadTextFile(`${reportId}.${format === 'latex' ? 'tex' : format}`, content);
+    } catch {
+      setExportError('导出失败，请重新运行实验后再试。');
+    }
+  };
+
   const handleRun = async () => {
+    setExportError(null);
     setRunning(true);
+    setReportId(null);
+    setBackend(null);
+    setSelectedArm(null);
+    setRows([]);
+    setHonestyNote(null);
     setRunError(null);
     try {
-      const data = await (
-        orpcClient.research as unknown as {
-          runExperiment: (p: unknown) => Promise<{
-            error?: string;
-            experiment_id: string;
-            results?: typeof rows;
-            backend?: string | null;
-            honesty_note?: string | null;
-          }>;
-        }
-      ).runExperiment({
+      const data = await orpcClient.research.experimentsRun({
         preset,
         arms: ['single', 'independent', 'collaborative'],
         weak_evidence: weakEvidence,
@@ -82,9 +91,8 @@ export const ExperimentsView: React.FC = () => {
         lock_models: lockModels,
         dates,
       });
-      if (data.error) {
-        setRunError(data.error ?? '实验运行失败');
-        setRows([]);
+      if (data.results.every((row) => !row.runs_ok)) {
+        setRunError('所有轮次均失败，请检查模型连接和评估日期的数据。');
         return;
       }
       setReportId(data.experiment_id);
@@ -92,7 +100,7 @@ export const ExperimentsView: React.FC = () => {
       setBackend(data.backend ?? null);
       setHonestyNote(data.honesty_note ?? null);
     } catch (err) {
-      setRunError(err instanceof Error ? err.message : String(err));
+      setRunError(`实验 ${preset} 运行失败。${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setRunning(false);
     }
@@ -136,9 +144,9 @@ export const ExperimentsView: React.FC = () => {
         </TabsPanel>
 
         <TabsPanel value="paper" className="space-y-3">
-          {runError ? (
+          {runError || exportError ? (
             <Alert tone="danger" icon={<AlertTriangle className="size-4" strokeWidth={1.6} />}>
-              {runError}
+              {runError ?? exportError}
             </Alert>
           ) : null}
 
@@ -169,22 +177,27 @@ export const ExperimentsView: React.FC = () => {
               </Label>
 
               <StatusDot
-                tone={backend ? 'ok' : 'neutral'}
-                label={backend ? `计算后端 ${backend}` : '尚未运行'}
+                tone={runError || backend === 'partial' ? 'warn' : backend ? 'ok' : 'neutral'}
+                label={
+                  running
+                    ? '运行中'
+                    : runError
+                      ? '运行失败'
+                      : backend === 'partial'
+                        ? '部分轮次失败'
+                        : backend
+                          ? '运行完成'
+                          : '尚未运行'
+                }
               />
 
               {reportId ? (
                 <div className="ml-auto flex items-center gap-1">
                   {(['md', 'csv', 'latex'] as const).map((fmt) => (
-                    <a
-                      key={fmt}
-                      href={`/api/experiments/${reportId}/export?format=${fmt}`}
-                      download={`${reportId}.${fmt === 'latex' ? 'tex' : fmt}`}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--border-default)] px-1.5 py-px font-mono-code text-meta text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                    >
+                    <Button key={fmt} size="sm" variant="ghost" onClick={() => void exportReport(fmt)}>
                       <Download className="size-2.5" strokeWidth={1.8} aria-hidden />
                       {fmt.toUpperCase()}
-                    </a>
+                    </Button>
                   ))}
                 </div>
               ) : null}
@@ -218,19 +231,19 @@ export const ExperimentsView: React.FC = () => {
                     >
                       <TableCell className="font-medium text-[var(--text-primary)]">{r.arm}</TableCell>
                       <TableCell mono align="right">
-                        {r.l_action}
+                        {r.samples ? r.l_action : '—'}
                       </TableCell>
                       <TableCell mono align="right">
-                        {r.governance_penalty}
+                        {r.samples ? r.governance_penalty : '—'}
                       </TableCell>
                       <TableCell mono align="right">
-                        {r.coordination_cost}
+                        {r.samples ? r.coordination_cost : '—'}
                       </TableCell>
                       <TableCell mono align="right" muted>
-                        {r.legacy_signal_loss}
+                        {r.samples ? r.legacy_signal_loss : '—'}
                       </TableCell>
                       <TableCell mono align="right">
-                        {(r.draft_rejection_rate * 100).toFixed(1)}%
+                        {r.samples ? `${(r.draft_rejection_rate * 100).toFixed(1)}%` : '—'}
                       </TableCell>
                       <TableCell mono align="right">
                         {r.evidence_gated_completion.toFixed(2)}
@@ -247,7 +260,7 @@ export const ExperimentsView: React.FC = () => {
                   <TableRow>
                     <TableCell>
                       <span className="font-medium text-[var(--text-primary)]">当前研判</span>
-                      <span className="meta ml-1.5">{currentCard ? currentCard.mode : '尚未运行实验'}</span>
+                      <span className="meta ml-1.5">{currentCard ? currentCard.mode : '暂无研判'}</span>
                     </TableCell>
                     <TableCell mono align="right">
                       {currentCard ? currentCard.loss.weighted_action_loss : '—'}
@@ -294,7 +307,10 @@ export const ExperimentsView: React.FC = () => {
                     <div className="mt-2 grid grid-cols-2 gap-2 @lg:grid-cols-4">
                       <Metric label="样本量" value={arm.samples} />
                       <Metric label="失败轮次" value={arm.runs_failed} />
-                      <Metric label="草稿拒绝率" value={`${(arm.draft_rejection_rate * 100).toFixed(1)}%`} />
+                      <Metric
+                        label="草稿拒绝率"
+                        value={arm.samples ? `${(arm.draft_rejection_rate * 100).toFixed(1)}%` : '—'}
+                      />
                       <Metric label="p 值" value={arm.p_value ?? '—'} />
                     </div>
                   </Surface>
