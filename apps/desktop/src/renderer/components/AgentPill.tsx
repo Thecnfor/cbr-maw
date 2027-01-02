@@ -140,14 +140,13 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
   const isRunning = investigationRunning || chatRunning;
 
   const [open, setOpen] = useState(false);
-  const [interrupted, setInterrupted] = useState(false);
+  const interrupted = useRunStore((s) => s.interrupted);
   const [pos, setPos] = useState({ left: 0, top: 0 });
   const [elapsed, setElapsed] = useState('00:00');
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const startedAt = useRef<number | null>(null);
-  const hadRunning = useRef(false);
 
   const currentStage = useMemo(() => {
     for (let i = runEvents.length - 1; i >= 0; i -= 1) {
@@ -168,24 +167,6 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
         ? runEvents[runEvents.length - 1].message
         : '还没有开始研判'
       : '当前会话正在处理';
-
-  // 流结束时事件仍可能在 rAF 批里，延后一拍再判断是否真的完成。
-  // 中断判定只针对研判；一次对话答完不算中断。
-  useEffect(() => {
-    if (investigationRunning) {
-      hadRunning.current = true;
-      setInterrupted(false);
-      return;
-    }
-    if (!hadRunning.current) return;
-    hadRunning.current = false;
-    const timer = window.setTimeout(() => {
-      const events = useRunStore.getState().runEvents;
-      const last = events[events.length - 1];
-      setInterrupted(last?.kind !== 'done');
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [investigationRunning]);
 
   useEffect(() => {
     if (!isRunning) {
@@ -233,7 +214,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
 
   const dismiss = () => {
     setOpen(false);
-    setInterrupted(false);
+    useRunStore.getState().dismissInterruption();
   };
 
   const openPanel = () => {
@@ -250,7 +231,7 @@ export const AgentPill: React.FC<AgentPillProps> = ({ onOpenRun, onNewRun, onOpe
     if (!open) return;
     const close = () => {
       setOpen(false);
-      setInterrupted(false);
+      useRunStore.getState().dismissInterruption();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();

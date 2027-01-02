@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { askAssistant, sendAssistant } from '../../lib/askAssistant';
 import { orpcClient } from '../../lib/orpc';
+import { refreshInvestigations } from '../../lib/queryClient';
 import { consumeInvestigationStream } from '../../lib/streams';
 import { useAgentSessionStore } from '../../store/agentSession';
 import { useCaseStore } from '../../store/case';
@@ -67,7 +68,8 @@ export function useInvestigationRunner(opts: {
         onCard: (card) => {
           if (streamOpts?.asComparison) setComparisonCard(card);
           else setCurrentCard(card);
-          void queryClient.invalidateQueries({ queryKey: ['investigations'] });
+          refreshInvestigations();
+          setIsRunning(false, true);
           void queryClient.invalidateQueries({ queryKey: ['suspended-runs'] });
         },
         onError: (msg) => {

@@ -33,6 +33,7 @@ export interface RoleStreamText {
 
 export interface RunSlice {
   isRunning: boolean;
+  interrupted: boolean;
   runEvents: RunEvent[];
   /** 各阶段最新快照；同阶段后到覆盖先到。 */
   snapshots: StageSnapshot[];
@@ -52,6 +53,7 @@ export interface RunSlice {
 function emptySlice(): RunSlice {
   return {
     isRunning: false,
+    interrupted: false,
     runEvents: [],
     snapshots: [],
     roleStreams: [],
@@ -79,7 +81,8 @@ interface RunState extends RunSlice {
   byKey: SliceMap;
   /** 切换到某个会话键；null 归入默认切片。 */
   bindSession: (key: string | null) => void;
-  setIsRunning: (v: boolean) => void;
+  setIsRunning: (v: boolean, completed?: boolean) => void;
+  dismissInterruption: () => void;
   pushRunEvent: (ev: RunEvent) => void;
   setRunEvents: (events: RunEvent[]) => void;
   clearRunEvents: () => void;
@@ -145,20 +148,27 @@ export const useRunStore = create<RunState>((set, get) => {
       set({ activeKey: target, byKey, ...slice });
     },
 
-    setIsRunning: (isRunning) => commit({ isRunning }),
+    setIsRunning: (isRunning, completed) => {
+      if (!isRunning && !get().isRunning) return;
+      if (!isRunning) flushEvents();
+      const done = completed ?? get().runEvents.at(-1)?.kind === 'done';
+      commit({ isRunning, interrupted: !isRunning && !done && !get().pendingInterrupt });
+    },
 
+    dismissInterruption: () => commit({ interrupted: false }),
     pushRunEvent: (ev) => {
       pendingEvents.push(ev);
       if (!eventsRaf) eventsRaf = raf(flushEvents);
     },
     setRunEvents: (events) => {
       pendingEvents = [];
-      commit({ runEvents: events });
+      commit({ runEvents: events, interrupted: false });
     },
     clearRunEvents: () => {
       pendingEvents = [];
       pendingStreams = [];
       commit({
+        interrupted: false,
         runEvents: [],
         snapshots: [],
         roleStreams: [],
@@ -230,6 +240,7 @@ export const useRunStore = create<RunState>((set, get) => {
 function snapshotOf(s: RunState): RunSlice {
   return {
     isRunning: s.isRunning,
+    interrupted: s.interrupted,
     runEvents: s.runEvents,
     snapshots: s.snapshots,
     roleStreams: s.roleStreams,
