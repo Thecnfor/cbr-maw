@@ -1,4 +1,5 @@
 import type { SituationFocus, SituationSnapshot } from '@cbr-maw/contracts';
+import { getInvestigationCard, listInvestigations } from '../agents/investigation-service.js';
 import { assessCoverage, CFSI_DIMENSIONS } from '../research/coverage.js';
 import type { CoreRuntime } from '../runtime/context.js';
 
@@ -58,12 +59,25 @@ export async function getSituationOverview(
           missingDims: CFSI_DIMENSIONS.filter((key) => !Object.hasOwn(dims, key)),
         })
       : null;
+  const investigations = listInvestigations(runtime)
+    .filter((run) => Date.parse(run.as_of) <= Date.parse(targetAsOf))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const latest = investigations[0] ? getInvestigationCard(runtime, investigations[0].run_id) : null;
+  const probabilities = signal?.horizons as Record<string, unknown> | undefined;
+  const probability = (days: number) => {
+    const value = probabilities?.[days] ?? probabilities?.[`h${days}`];
+    return typeof value === 'number' && value >= 0 && value <= 1 ? value : null;
+  };
   const pendingInbox = runtime.inbox.list().filter((p) => p.status === 'candidate').length;
   return {
     as_of: targetAsOf,
     cfsi,
     signal,
     coverage,
+    investigations,
+    latest,
+    horizons: { h5: probability(5), h10: probability(10), h20: probability(20) },
+    horizon_diagnostics: signal?.horizon_diagnostics,
     todos: [
       ...(pendingInbox > 0
         ? [
