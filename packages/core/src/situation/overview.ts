@@ -1,4 +1,5 @@
 import type { SituationFocus, SituationSnapshot } from '@cbr-maw/contracts';
+import { assessCoverage, CFSI_DIMENSIONS } from '../research/coverage.js';
 import type { CoreRuntime } from '../runtime/context.js';
 
 export async function getSituationSnapshot(runtime: CoreRuntime, asOf?: string): Promise<SituationSnapshot> {
@@ -49,11 +50,20 @@ export async function getSituationOverview(
       ? listed.sources.filter((s) => s.enabled !== false).map((s) => String(s.id ?? ''))
       : [],
   );
+  const dims = cfsi?.dims;
+  const coverage =
+    dims && typeof dims === 'object'
+      ? assessCoverage({
+          availableDims: Object.keys(dims),
+          missingDims: CFSI_DIMENSIONS.filter((key) => !Object.hasOwn(dims, key)),
+        })
+      : null;
   const pendingInbox = runtime.inbox.list().filter((p) => p.status === 'candidate').length;
   return {
     as_of: targetAsOf,
     cfsi,
     signal,
+    coverage,
     todos: [
       ...(pendingInbox > 0
         ? [
