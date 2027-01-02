@@ -13,6 +13,7 @@ import {
 import { emitFormalTrace } from '../lib/formal-trace';
 import { stageLabel } from '../lib/labels';
 import { orpcClient } from '../lib/orpc';
+import { refreshInvestigations } from '../lib/queryClient';
 import { streamAgentChat, streamAgentInvestigation } from '../lib/streams';
 import type { AgentRunSnapshot } from '../lib/types';
 import { useCaseStore } from './case';
@@ -45,10 +46,6 @@ export type { ChatRequestContext, ChatSlice, DraftAttachment };
 
 const controllers = new Map<string, AbortController>();
 
-function blank(sessionId: string): ChatSlice {
-  return blankChatSlice(sessionId);
-}
-
 function localId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -56,14 +53,14 @@ function localId(prefix: string) {
 export const useChatStore = create<ChatState>((set, get) => {
   const update = (id: string, patch: (slice: ChatSlice) => Partial<ChatSlice>) =>
     set((state) => {
-      const current = state.slices[id] ?? blank(id);
+      const current = state.slices[id] ?? blankChatSlice(id);
       return { slices: { ...state.slices, [id]: { ...current, ...patch(current) } } };
     });
 
   const ensure = (id: string) => {
     const existing = get().slices[id];
     if (existing) return existing;
-    const slice = blank(id);
+    const slice = blankChatSlice(id);
     set((state) => ({ slices: { ...state.slices, [id]: slice } }));
     return slice;
   };
@@ -265,8 +262,9 @@ export const useChatStore = create<ChatState>((set, get) => {
         onStageSnapshot: (snap) => useRunStore.getState().pushSnapshot(snap),
         onRoleStream: (ev) => useRunStore.getState().pushRoleStream(ev),
         onTopologyPatch: (patch) => useRunStore.getState().applyTopologyPatch(patch),
-        onInvestigationDone: ({ card }) => {
-          useRunStore.getState().setIsRunning(false);
+        onInvestigationDone: ({ card, status }) => {
+          useRunStore.getState().setIsRunning(false, status === 'done' && !!card);
+          if (card) refreshInvestigations();
           if (card) useCaseStore.getState().setCurrentCard(card);
         },
         onInterjection: (message) =>
@@ -498,6 +496,8 @@ export const useChatStore = create<ChatState>((set, get) => {
             useRunStore.getState().pushRoleStream(ev);
           },
           onBlockDone: ({ card, status, runId }) => {
+            useRunStore.getState().setIsRunning(false, status === 'done' && !!card);
+            if (card) refreshInvestigations();
             withBlock((block) => ({
               ...block,
               run_id: runId || block.run_id,
