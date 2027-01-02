@@ -21,6 +21,7 @@ function resetStores() {
     byKey: {
       __default__: {
         isRunning: false,
+        interrupted: false,
         runEvents: [],
         snapshots: [],
         roleStreams: [],
@@ -36,6 +37,7 @@ function resetStores() {
       },
     },
     isRunning: false,
+    interrupted: false,
     runEvents: [],
     snapshots: [],
     roleStreams: [],
@@ -107,4 +109,20 @@ describe('session-scoped state isolation', () => {
     useCaseStore.getState().bindSession(null);
     expect(useCaseStore.getState().currentCard).toBeNull();
   });
+});
+
+it('以案卷交付结果判定完成，后续对话结束不会误报中断', () => {
+  resetStores();
+  const run = useRunStore.getState();
+  run.setIsRunning(true);
+  run.setIsRunning(false, true);
+  run.setIsRunning(false);
+  expect(useRunStore.getState().interrupted).toBe(false);
+  run.setIsRunning(true);
+  run.setIsRunning(false, false);
+  expect(useRunStore.getState().interrupted).toBe(true);
+  run.bindSession('other');
+  expect(useRunStore.getState().interrupted).toBe(false);
+  run.bindSession(null);
+  expect(useRunStore.getState().interrupted).toBe(true);
 });

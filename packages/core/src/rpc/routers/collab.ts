@@ -131,14 +131,15 @@ export const collabRouter = base.router({
         evidence_uris: z.array(z.string()).optional(),
       }),
     )
-    .handler(({ input, context }) =>
-      context.runtime.brainstorm.post(input.threadId, {
+    .handler(({ input, context }) => {
+      const result = context.runtime.brainstorm.post(input.threadId, {
         role: input.role,
         source_session: input.source_session,
         content: input.content,
         evidence_uris: input.evidence_uris ?? [],
-      }),
-    ),
+      });
+      return { ...result, thread: context.runtime.brainstorm.get(input.threadId) };
+    }),
   brainstormPromote: base
     .input(z.object({ threadId: z.string(), message_id: z.string(), role: z.string().optional() }))
     .handler(({ input, context }) =>

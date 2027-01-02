@@ -5,6 +5,7 @@ describe('rpcDeadlineMs', () => {
   it('长任务白名单使用 10 分钟上限', () => {
     expect(rpcDeadlineMs(['monitor', 'sweep'])).toBe(600_000);
     expect(rpcDeadlineMs(['campaigns', 'activate'])).toBe(600_000);
+    expect(rpcDeadlineMs(['research', 'experimentsRun'])).toBe(600_000);
     expect(rpcDeadlineMs(['agent', 'dream'])).toBe(600_000);
   });
 

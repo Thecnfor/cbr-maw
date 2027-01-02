@@ -45,6 +45,13 @@ export const DoctorView: React.FC = () => {
     queryFn: () => orpcClient.system.initStatus(),
     refetchInterval: 15_000,
   });
+  const model = useQuery({
+    queryKey: ['doctor-model', init.data?.llm_provider, init.data?.llm_model],
+    queryFn: () => orpcClient.system.verifyKey({}),
+    enabled: !!init.data && !init.isError,
+    retry: false,
+    refetchOnMount: 'always',
+  });
   const diag = useQuery({
     queryKey: ['diagnostics'],
     queryFn: () => orpcClient.system.diagnostics(),
@@ -71,6 +78,7 @@ export const DoctorView: React.FC = () => {
 
   const recheck = useCallback(async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['doctor-model'] }),
       queryClient.invalidateQueries({ queryKey: ['init-status'] }),
       queryClient.invalidateQueries({ queryKey: ['diagnostics'] }),
       queryClient.invalidateQueries({ queryKey: ['library-sources'] }),
@@ -154,17 +162,29 @@ export const DoctorView: React.FC = () => {
         id: 'model',
         title: '模型连接',
         group: '模型',
-        state: status?.llm_configured ? 'ok' : 'warn',
-        summary: status?.llm_configured
-          ? '密钥已在本地加密保存，研判与对话可正常调用模型。'
-          : '未配置模型密钥。量化内核仍可运行，但无法生成叙述与协同结论。',
+        state:
+          init.isError || model.isError
+            ? 'warn'
+            : model.isFetching || !model.data
+              ? 'pending'
+              : model.data.ok
+                ? 'ok'
+                : 'warn',
+        summary:
+          init.isError || model.isError
+            ? '连接测试失败，请检查模型设置后重试。'
+            : model.isFetching || !model.data
+              ? '正在测试当前模型连接。'
+              : model.data.ok
+                ? '当前模型已响应测试请求。'
+                : model.data.error || '模型未响应，请检查密钥和服务地址。',
         details: [
           ['服务商', String(status?.llm_provider ?? '—')],
           ['默认模型', String(status?.llm_model ?? '—')],
           ['脱敏密钥', String(status?.llm_masked_key ?? '—')],
         ],
         icon: <KeyRound className="size-4" strokeWidth={1.6} />,
-        action: { label: '配置密钥', onClick: () => setSpace('settings') },
+        action: { label: '模型设置', onClick: () => setSpace('settings') },
       },
       {
         id: 'embedding',
@@ -321,6 +341,9 @@ export const DoctorView: React.FC = () => {
       },
     ];
   }, [
+    model.data,
+    model.isFetching,
+    model.isError,
     init.data,
     init.isError,
     diag.data,
@@ -376,7 +399,7 @@ export const DoctorView: React.FC = () => {
   };
 
   const groups = ['运行时', '模型', '数据', '研判引擎'];
-  const loading = init.isLoading || diag.isLoading;
+  const loading = init.isLoading || diag.isLoading || model.isLoading;
 
   return (
     <div className="@container flex h-full flex-col overflow-hidden">
@@ -389,10 +412,12 @@ export const DoctorView: React.FC = () => {
                   系统诊断
                 </h1>
                 <StatusDot
-                  tone={overallTone}
+                  tone={model.isFetching && overall === 'ok' ? 'neutral' : overallTone}
                   label={
                     overall === 'ok'
-                      ? '全部就绪'
+                      ? model.isFetching
+                        ? '正在测试模型'
+                        : '全部就绪'
                       : overall === 'error'
                         ? `${counts.error} 项阻断`
                         : `${counts.warn} 项需关注`
@@ -418,7 +443,7 @@ export const DoctorView: React.FC = () => {
                 variant="primary"
                 size="sm"
                 onClick={() => void recheck()}
-                loading={init.isFetching || diag.isFetching}
+                loading={init.isFetching || diag.isFetching || model.isFetching}
               >
                 <RefreshCw className="size-3.5" strokeWidth={1.8} />
                 重新体检
@@ -486,7 +511,7 @@ export const DoctorView: React.FC = () => {
 
               <footer className="flex items-center gap-2 pt-2 text-meta text-[var(--text-tertiary)]">
                 <CheckCircle2 className="size-3.5" strokeWidth={1.7} />
-                <span>诊断仅执行只读核验，不会修改本地数据或密钥。</span>
+                <span>诊断会向当前模型发送一次简短测试请求，可能产生费用。</span>
               </footer>
             </div>
           )}
